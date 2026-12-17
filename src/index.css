@@ -222,6 +222,22 @@
   .landscape-compact-title-coin {
     display: none !important;
   }
+
+  .title-keyart-img {
+    object-position: 50% 24% !important;
+  }
+
+  .title-header {
+    padding-top: 0.35rem !important;
+  }
+
+  .title-footer {
+    padding-bottom: 0.35rem !important;
+  }
+
+  .title-cta-hint {
+    display: none !important;
+  }
 }
 
 /* Tablet Landscape (e.g. 1024x768) */
@@ -847,6 +863,177 @@
   animation: zzzTapeScroll 16s linear infinite;
 }
 
+/* ================= PIXEL MY-TH TITLE SCREEN ANIMATIONS ================= */
+@keyframes titleKeyartBreathe {
+  0%, 100% {
+    transform: scale(1.015) translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: scale(1.04) translate3d(0px, -4px, 0);
+  }
+}
+
+.animate-title-keyart-breathe {
+  animation: titleKeyartBreathe 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes titleSunPulse {
+  0%, 100% {
+    opacity: 0.24;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.44;
+    transform: scale(1.06);
+  }
+}
+
+.animate-title-sunpulse {
+  animation: titleSunPulse 4.2s ease-in-out infinite;
+}
+
+@keyframes titleDiagonalSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  18% {
+    opacity: 0.35;
+  }
+  42% {
+    opacity: 0;
+    transform: translateX(180%) skewX(-22deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(180%) skewX(-22deg);
+  }
+}
+
+.animate-title-sweep {
+  animation: titleDiagonalSweep 6.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes titlePixelFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.8);
+  }
+  20% {
+    opacity: 0.95;
+    transform: translate3d(3px, 4px, 0) scale(1);
+  }
+  75% {
+    opacity: 0.9;
+    transform: translate3d(-3px, -28px, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(2px, -46px, 0) scale(0.75);
+  }
+}
+
+.animate-title-pixel-float {
+  animation: titlePixelFloat var(--px-dur, 4.4s) steps(12, end) var(--px-delay, 0s) infinite;
+}
+
+@keyframes titlePixelTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.animate-title-pixel-twinkle {
+  animation: titlePixelTwinkle var(--px-dur, 2.2s) steps(4, end) var(--px-delay, 0s) infinite;
+}
+
+@keyframes titlePixelBlink {
+  0%, 49% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  50%, 100% {
+    opacity: 0.35;
+    transform: translateX(var(--blink-dx, 2px));
+  }
+}
+
+.animate-title-pixel-blink {
+  animation: titlePixelBlink 0.9s steps(2, end) infinite;
+}
+
+@keyframes titleCtaFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-title-cta-float {
+  animation: titleCtaFloat 2.4s steps(4, end) infinite;
+}
+
+@keyframes titleBtnGleam {
+  0% {
+    transform: translateX(-160%) skewX(-24deg);
+  }
+  38%, 100% {
+    transform: translateX(260%) skewX(-24deg);
+  }
+}
+
+.animate-title-btn-gleam {
+  animation: titleBtnGleam 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes titleEnterFlash {
+  0% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-title-enter-flash {
+  animation: titleEnterFlash 0.42s ease-out forwards;
+}
+
+.pixel-title-btn {
+  border: 2px solid #090A0F;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.52),
+    0 3px 0 #07080D;
+  transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s ease, filter 0.15s ease, box-shadow 0.12s ease;
+}
+
+.pixel-title-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.12);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.52),
+    0 5px 0 #07080D,
+    0 0 14px rgba(56, 189, 248, 0.32);
+}
+
+.pixel-title-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.52),
+    0 1px 0 #07080D;
+}
+
 /* ================= HSR / 7K ULTIMATE CUTSCENE (EX-AID) ================= */
 @keyframes ultParticleRise {
   0% {
@@ -1432,8 +1619,18 @@
   .animate-zeztz-press-ripple,
   .animate-zeztz-chamber-slide,
   .animate-zeztz-impact-pop,
-  .animate-zeztz-rainbow-run {
+  .animate-zeztz-rainbow-run,
+  .animate-title-keyart-breathe,
+  .animate-title-sunpulse,
+  .animate-title-sweep,
+  .animate-title-pixel-float,
+  .animate-title-pixel-twinkle,
+  .animate-title-pixel-blink,
+  .animate-title-cta-float,
+  .animate-title-btn-gleam,
+  .animate-title-enter-flash {
     animation-duration: 0.15s;
+    animation-iteration-count: 1;
   }
 }
 
@@ -1486,7 +1683,8 @@ html[data-gfx-shake="off"] .animate-hit-shake {
 html[data-gfx-vfx="off"] .animate-arena-flash,
 html[data-gfx-vfx="off"] .animate-shockwave,
 html[data-gfx-vfx="off"] .battle-buff-vfx,
-html[data-gfx-vfx="off"] .battle-attack-vfx {
+html[data-gfx-vfx="off"] .battle-attack-vfx,
+html[data-gfx-vfx="off"] .title-vfx-layer {
   display: none !important;
 }
 
@@ -1588,32 +1786,56 @@ html[data-gfx-vfx="off"] .battle-attack-vfx {
   }
 }
 
-/* Mobile Landscape (height < 540px OR width < 600px): Symmetrical 7-Tab Bottom Nav, Slim HUD & Compact Cards */
+/* Mobile Landscape (height < 540px): Mirror iPad Layout Proportionally Scaled Down */
 @media (max-height: 539px), (max-width: 599px) {
+  /* Title Screen Compact Landscape */
+  .title-header {
+    padding: 0.35rem 0.65rem 0 !important;
+  }
+
+  .title-header .pixel-title-btn {
+    min-height: 28px !important;
+    padding: 0.15rem 0.45rem !important;
+  }
+
+  .title-footer {
+    padding: 0.25rem 0.65rem 0.4rem !important;
+  }
+
+  .title-footer .pixel-title-btn {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .title-cta-hint {
+    display: none !important;
+  }
+
+  /* Battle Top HUD */
   .battle-top-hud {
-    height: 30px;
-    padding-left: max(0.4rem, env(safe-area-inset-left)) !important;
-    padding-right: max(0.4rem, env(safe-area-inset-right)) !important;
+    height: 28px;
+    padding-left: max(0.35rem, env(safe-area-inset-left)) !important;
+    padding-right: max(0.35rem, env(safe-area-inset-right)) !important;
   }
 
   .battle-hud-btn {
-    height: 22px !important;
-    padding-left: 0.375rem !important;
-    padding-right: 0.375rem !important;
-    font-size: 9.5px !important;
-    gap: 0.25rem !important;
+    height: 20px !important;
+    padding-left: 0.325rem !important;
+    padding-right: 0.325rem !important;
+    font-size: 9px !important;
+    gap: 0.2rem !important;
   }
 
   .battle-hud-icon-btn {
-    height: 22px !important;
-    width: 22px !important;
+    height: 20px !important;
+    width: 20px !important;
     padding: 0 !important;
   }
 
   .battle-hud-btn svg,
   .battle-hud-icon-btn svg {
-    width: 12px !important;
-    height: 12px !important;
+    width: 11px !important;
+    height: 11px !important;
   }
 
   .battle-hud-label,
@@ -1622,15 +1844,322 @@ html[data-gfx-vfx="off"] .battle-attack-vfx {
   }
 
   .battle-hud-exp-bar {
-    width: 2.5rem !important;
-    height: 5px !important;
+    width: 2.25rem !important;
+    height: 4px !important;
   }
 
   .battle-hud-gem-plus {
-    width: 16px !important;
-    height: 16px !important;
+    width: 15px !important;
+    height: 15px !important;
   }
 
+  /* Subheader & Battle Controls */
+  .battle-subheader {
+    padding-top: 30px;
+    padding-right: max(0.4rem, env(safe-area-inset-right));
+    gap: 0.3rem !important;
+  }
+
+  .battle-event-btn {
+    padding: 0.1rem 0.3rem !important;
+    gap: 0.25rem !important;
+  }
+
+  .battle-event-thumb {
+    width: 24px !important;
+    height: 17px !important;
+  }
+
+  .battle-event-desktop-meta {
+    display: none !important;
+  }
+
+  .battle-event-mobile-meta {
+    display: block !important;
+  }
+
+  .battle-stage-plaque {
+    max-width: 260px !important;
+    padding: 0.1rem 0.4rem !important;
+  }
+
+  .battle-stage-title {
+    font-size: 9.5px !important;
+  }
+
+  .battle-stage-meta {
+    font-size: 8px !important;
+    gap: 0.35rem !important;
+  }
+
+  .battle-stage-chaos {
+    display: none !important;
+  }
+
+  .battle-ctrl-btn {
+    min-height: 20px !important;
+    min-width: 0 !important;
+    padding: 0.05rem 0.4rem !important;
+    font-size: 8.5px !important;
+  }
+
+  .battle-ctrl-btn svg {
+    width: 9.5px !important;
+    height: 9.5px !important;
+  }
+
+  .battle-log-btn {
+    min-height: 20px !important;
+    padding: 0.05rem 0.4rem !important;
+    font-size: 8.5px !important;
+  }
+
+  .battle-log-btn svg {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  .battle-rookie-inline {
+    display: none !important;
+  }
+
+  /* Battle Sprites & Floor Proportional Scale */
+  .battle-floor {
+    padding-top: 0.125rem !important;
+    padding-right: max(0.4rem, env(safe-area-inset-right));
+  }
+
+  .battle-floor-active {
+    padding-bottom: 0.25rem !important;
+  }
+
+  .battle-sprite-unit canvas,
+  .battle-sprite-unit img {
+    width: 82px !important;
+    height: 82px !important;
+  }
+
+  .battle-sprite-boss canvas,
+  .battle-sprite-boss img {
+    width: 102px !important;
+    height: 102px !important;
+  }
+
+  .battle-cutin-sprite canvas,
+  .battle-cutin-sprite img {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .battle-hp-unit {
+    width: 52px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .battle-hp-boss {
+    width: 64px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .battle-hp-bar {
+    height: 5px !important;
+  }
+
+  .battle-shadow-unit {
+    width: 42px !important;
+    height: 4px !important;
+  }
+
+  .battle-shadow-boss {
+    width: 58px !important;
+    height: 5px !important;
+  }
+
+  .battle-enemy-name {
+    font-size: 8px !important;
+    max-width: 78px !important;
+  }
+
+  .battle-popup-dmg {
+    font-size: 10.5px !important;
+  }
+
+  /* Tactical Hand Overlay */
+  .battle-tactical-hand {
+    padding: 0.2rem 0.35rem !important;
+    max-width: 470px !important;
+  }
+
+  .battle-tactical-card {
+    min-height: 40px !important;
+    padding: 0.15rem 0.3rem !important;
+  }
+
+  /* Party Deck & MORE */
+  .battle-party-footer {
+    padding-right: max(0.4rem, env(safe-area-inset-right));
+    padding-top: 0;
+    gap: 0.25rem !important;
+  }
+
+  .battle-party-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.25rem !important;
+    overflow: hidden;
+  }
+
+  .battle-party-card {
+    min-width: 0 !important;
+    padding: 0.18rem 0.32rem !important;
+  }
+
+  .battle-party-card-inner {
+    gap: 0.08rem !important;
+  }
+
+  .battle-party-card-inner > :not(:first-child) {
+    margin-top: 0.08rem !important;
+  }
+
+  .battle-party-card-header {
+    font-size: 8.5px !important;
+  }
+
+  .battle-party-card-hp {
+    height: 10px !important;
+  }
+
+  .battle-party-card-hp span {
+    font-size: 7px !important;
+  }
+
+  .battle-party-card-mini {
+    height: 3.5px !important;
+  }
+
+  .battle-more-btn {
+    width: 42px !important;
+    padding: 0.125rem !important;
+  }
+
+  .battle-more-btn svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  .battle-more-label {
+    font-size: 8px !important;
+  }
+
+  .battle-more-event-tag {
+    display: none !important;
+  }
+
+  .battle-buff-strip {
+    gap: 2px !important;
+    padding-top: 1px !important;
+  }
+
+  .battle-buff-strip canvas {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .battle-buff-more-btn {
+    height: 14px !important;
+    padding: 0 3px !important;
+    font-size: 7.5px !important;
+  }
+
+  .battle-cutin-wrap {
+    top: 30px;
+    right: max(0.5rem, env(safe-area-inset-right));
+    max-width: 290px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .mode-battle-shell {
+    height: 97dvh !important;
+  }
+
+  .mode-battle-header {
+    padding: 0.2rem 0.45rem !important;
+  }
+
+  .mode-battle-floor {
+    padding: 0.2rem 0.45rem 0.3rem !important;
+  }
+}
+
+/* Mobile Landscape 560px+ (iPhone SE/14/15/16/Pro Max & Android Landscape): Keep iPad Left Sidebar Scaled Down */
+@media (min-width: 560px) and ((max-height: 539px) or (max-width: 599px)) {
+  .battle-nav-dock {
+    left: max(0.25rem, env(safe-area-inset-left));
+    top: 32px;
+    bottom: max(0.25rem, env(safe-area-inset-bottom));
+    gap: 0.2rem;
+    padding: 1px 0;
+  }
+
+  .battle-nav-btn {
+    width: 44px !important;
+    min-height: 36px !important;
+    height: 37px !important;
+    padding: 0.125rem !important;
+    gap: 0.1rem !important;
+  }
+
+  .battle-nav-btn svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .battle-nav-btn span {
+    font-size: 7.5px !important;
+    line-height: 1 !important;
+  }
+
+  .battle-nav-badge {
+    top: -3px !important;
+    right: -3px !important;
+    height: 12px !important;
+    min-width: 12px !important;
+    padding: 0 2.5px !important;
+    font-size: 7px !important;
+  }
+
+  .battle-nav-best {
+    display: none !important;
+  }
+
+  .battle-subheader {
+    padding-left: max(3.25rem, calc(3.25rem + env(safe-area-inset-left))) !important;
+  }
+
+  .battle-floor {
+    padding-left: max(3.25rem, calc(3.25rem + env(safe-area-inset-left))) !important;
+  }
+
+  .battle-party-footer {
+    padding-left: max(3.25rem, calc(3.25rem + env(safe-area-inset-left))) !important;
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom)) !important;
+  }
+
+  .battle-cutin-wrap {
+    left: max(3.25rem, calc(3.25rem + env(safe-area-inset-left))) !important;
+  }
+
+  .battle-infinite-popover {
+    left: 50px !important;
+    top: 0 !important;
+    bottom: auto !important;
+  }
+}
+
+/* Narrow Fallback (<560px width): Compact 7-Tab Bottom Nav */
+@media (max-width: 559px) {
   .battle-nav-dock {
     left: 0;
     right: 0;
@@ -1678,209 +2207,20 @@ html[data-gfx-vfx="off"] .battle-attack-vfx {
   }
 
   .battle-subheader {
-    padding-top: 32px;
     padding-left: max(0.45rem, env(safe-area-inset-left));
-    padding-right: max(0.45rem, env(safe-area-inset-right));
-    gap: 0.35rem !important;
-  }
-
-  .battle-event-btn {
-    padding: 0.125rem 0.325rem !important;
-    gap: 0.3rem !important;
-  }
-
-  .battle-event-thumb {
-    width: 26px !important;
-    height: 18px !important;
-  }
-
-  .battle-event-desktop-meta {
-    display: none !important;
-  }
-
-  .battle-event-mobile-meta {
-    display: block !important;
-  }
-
-  .battle-stage-plaque {
-    max-width: 310px !important;
-    padding: 0.125rem 0.45rem !important;
-  }
-
-  .battle-stage-title {
-    font-size: 10px !important;
-  }
-
-  .battle-stage-meta {
-    font-size: 8.5px !important;
-    gap: 0.4rem !important;
-  }
-
-  .battle-stage-chaos {
-    display: none !important;
-  }
-
-  .battle-ctrl-btn {
-    min-height: 21px !important;
-    min-width: 0 !important;
-    padding: 0.05rem 0.45rem !important;
-    font-size: 9px !important;
-  }
-
-  .battle-ctrl-btn svg {
-    width: 10px !important;
-    height: 10px !important;
-  }
-
-  .battle-log-btn {
-    min-height: 22px !important;
-    padding: 0.05rem 0.45rem !important;
-    font-size: 9px !important;
-  }
-
-  .battle-log-btn svg {
-    width: 11px !important;
-    height: 11px !important;
   }
 
   .battle-floor {
     padding-left: max(0.45rem, env(safe-area-inset-left));
-    padding-right: max(0.45rem, env(safe-area-inset-right));
-    padding-top: 0.15rem !important;
-  }
-
-  .battle-floor-active {
-    padding-bottom: 0.3rem !important;
-  }
-
-  .battle-hp-unit {
-    width: 54px !important;
-    margin-bottom: 2px !important;
-  }
-
-  .battle-hp-boss {
-    width: 66px !important;
-    margin-bottom: 2px !important;
-  }
-
-  .battle-hp-bar {
-    height: 5px !important;
-  }
-
-  .battle-shadow-unit {
-    width: 46px !important;
-    height: 5px !important;
-  }
-
-  .battle-shadow-boss {
-    width: 62px !important;
-    height: 6px !important;
-  }
-
-  .battle-enemy-name {
-    font-size: 8.5px !important;
-    max-width: 82px !important;
-  }
-
-  .battle-popup-dmg {
-    font-size: 11px !important;
-  }
-
-  .battle-tactical-hand {
-    padding: 0.25rem 0.4rem !important;
-    max-width: 540px !important;
-  }
-
-  .battle-tactical-card {
-    min-height: 44px !important;
-    padding: 0.2rem 0.35rem !important;
   }
 
   .battle-party-footer {
     padding-left: max(0.45rem, env(safe-area-inset-left));
-    padding-right: max(0.45rem, env(safe-area-inset-right));
     padding-bottom: calc(35px + env(safe-area-inset-bottom));
-    padding-top: 0;
-    gap: 0.25rem !important;
-  }
-
-  .battle-party-grid {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 0.25rem !important;
-    overflow: hidden;
-  }
-
-  .battle-party-card {
-    min-width: 0 !important;
-    padding: 0.2rem 0.35rem !important;
-  }
-
-  .battle-party-card-inner {
-    gap: 0.1rem !important;
-  }
-
-  .battle-party-card-inner > :not(:first-child) {
-    margin-top: 0.1rem !important;
-  }
-
-  .battle-party-card-header {
-    font-size: 9px !important;
-  }
-
-  .battle-party-card-hp {
-    height: 11px !important;
-  }
-
-  .battle-party-card-hp span {
-    font-size: 7.5px !important;
-  }
-
-  .battle-party-card-mini {
-    height: 4px !important;
-  }
-
-  .battle-more-btn {
-    width: 44px !important;
-    padding: 0.15rem !important;
-  }
-
-  .battle-more-btn svg {
-    width: 14px !important;
-    height: 14px !important;
-  }
-
-  .battle-more-label {
-    font-size: 8.5px !important;
-  }
-
-  .battle-more-event-tag {
-    display: none !important;
-  }
-
-  .battle-buff-strip {
-    gap: 2px !important;
-    padding-top: 1px !important;
-  }
-
-  .battle-buff-strip canvas {
-    width: 13px !important;
-    height: 13px !important;
-  }
-
-  .battle-buff-more-btn {
-    height: 15px !important;
-    padding: 0 3px !important;
-    font-size: 8px !important;
   }
 
   .battle-cutin-wrap {
-    top: 34px;
     left: max(0.75rem, env(safe-area-inset-left));
-    right: max(0.75rem, env(safe-area-inset-right));
-    max-width: 310px;
-    margin-left: auto;
-    margin-right: auto;
   }
 
   .battle-infinite-popover {
@@ -1888,18 +2228,6 @@ html[data-gfx-vfx="off"] .battle-attack-vfx {
     left: max(0.5rem, env(safe-area-inset-left)) !important;
     top: auto !important;
     bottom: calc(38px + env(safe-area-inset-bottom)) !important;
-  }
-
-  .mode-battle-shell {
-    height: 97dvh !important;
-  }
-
-  .mode-battle-header {
-    padding: 0.25rem 0.5rem !important;
-  }
-
-  .mode-battle-floor {
-    padding: 0.25rem 0.5rem 0.35rem !important;
   }
 }
 
@@ -1916,5 +2244,487 @@ html[data-gfx-vfx="off"] .battle-attack-vfx {
     scroll-snap-align: start;
   }
 }
+
+/* ================= MOBILE LANDSCAPE MENU & MODAL COMPACT SYSTEM (iPad-Parity Scaled) ================= */
+@media (max-height: 539px) {
+  /* 1. Realm Space Shell (Top Bar + Workspace) */
+  .realm-header {
+    height: 34px !important;
+    padding-left: max(0.5rem, env(safe-area-inset-left)) !important;
+    padding-right: max(0.5rem, env(safe-area-inset-right)) !important;
+    gap: 0.4rem !important;
+  }
+
+  .realm-title-icon {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  .realm-title-icon svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .realm-tab-btn {
+    padding: 0.15rem 0.45rem !important;
+    font-size: 9.5px !important;
+    gap: 0.25rem !important;
+  }
+
+  .realm-tab-btn svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+
+  .realm-resources {
+    padding: 0.125rem 0.4rem !important;
+    font-size: 9.5px !important;
+    gap: 0.35rem !important;
+  }
+
+  .realm-close-btn {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  .realm-close-btn svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  .realm-main {
+    padding: 0.375rem max(0.5rem, env(safe-area-inset-right)) max(0.375rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left)) !important;
+  }
+
+  /* 2. Heroes View (Compact Strip + iPad 2-Column Side-by-Side) */
+  .heroes-root {
+    gap: 0.45rem !important;
+  }
+
+  .heroes-root > :not(:first-child) {
+    margin-top: 0.45rem !important;
+  }
+
+  .heroes-roster-strip {
+    padding: 0.4rem !important;
+  }
+
+  .heroes-roster-strip > :not(:first-child) {
+    margin-top: 0.3rem !important;
+  }
+
+  .heroes-rarity-btn {
+    min-height: 24px !important;
+    padding: 0 0.45rem !important;
+    font-size: 9.5px !important;
+  }
+
+  .heroes-roster-card {
+    width: 58px !important;
+    padding: 0.2rem !important;
+  }
+
+  .heroes-roster-card canvas,
+  .heroes-roster-card img {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .heroes-showcase-pane {
+    padding: 0.5rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .heroes-subtabs {
+    width: 96px !important;
+    gap: 0.25rem !important;
+  }
+
+  .heroes-subtab-btn {
+    min-height: 28px !important;
+    padding: 0.2rem 0.45rem !important;
+    font-size: 10px !important;
+    gap: 0.3rem !important;
+  }
+
+  .heroes-pedestal-box {
+    min-height: 98px !important;
+    margin-top: 0.25rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+
+  .heroes-pedestal-ring-outer {
+    width: 108px !important;
+    height: 108px !important;
+  }
+
+  .heroes-pedestal-ring-inner {
+    width: 80px !important;
+    height: 80px !important;
+  }
+
+  .heroes-pedestal-sprite canvas,
+  .heroes-pedestal-sprite img {
+    width: 86px !important;
+    height: 86px !important;
+  }
+
+  .heroes-inspector-pane {
+    padding: 0.55rem !important;
+    gap: 0.45rem !important;
+  }
+
+  .heroes-inspector-pane > :not(:first-child) {
+    margin-top: 0.45rem !important;
+  }
+
+  /* 3. Team View (Compact Header + 3-across Formation Cards) */
+  .team-root > :not(:first-child) {
+    margin-top: 0.45rem !important;
+  }
+
+  .team-setup-section {
+    padding: 0.5rem !important;
+  }
+
+  .team-setup-section > :not(:first-child) {
+    margin-top: 0.4rem !important;
+  }
+
+  .team-action-btn {
+    min-height: 28px !important;
+    padding: 0.15rem 0.55rem !important;
+    font-size: 10px !important;
+  }
+
+  .team-slot-card {
+    min-height: 96px !important;
+    padding: 0.35rem 0.45rem !important;
+  }
+
+  .team-slot-sprite canvas,
+  .team-slot-sprite img {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .team-roster-sprite canvas,
+  .team-roster-sprite img {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  /* 4. Summon / Wish View (Fit Completely Without Scroll Clipping) */
+  .summon-root {
+    gap: 0.35rem !important;
+  }
+
+  .summon-banner-rail {
+    width: 118px !important;
+    gap: 0.25rem !important;
+  }
+
+  .summon-banner-btn {
+    padding: 0.25rem 0.35rem !important;
+    gap: 0.35rem !important;
+  }
+
+  .summon-banner-thumb {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .summon-banner-thumb canvas,
+  .summon-banner-thumb img {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  .summon-stage-card {
+    min-height: 0 !important;
+    padding: 0.45rem 0.65rem !important;
+    gap: 0.25rem !important;
+  }
+
+  .summon-stage-title {
+    font-size: 1rem !important;
+  }
+
+  .summon-lore-box {
+    padding: 0.3rem 0.5rem !important;
+    font-size: 10px !important;
+    line-height: 1.3 !important;
+  }
+
+  .summon-featured-sprite canvas,
+  .summon-featured-sprite img {
+    width: 92px !important;
+    height: 92px !important;
+  }
+
+  .summon-ur-card {
+    padding: 0.25rem !important;
+  }
+
+  .summon-ur-card canvas,
+  .summon-ur-card img {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .summon-footer {
+    flex-wrap: nowrap !important;
+    gap: 0.35rem !important;
+    padding-top: 0 !important;
+  }
+
+  .summon-utility-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    gap: 0.25rem !important;
+  }
+
+  .summon-utility-btn {
+    min-height: 28px !important;
+    padding: 0.15rem 0.45rem !important;
+    font-size: 9.5px !important;
+    white-space: nowrap;
+  }
+
+  .summon-wish-btn {
+    min-height: 32px !important;
+    min-width: 92px !important;
+    padding: 0.15rem 0.55rem !important;
+  }
+
+  /* 5. Inventory View (Single-Row Materials + Compact Filter + Side-by-Side Split) */
+  .inv-root > :not(:first-child) {
+    margin-top: 0.4rem !important;
+  }
+
+  .inv-header {
+    padding: 0.4rem 0.55rem !important;
+    gap: 0.4rem !important;
+  }
+
+  .inv-materials-strip {
+    padding: 0.25rem 0.45rem !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    font-size: 9.5px !important;
+  }
+
+  .inv-materials-strip > * {
+    flex-shrink: 0;
+  }
+
+  .inv-filter-bar {
+    padding: 0.35rem !important;
+  }
+
+  .inv-tab-btn {
+    min-height: 26px !important;
+    padding: 0.15rem 0.45rem !important;
+    font-size: 10px !important;
+  }
+
+  .inv-filter-select,
+  .inv-salvage-btn {
+    min-height: 26px !important;
+    padding: 0 0.4rem !important;
+    font-size: 10px !important;
+  }
+
+  /* 6. Modes Hub & Sub-Modes */
+  .modes-root > :not(:first-child) {
+    margin-top: 0.4rem !important;
+  }
+
+  .modes-topbar {
+    padding: 0.35rem 0.45rem !important;
+  }
+
+  .modes-topbar > :not(:first-child) {
+    margin-top: 0.25rem !important;
+  }
+
+  .modes-tab-btn {
+    min-height: 28px !important;
+    padding: 0.15rem 0.5rem !important;
+    font-size: 10px !important;
+  }
+
+  .modes-currency-strip {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    font-size: 9px !important;
+  }
+
+  .modes-currency-strip > * {
+    flex-shrink: 0;
+  }
+
+  .modes-mode-card {
+    padding: 0.5rem !important;
+    gap: 0.4rem !important;
+  }
+
+  .modes-mode-card-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .modes-subview section {
+    padding: 0.5rem !important;
+  }
+
+  /* 7. Codex View */
+  .codex-root > :not(:first-child) {
+    margin-top: 0.4rem !important;
+  }
+
+  .codex-header,
+  .codex-toolbar {
+    padding: 0.4rem 0.55rem !important;
+    gap: 0.4rem !important;
+  }
+
+  .codex-tab-btn {
+    min-height: 26px !important;
+    padding: 0.15rem 0.5rem !important;
+    font-size: 10px !important;
+  }
+
+  .codex-inspector-sprite canvas,
+  .codex-inspector-sprite img {
+    width: 72px !important;
+    height: 72px !important;
+  }
+
+  /* 8. Mythic Event View */
+  .mythic-header {
+    height: 36px !important;
+    padding: 0 0.55rem !important;
+  }
+
+  .mythic-tabs {
+    padding: 0.2rem 0.55rem !important;
+  }
+
+  .mythic-tab-btn {
+    padding: 0.25rem 0.55rem !important;
+    font-size: 10px !important;
+  }
+
+  .mythic-body {
+    padding: 0.45rem 0.6rem !important;
+  }
+
+  .mythic-banner-img {
+    height: 112px !important;
+  }
+
+  /* 9. Modals & Battle Results Overlays */
+  .compact-modal-header {
+    padding: 0.45rem 0.75rem !important;
+  }
+
+  .compact-modal-body {
+    padding: 0.55rem 0.75rem !important;
+  }
+
+  .compact-modal-footer {
+    padding: 0.45rem 0.75rem !important;
+  }
+
+  .compact-modal-btn {
+    min-height: 34px !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+}
+
+/* iPad-Parity Side-by-Side Grids on Mobile Landscape (600px+ wide even when height < 540px) */
+@media (min-width: 600px) and (max-height: 539px) {
+  .heroes-workspace-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .heroes-showcase-pane {
+    grid-column: span 6 / span 6 !important;
+    flex-direction: row !important;
+  }
+
+  .heroes-subtabs {
+    flex-direction: column !important;
+    overflow: visible !important;
+  }
+
+  .heroes-inspector-pane {
+    grid-column: span 6 / span 6 !important;
+  }
+
+  .inv-split-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .inv-left-col {
+    grid-column: span 7 / span 7 !important;
+  }
+
+  .inv-right-col {
+    grid-column: span 5 / span 5 !important;
+  }
+
+  .codex-split-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .codex-left-col {
+    grid-column: span 5 / span 5 !important;
+  }
+
+  .codex-right-col {
+    grid-column: span 7 / span 7 !important;
+  }
+
+  .modes-overview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+
+  .mythic-stages-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .mythic-stages-list {
+    grid-column: span 1 / span 1 !important;
+  }
+
+  .mythic-stage-detail {
+    grid-column: span 2 / span 2 !important;
+  }
+
+  .results-squad-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.35rem !important;
+  }
+
+  .results-squad-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 0.35rem !important;
+    gap: 0.25rem !important;
+  }
+}
+
 
 

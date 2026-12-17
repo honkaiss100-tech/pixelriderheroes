@@ -111,27 +111,27 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
       <div className="w-full max-w-2xl max-h-[94dvh] bg-[#101424] border-2 border-[#D9B675] shadow-[0_24px_64px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden">
         {/* Top Banner Header */}
         <div
-          className={`px-3 sm:px-6 py-2.5 sm:py-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0 ${
+          className={`compact-modal-header px-3 sm:px-6 py-2.5 sm:py-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0 ${
             isVictory
               ? 'bg-gradient-to-r from-[#2A1D0B] via-[#1B172E] to-[#121933]'
               : 'bg-gradient-to-r from-[#2D0E16] via-[#1C1224] to-[#111526]'
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div
-              className={`w-12 h-12 shrink-0 flex items-center justify-center border-2 ${
+              className={`w-9 h-9 sm:w-12 sm:h-12 shrink-0 flex items-center justify-center border-2 ${
                 isVictory
                   ? 'bg-amber-500/15 border-amber-400 text-amber-300'
                   : 'bg-rose-500/15 border-rose-400 text-rose-300'
               }`}
             >
-              {isVictory ? <Trophy className="w-6 h-6" /> : <Skull className="w-6 h-6" />}
+              {isVictory ? <Trophy className="w-5 h-5 sm:w-6 sm:h-6" /> : <Skull className="w-5 h-5 sm:w-6 sm:h-6" />}
             </div>
 
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-mono">
                 <span className="inline-flex items-center gap-1 text-cyan-300 font-bold">
-                  <InfinityIcon className="w-3.5 h-3.5" />
+                  <InfinityIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   <span>INFINITE MODE</span>
                 </span>
                 <span aria-hidden="true" className="text-slate-500">·</span>
@@ -144,22 +144,22 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
                 </span>
               </div>
               <h2
-                className="text-xl sm:text-2xl font-bold tracking-wide text-white truncate"
+                className="text-base sm:text-2xl font-bold tracking-wide text-white truncate"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {isVictory ? 'LEVEL COMPLETE' : 'RUN ENDED'}
               </h2>
-              <p className="text-xs text-slate-300 truncate">{summary.stage.name}</p>
+              <p className="text-[11px] sm:text-xs text-slate-300 truncate">{summary.stage.name}</p>
             </div>
           </div>
 
           {/* Rank & Star Rating */}
-          <div className="flex items-center gap-3 shrink-0 bg-[#090C16]/85 border border-white/10 px-3 py-2">
-            <div className="flex items-center gap-1" aria-label={`${summary.stars} out of 3 stars`}>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 bg-[#090C16]/85 border border-white/10 px-2.5 sm:px-3 py-1 sm:py-2">
+            <div className="flex items-center gap-0.5 sm:gap-1" aria-label={`${summary.stars} out of 3 stars`}>
               {[1, 2, 3].map((idx) => (
                 <Star
                   key={idx}
-                  className={`w-5 h-5 ${
+                  className={`w-4 h-4 sm:w-5 sm:h-5 ${
                     idx <= summary.stars
                       ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.55)]'
                       : 'text-slate-700 fill-slate-800'
@@ -167,11 +167,11 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
                 />
               ))}
             </div>
-            <div className="h-7 w-px bg-white/10" />
+            <div className="h-6 sm:h-7 w-px bg-white/10" />
             <div className="text-center">
-              <div className="text-[9px] font-mono text-slate-400">RANK</div>
+              <div className="text-[8.5px] sm:text-[9px] font-mono text-slate-400">RANK</div>
               <div
-                className={`text-lg font-bold leading-none ${
+                className={`text-sm sm:text-lg font-bold leading-none ${
                   summary.rank === 'S'
                     ? 'text-amber-300'
                     : summary.rank === 'A'
@@ -189,7 +189,7 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div className="compact-modal-body flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-2.5 sm:space-y-4">
           {/* Combat Metrics Strip */}
           <div className="grid grid-cols-3 gap-2 text-center bg-[#0B0E1A] border border-white/10 p-2.5">
             <div>
@@ -228,7 +228,7 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
               <span className="text-slate-400">{starHint}</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="results-squad-grid grid grid-cols-1 sm:grid-cols-3 gap-2">
               {summary.squadReports.map((hero) => {
                 const hpPct = hero.maxHp > 0 ? Math.max(0, Math.round((hero.hp / hero.maxHp) * 100)) : 0;
                 const dmgSharePct =
@@ -241,14 +241,14 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
                 return (
                   <div
                     key={hero.uid}
-                    className={`p-2.5 border flex sm:flex-col items-center sm:items-stretch gap-2.5 ${
+                    className={`results-squad-card p-2 sm:p-2.5 border flex sm:flex-col items-center sm:items-stretch gap-2 sm:gap-2.5 ${
                       hero.isMvp && isVictory
                         ? 'bg-[#181B33] border-amber-400/80'
                         : 'bg-[#12172A] border-white/10'
                     } ${isKo ? 'opacity-65' : ''}`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-none">
-                      <div className="w-12 h-12 shrink-0 bg-[#090C16] border border-white/10 flex items-center justify-center overflow-hidden">
+                    <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none">
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-[#090C16] border border-white/10 flex items-center justify-center overflow-hidden">
                         <PixelSprite
                           character={hero.charDef}
                           mode="BATTLE"
@@ -412,10 +412,10 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
         </div>
 
         {/* Action Footer */}
-        <div className="px-3 sm:px-6 py-2 sm:py-3.5 bg-[#0C101E] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 shrink-0">
+        <div className="compact-modal-footer px-3 sm:px-6 py-2 sm:py-3.5 bg-[#0C101E] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 shrink-0">
           <button
             onClick={onToggleAutoNext}
-            className={`min-h-[42px] px-3 py-2 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            className={`compact-modal-btn min-h-[40px] px-3 py-1.5 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               autoNextEnabled
                 ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400'
                 : 'bg-[#161B2E] text-slate-300 hover:text-white'
@@ -435,7 +435,7 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
               <>
                 <button
                   onClick={onGoToTeam}
-                  className="min-h-[44px] px-3.5 py-2 bg-[#1E2540] hover:bg-[#293357] text-emerald-300 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="compact-modal-btn min-h-[42px] px-3.5 py-1.5 bg-[#1E2540] hover:bg-[#293357] text-emerald-300 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Users className="w-3.5 h-3.5" />
                   <span>จัดทีม</span>
@@ -443,7 +443,7 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
                 {onGoToHeroes && (
                   <button
                     onClick={onGoToHeroes}
-                    className="min-h-[44px] px-3.5 py-2 bg-[#1E2540] hover:bg-[#293357] text-sky-300 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="compact-modal-btn min-h-[42px] px-3.5 py-1.5 bg-[#1E2540] hover:bg-[#293357] text-sky-300 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>อัปเกรด Rider</span>
@@ -455,7 +455,7 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
             {isVictory ? (
               <button
                 onClick={onNextStage}
-                className="min-h-[44px] px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-[#07110E] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="compact-modal-btn min-h-[42px] px-5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-[#07110E] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 <span>FLOOR {nextStage.id}</span>
@@ -464,7 +464,7 @@ export const StageResultsScreen: React.FC<StageResultsScreenProps> = ({
             ) : (
               <button
                 onClick={onRestartFloorOne}
-                className="min-h-[44px] px-5 py-2 bg-amber-500 hover:bg-amber-400 text-[#0B0C10] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="compact-modal-btn min-h-[42px] px-5 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#0B0C10] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 <RotateCcw className="w-4 h-4" />

@@ -174,9 +174,9 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   const rc = RARITY_COLORS[selectedChar.rarity];
 
   return (
-    <div className="space-y-4">
+    <div className="heroes-root space-y-4">
       {/* HSR-STYLE TOP HORIZONTAL CHARACTER ROSTER STRIP */}
-      <section className="bg-[#0B0E1A]/95 border border-[#D9B675]/35 p-3 space-y-2.5">
+      <section className="heroes-roster-strip bg-[#0B0E1A]/95 border border-[#D9B675]/35 p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {(['ALL', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
@@ -186,7 +186,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   soundFx.tap();
                   setRarityFilter(r);
                 }}
-                className={`min-h-[34px] px-3 text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border ${
+                className={`heroes-rarity-btn min-h-[34px] px-3 text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border ${
                   rarityFilter === r
                     ? r === 'SECRET'
                       ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-fuchsia-400 text-[#090B14] border-white'
@@ -220,7 +220,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   setSelectedId(char.id);
                   setEquipPickerSlot(null);
                 }}
-                className={`relative shrink-0 w-20 p-1.5 border transition-all cursor-pointer flex flex-col items-center ${
+                className={`heroes-roster-card relative shrink-0 w-20 p-1.5 border transition-all cursor-pointer flex flex-col items-center ${
                   isSelected
                     ? 'border-[#FDE68A] bg-gradient-to-b from-[#2A2542] to-[#121629] ring-1 ring-[#D9B675]'
                     : `${charRc.border} bg-[#101424] hover:bg-[#181E35]`
@@ -259,11 +259,11 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
       </section>
 
       {/* HSR 3-PANE CHARACTER VIEW */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <section className="heroes-workspace-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left Navigation Spine + Pedestal Showcase (lg:col-span-6) */}
-        <div className="lg:col-span-6 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.12),rgba(10,13,24,0.98))] border border-[#2C3654] p-4 flex flex-col sm:flex-row gap-4 relative overflow-hidden">
+        <div className="heroes-showcase-pane lg:col-span-6 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.12),rgba(10,13,24,0.98))] border border-[#2C3654] p-4 flex flex-col sm:flex-row gap-4 relative overflow-hidden">
           {/* HSR Vertical Sub-Tabs */}
-          <div className="flex sm:flex-col gap-1.5 overflow-x-auto sm:overflow-visible shrink-0 sm:w-28 z-10">
+          <div className="heroes-subtabs flex sm:flex-col gap-1.5 overflow-x-auto sm:overflow-visible shrink-0 sm:w-28 z-10">
             {HSR_TABS.map((t) => {
               const Icon = t.icon;
               const isActive = activeTab === t.id;
@@ -275,7 +275,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     setActiveTab(t.id);
                     setEquipPickerSlot(null);
                   }}
-                  className={`min-h-[42px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 border-l-4 transition-all cursor-pointer whitespace-nowrap ${
+                  className={`heroes-subtab-btn min-h-[42px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 border-l-4 transition-all cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'bg-[#1D243F] border-[#D9B675] text-[#FDE68A]'
                       : 'bg-[#111526]/80 border-transparent text-slate-400 hover:text-slate-200 hover:bg-[#171D33]'
@@ -334,9 +334,9 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             </div>
 
             {/* Orbital Ring & Pixel Hero */}
-            <div className="my-4 relative flex items-center justify-center w-full min-h-[190px]">
-              <div className="absolute w-48 h-48 border border-[#D9B675]/25 rounded-full pointer-events-none" />
-              <div className="absolute w-36 h-36 border border-sky-400/20 rounded-full pointer-events-none" />
+            <div className="heroes-pedestal-box my-4 relative flex items-center justify-center w-full min-h-[190px]">
+              <div className="heroes-pedestal-ring-outer absolute w-48 h-48 border border-[#D9B675]/25 rounded-full pointer-events-none" />
+              <div className="heroes-pedestal-ring-inner absolute w-36 h-36 border border-sky-400/20 rounded-full pointer-events-none" />
 
               {showSpriteSheet && activeTab === 'SPRITE_LAB' ? (
                 <div className="space-y-2 z-10">
@@ -351,7 +351,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="relative z-10 flex items-center justify-center">
+                <div className="heroes-pedestal-sprite relative z-10 flex items-center justify-center">
                   <PixelSprite
                     character={selectedChar}
                     mode={activeTab === 'SPRITE_LAB' ? spriteMode : 'FULL_BODY'}
@@ -465,7 +465,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
         </div>
 
         {/* Right: Tab Content Inspector (lg:col-span-6) */}
-        <div className="lg:col-span-6 bg-[#0F1322] border border-[#2C3654] p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div className="heroes-inspector-pane lg:col-span-6 bg-[#0F1322] border border-[#2C3654] p-4 sm:p-5 flex flex-col justify-between space-y-4">
           {/* TAB 1: DETAILS (Attributes & Leveling) */}
           {activeTab === 'DETAILS' && (
             <div className="space-y-4">

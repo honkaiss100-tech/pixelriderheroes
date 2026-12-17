@@ -40,9 +40,9 @@ export const RedeemCodeModal: React.FC<RedeemCodeModalProps> = ({ save, onApplyS
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-[#121424] pixel-frame-gold overflow-hidden">
-        <div className="px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
+      <div className="w-full max-w-md max-h-[94dvh] flex flex-col bg-[#121424] pixel-frame-gold overflow-hidden">
+        <div className="compact-modal-header px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Ticket className="w-4 h-4 text-amber-300" />
             <span
@@ -65,7 +65,7 @@ export const RedeemCodeModal: React.FC<RedeemCodeModalProps> = ({ save, onApplyS
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="compact-modal-body p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           <p className="text-xs text-slate-300 leading-relaxed">
             กรอกโค้ดไอเทมหรือโค้ดกิจกรรมเพื่อรับ Gems, Gold, EXP และวัตถุดิบอัปเกรดทันที (ใช้ได้ 1 ครั้งต่อโค้ด)
           </p>

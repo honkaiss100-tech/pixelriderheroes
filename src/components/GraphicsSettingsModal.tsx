@@ -145,9 +145,9 @@ export const GraphicsSettingsModal: React.FC<GraphicsSettingsModalProps> = ({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="w-full max-w-lg max-h-[92%] flex flex-col bg-[#121424] pixel-frame-gold overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.9)]">
+      <div className="w-full max-w-lg max-h-[94dvh] flex flex-col bg-[#121424] pixel-frame-gold overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.9)]">
         {/* Header */}
-        <div className="px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between gap-2 shrink-0">
+        <div className="compact-modal-header px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <MonitorSmartphone className="w-4 h-4 text-cyan-300 shrink-0" />
             <span
@@ -168,7 +168,7 @@ export const GraphicsSettingsModal: React.FC<GraphicsSettingsModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-3.5 sm:p-4 space-y-3 overflow-y-auto">
+        <div className="compact-modal-body p-3.5 sm:p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
           {/* 1. Quality Preset */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -339,14 +339,14 @@ export const GraphicsSettingsModal: React.FC<GraphicsSettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-3 bg-[#0E101D] border-t-2 border-[#090A0F] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="compact-modal-footer px-4 py-3 bg-[#0E101D] border-t-2 border-[#090A0F] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
               soundFx.sparkle();
               onChange(getRecommendedGraphicsSettings());
             }}
-            className="min-h-[38px] px-3 py-1.5 bg-[#1D243B] hover:bg-[#27314F] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="compact-modal-btn min-h-[38px] px-3 py-1.5 bg-[#1D243B] hover:bg-[#27314F] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5 text-cyan-300" />
             <span>ค่าแนะนำเครื่องนี้</span>
@@ -355,7 +355,7 @@ export const GraphicsSettingsModal: React.FC<GraphicsSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-[38px] px-5 py-1.5 bg-gradient-to-r from-[#D9B675] to-[#F3CF86] hover:brightness-105 text-[#090A0F] text-xs font-bold pixel-btn cursor-pointer whitespace-nowrap"
+            className="compact-modal-btn min-h-[38px] px-5 py-1.5 bg-gradient-to-r from-[#D9B675] to-[#F3CF86] hover:brightness-105 text-[#090A0F] text-xs font-bold pixel-btn cursor-pointer whitespace-nowrap"
           >
             ตกลง · บันทึกอัตโนมัติ
           </button>

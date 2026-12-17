@@ -2078,7 +2078,7 @@ export const ModeBattleModal: React.FC<{
             <div className="absolute inset-0 z-30 bg-[#05070E]/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
               <div className="w-full max-w-lg max-h-[94dvh] bg-[#101424] border-2 border-[#D9B675] shadow-[0_24px_60px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden">
                 <div
-                  className={`px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 ${
+                  className={`compact-modal-header px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 ${
                     outcome === 'VICTORY'
                       ? 'bg-gradient-to-r from-[#2A1D0B] via-[#1B172E] to-[#121933]'
                       : 'bg-gradient-to-r from-[#2D0E16] via-[#1C1224] to-[#111526]'
@@ -2086,27 +2086,27 @@ export const ModeBattleModal: React.FC<{
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-10 h-10 shrink-0 border-2 flex items-center justify-center ${
+                      className={`w-9 h-9 sm:w-10 sm:h-10 shrink-0 border-2 flex items-center justify-center ${
                         outcome === 'VICTORY'
                           ? 'bg-amber-500/15 border-amber-400 text-amber-300'
                           : 'bg-rose-500/15 border-rose-400 text-rose-300'
                       }`}
                     >
-                      {outcome === 'VICTORY' ? <Trophy className="w-5 h-5" /> : <Skull className="w-5 h-5" />}
+                      {outcome === 'VICTORY' ? <Trophy className="w-4 h-4 sm:w-5 sm:h-5" /> : <Skull className="w-4 h-4 sm:w-5 sm:h-5" />}
                     </div>
                     <div className="min-w-0">
                       <div className="text-[10px] font-mono text-[#D9B675] uppercase truncate">
                         {config.modeTitle}
                       </div>
                       <h3
-                        className={`text-lg sm:text-xl font-bold leading-tight ${
+                        className={`text-base sm:text-xl font-bold leading-tight ${
                           outcome === 'VICTORY' ? 'text-amber-300' : 'text-rose-400'
                         }`}
                         style={{ fontFamily: 'var(--font-display)' }}
                       >
                         {outcome === 'VICTORY' ? 'LEVEL COMPLETE' : config.isRaid ? 'RAID FINISHED' : 'DEFEAT'}
                       </h3>
-                      <p className="text-xs text-slate-300 truncate">{config.stageTitle}</p>
+                      <p className="text-[11px] sm:text-xs text-slate-300 truncate">{config.stageTitle}</p>
                     </div>
                   </div>
 
@@ -2124,8 +2124,8 @@ export const ModeBattleModal: React.FC<{
                   )}
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                  <div className="grid grid-cols-3 gap-2 bg-[#0B0E1A] border border-white/10 p-2.5 text-center text-xs font-mono">
+                <div className="compact-modal-body flex-1 min-h-0 overflow-y-auto p-4 space-y-2.5 sm:space-y-3">
+                  <div className="grid grid-cols-3 gap-2 bg-[#0B0E1A] border border-white/10 p-2 text-center text-xs font-mono">
                     <div>
                       <div className="text-[10px] text-slate-400">DAMAGE</div>
                       <div className="text-amber-300 font-bold tabular-nums mt-0.5">
@@ -2142,7 +2142,7 @@ export const ModeBattleModal: React.FC<{
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="results-squad-grid grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {heroesList.map((hero) => {
                       const dmg = heroDmgRef.current[hero.uid] || 0;
                       const isMvp = outcome === 'VICTORY' && topDmg > 0 && dmg === topDmg && !mvpTaken;
@@ -2152,11 +2152,11 @@ export const ModeBattleModal: React.FC<{
                       return (
                         <div
                           key={hero.uid}
-                          className={`p-2 border flex sm:flex-col items-center gap-2 ${
+                          className={`results-squad-card p-2 border flex sm:flex-col items-center gap-2 ${
                             isMvp ? 'bg-[#181B33] border-amber-400/80' : 'bg-[#12172A] border-white/10'
                           } ${hero.hp <= 0 ? 'opacity-60' : ''}`}
                         >
-                          <div className="w-10 h-10 shrink-0 bg-[#090C16] border border-white/10 flex items-center justify-center">
+                          <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 bg-[#090C16] border border-white/10 flex items-center justify-center">
                             <PixelSprite
                               character={hero.charDef}
                               mode="BATTLE"
@@ -2186,7 +2186,7 @@ export const ModeBattleModal: React.FC<{
                   </div>
                 </div>
 
-                <div className="px-4 py-3 bg-[#0C101E] border-t border-white/10">
+                <div className="compact-modal-footer px-4 py-3 bg-[#0C101E] border-t border-white/10 shrink-0">
                   <button
                     onClick={() => {
                       soundFx.tap();
@@ -2197,7 +2197,7 @@ export const ModeBattleModal: React.FC<{
                         turnsUsed: roundNum,
                       });
                     }}
-                    className="w-full min-h-[44px] bg-gradient-to-r from-[#D9B675] to-[#F3CF86] hover:brightness-105 text-[#090B14] font-bold text-sm pixel-btn cursor-pointer whitespace-nowrap"
+                    className="compact-modal-btn w-full min-h-[44px] bg-gradient-to-r from-[#D9B675] to-[#F3CF86] hover:brightness-105 text-[#090B14] font-bold text-xs sm:text-sm pixel-btn cursor-pointer whitespace-nowrap"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
                     {outcome === 'VICTORY' || config.isRaid ? 'รับรางวัล & ดำเนินการต่อ →' : 'กลับหน้าโหมด'}

@@ -218,13 +218,13 @@ export const SummonView: React.FC<SummonViewProps> = ({
   ];
 
   return (
-    <div className="h-full flex flex-col justify-between gap-2 sm:gap-3.5 min-h-0">
+    <div className="summon-root h-full flex flex-col justify-between gap-2 sm:gap-3.5 min-h-0">
       {/* Main Horizontal Genshin Wish Layout: Left Banner Rail + Center Showcase */}
       <div className="flex-1 min-h-0 flex flex-row gap-2 sm:gap-3.5 items-stretch">
         {/* LEFT RAIL: Genshin-Style Vertical Banner Cards */}
         <nav
           aria-label="Wish Banners"
-          className="flex flex-col gap-1.5 sm:gap-2 overflow-y-auto w-36 sm:w-44 lg:w-48 shrink-0 no-scrollbar py-0.5"
+          className="summon-banner-rail flex flex-col gap-1.5 sm:gap-2 overflow-y-auto w-36 sm:w-44 lg:w-48 shrink-0 no-scrollbar py-0.5"
         >
           {bannerOptions.map((opt) => {
             const active = bannerId === opt.id;
@@ -235,14 +235,14 @@ export const SummonView: React.FC<SummonViewProps> = ({
                   soundFx.tap();
                   setBannerId(opt.id);
                 }}
-                className={`relative shrink-0 w-full px-2.5 py-2 flex items-center gap-2.5 text-left transition-all cursor-pointer border-2 ${
+                className={`summon-banner-btn relative shrink-0 w-full px-2.5 py-2 flex items-center gap-2.5 text-left transition-all cursor-pointer border-2 ${
                   active
                     ? 'bg-[#EDE5D4] text-[#222634] border-amber-300 shadow-[0_0_20px_rgba(250,204,21,0.35)] translate-x-1'
                     : 'bg-[#10162B]/80 hover:bg-[#192242]/90 text-slate-200 border-white/15 hover:border-amber-300/50'
                 }`}
               >
                 <div
-                  className={`w-10 h-10 shrink-0 flex items-center justify-center border ${
+                  className={`summon-banner-thumb w-10 h-10 shrink-0 flex items-center justify-center border ${
                     active ? 'bg-[#1B2238] border-amber-500/60' : 'bg-[#090D1A] border-white/10'
                   }`}
                 >
@@ -250,14 +250,14 @@ export const SummonView: React.FC<SummonViewProps> = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1">
-                    <span className={`text-[10px] font-mono font-bold uppercase truncate ${active ? 'text-amber-700' : 'text-amber-300'}`}>
+                    <span className={`text-[9.5px] sm:text-[10px] font-mono font-bold uppercase truncate ${active ? 'text-amber-700' : 'text-amber-300'}`}>
                       {opt.tag}
                     </span>
                   </div>
-                  <div className="text-xs font-bold truncate">{opt.title}</div>
+                  <div className="text-[11px] sm:text-xs font-bold truncate">{opt.title}</div>
                 </div>
                 {opt.badge && (
-                  <span className="px-1 py-0.5 bg-rose-600 text-white font-mono text-[8.5px] font-bold leading-none shrink-0">
+                  <span className="px-1 py-0.5 bg-rose-600 text-white font-mono text-[8px] sm:text-[8.5px] font-bold leading-none shrink-0">
                     {opt.badge}
                   </span>
                 )}
@@ -294,7 +294,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
           )}
 
           {/* Main Celestial Banner Showcase */}
-          <div className="relative flex-1 min-h-[180px] sm:min-h-[240px] border-2 border-[#D9B675]/55 bg-[radial-gradient(ellipse_at_70%_35%,rgba(56,189,248,0.16),rgba(13,18,38,0.88)_58%,rgba(8,11,22,0.94)_100%)] backdrop-blur-md p-2.5 sm:p-4 lg:p-6 flex flex-col justify-between gap-2 sm:gap-3 overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+          <div className="summon-stage-card relative flex-1 min-h-[180px] sm:min-h-[240px] border-2 border-[#D9B675]/55 bg-[radial-gradient(ellipse_at_70%_35%,rgba(56,189,248,0.16),rgba(13,18,38,0.88)_58%,rgba(8,11,22,0.94)_100%)] backdrop-blur-md p-2.5 sm:p-4 lg:p-6 flex flex-col justify-between gap-2 sm:gap-3 overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
             {isMythicBanner && (
               <img
                 src={MYTHIC_EVENT_ASSETS.gachaBanner}
@@ -350,17 +350,17 @@ export const SummonView: React.FC<SummonViewProps> = ({
             {/* Banner Body: Left Lore & Rules + Right Hero Artwork */}
             <div className="relative z-10 grid grid-cols-12 gap-2.5 sm:gap-4 items-center my-auto py-0.5 sm:py-1">
               <div className="col-span-5 space-y-1.5 sm:space-y-2.5">
-                <div className="text-[11px] sm:text-xs text-amber-300 font-semibold tracking-wide">
+                <div className="text-[10.5px] sm:text-xs text-amber-300 font-semibold tracking-wide">
                   {banner.subtitle}
                 </div>
                 <h1
-                  className="text-lg sm:text-2xl lg:text-3xl font-bold text-[#F8F3E6] leading-tight drop-shadow-[0_3px_0_#090C14]"
+                  className="summon-stage-title text-lg sm:text-2xl lg:text-3xl font-bold text-[#F8F3E6] leading-tight drop-shadow-[0_3px_0_#090C14]"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {banner.title.toUpperCase()}
                 </h1>
 
-                <div className="bg-[#0B1022]/85 border-l-4 border-[#6366F1] px-3.5 py-2.5 text-xs text-slate-200 leading-relaxed space-y-1">
+                <div className="summon-lore-box bg-[#0B1022]/85 border-l-4 border-[#6366F1] px-3.5 py-2.5 text-xs text-slate-200 leading-relaxed space-y-1">
                   {isMythicBanner ? (
                     <>
                       <p>
@@ -418,7 +418,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                     {featuredUrChars.map((ur) => (
                       <div
                         key={ur.id}
-                        className="bg-[#0D1328]/85 border border-amber-400/55 p-2.5 flex flex-col items-center text-center shadow-lg"
+                        className="summon-ur-card bg-[#0D1328]/85 border border-amber-400/55 p-2.5 flex flex-col items-center text-center shadow-lg"
                       >
                         <PixelSprite
                           character={ur}
@@ -427,34 +427,36 @@ export const SummonView: React.FC<SummonViewProps> = ({
                           size={76}
                           customImageUrl={save.heroes[ur.id]?.customFullBodyImage}
                         />
-                        <span className="text-xs font-bold text-amber-200 truncate w-full mt-1">
+                        <span className="text-[10.5px] sm:text-xs font-bold text-amber-200 truncate w-full mt-0.5 sm:mt-1">
                           {ur.name}
                         </span>
-                        <span className="text-[10px] font-mono text-rose-300">
+                        <span className="text-[9px] sm:text-[10px] font-mono text-rose-300">
                           ★★★★★ · {ur.element}
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="relative flex flex-col items-center justify-center py-2">
+                  <div className="relative flex flex-col items-center justify-center py-1 sm:py-2">
                     <div
-                      className="pointer-events-none absolute w-48 h-48 rounded-full opacity-45 blur-2xl"
+                      className="pointer-events-none absolute w-36 h-36 sm:w-48 sm:h-48 rounded-full opacity-45 blur-2xl"
                       style={{
                         background:
                           'radial-gradient(circle, rgba(250,204,21,0.55) 0%, rgba(56,189,248,0.2) 55%, transparent 75%)',
                       }}
                     />
-                    <PixelSprite
-                      character={featuredChar}
-                      mode="FULL_BODY"
-                      anim="VICTORY"
-                      size={168}
-                      customImageUrl={save.heroes[featuredChar.id]?.customFullBodyImage}
-                    />
-                    <div className="mt-1 px-3 py-1 bg-[#090D1A]/85 border border-amber-400/60 text-center">
-                      <span className="text-sm font-bold text-amber-200">{featuredChar.name}</span>
-                      <span className="ml-2 text-xs font-mono text-amber-400">
+                    <span className="summon-featured-sprite inline-flex">
+                      <PixelSprite
+                        character={featuredChar}
+                        mode="FULL_BODY"
+                        anim="VICTORY"
+                        size={168}
+                        customImageUrl={save.heroes[featuredChar.id]?.customFullBodyImage}
+                      />
+                    </span>
+                    <div className="mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 bg-[#090D1A]/85 border border-amber-400/60 text-center">
+                      <span className="text-xs sm:text-sm font-bold text-amber-200">{featuredChar.name}</span>
+                      <span className="ml-1.5 sm:ml-2 text-[10.5px] sm:text-xs font-mono text-amber-400">
                         {STAR_LABEL[featuredChar.rarity]}
                       </span>
                     </div>
@@ -483,9 +485,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
       </div>
 
       {/* BOTTOM GENSHIN WISH ACTION BAR */}
-      <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 pt-0.5 sm:pt-1">
+      <footer className="summon-footer shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3 pt-0.5 sm:pt-1">
         {/* Left: Shop / Details / History / Last Results */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="summon-utility-row flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             disabled={save.starglitter < 5}
             onClick={() => {
@@ -493,7 +495,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
               onExchangeStarglitter();
             }}
             title="Masterless Starglitter: แลก 5 ✦ เป็น 160 Gems"
-            className="min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-65 text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-65 text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
           >
             ร้านค้า · ✦ {save.starglitter} {save.starglitter >= 5 ? '(5✦→160)' : ''}
           </button>
@@ -503,7 +505,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
               soundFx.tap();
               setShowDetailsModal(true);
             }}
-            className="min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
           >
             รายละเอียด &amp; เรทสุ่ม
           </button>
@@ -513,7 +515,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
               soundFx.tap();
               setShowHistoryModal(true);
             }}
-            className="min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <History className="w-3.5 h-3.5" />
             <span>ประวัติ ({save.summonHistory.length})</span>
@@ -526,7 +528,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                 setRevealedCount(lastResults.length);
                 setSummonPhase('REVEAL');
               }}
-              className="min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#1B2340] hover:bg-[#253056] text-amber-300 border-2 border-amber-400/70 font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
+              className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#1B2340] hover:bg-[#253056] text-amber-300 border-2 border-amber-400/70 font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
             >
               ผลสุ่มล่าสุด ({lastResults.length})
             </button>
@@ -534,11 +536,11 @@ export const SummonView: React.FC<SummonViewProps> = ({
         </div>
 
         {/* Right: Genshin Cream-Gold Wish x1 & Wish x10 */}
-        <div className="flex items-center gap-2 sm:gap-2.5 ml-auto">
+        <div className="flex items-center gap-2 sm:gap-2.5 ml-auto shrink-0">
           <button
             disabled={!canPull(1)}
             onClick={() => handleWish(1)}
-            className="min-h-[38px] sm:min-h-[44px] min-w-[116px] sm:min-w-[144px] px-3 sm:px-4 py-1 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] border-2 border-[#D4B475] shadow-[0_4px_14px_rgba(0,0,0,0.45)] flex flex-col items-center justify-center cursor-pointer transition-all"
+            className="summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[116px] sm:min-w-[144px] px-3 sm:px-4 py-1 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] border-2 border-[#D4B475] shadow-[0_4px_14px_rgba(0,0,0,0.45)] flex flex-col items-center justify-center cursor-pointer transition-all"
           >
             <span className="text-[11px] sm:text-sm font-bold leading-tight">อธิษฐาน ×1</span>
             <span className="text-[10px] sm:text-[11px] font-mono font-bold text-sky-700 tabular-nums inline-flex items-center gap-1">
@@ -550,7 +552,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
           <button
             disabled={!canPull(10)}
             onClick={() => handleWish(10)}
-            className={`min-h-[38px] sm:min-h-[44px] min-w-[130px] sm:min-w-[162px] px-3 sm:px-4 py-1 bg-gradient-to-b from-[#FFF6D6] via-[#F6DF9B] to-[#E6C265] hover:brightness-105 disabled:opacity-45 text-[#1F2330] border-2 border-amber-300 shadow-[0_6px_18px_rgba(245,158,11,0.35)] flex flex-col items-center justify-center cursor-pointer transition-all ${
+            className={`summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[130px] sm:min-w-[162px] px-3 sm:px-4 py-1 bg-gradient-to-b from-[#FFF6D6] via-[#F6DF9B] to-[#E6C265] hover:brightness-105 disabled:opacity-45 text-[#1F2330] border-2 border-amber-300 shadow-[0_6px_18px_rgba(245,158,11,0.35)] flex flex-col items-center justify-center cursor-pointer transition-all ${
               tutorialStep === 'NEED_SUMMON' ? 'ring-2 ring-yellow-200 animate-pulse' : ''
             }`}
           >
@@ -567,9 +569,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
 
       {/* DETAILS & DROP RATES MODAL */}
       {showDetailsModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-2xl bg-[#111626] border-2 border-[#D9B675] p-4 sm:p-6 space-y-4 max-h-[94dvh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/15 pb-3">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5">
+          <div className="compact-modal-body w-full max-w-2xl bg-[#111626] border-2 border-[#D9B675] p-4 sm:p-6 space-y-3 sm:space-y-4 max-h-[94dvh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/15 pb-2.5 sm:pb-3">
               <h2 className="text-sm sm:text-base font-bold text-amber-300 inline-flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4" />
                 <span>รายละเอียด &amp; อัตราการันตีกาชา</span>
@@ -610,8 +612,8 @@ export const SummonView: React.FC<SummonViewProps> = ({
 
       {/* WISH HISTORY MODAL */}
       {showHistoryModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-3xl bg-[#111626] border-2 border-[#D9B675] p-4 sm:p-6 space-y-3 max-h-[94dvh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5">
+          <div className="compact-modal-body w-full max-w-3xl bg-[#111626] border-2 border-[#D9B675] p-4 sm:p-6 space-y-2.5 sm:space-y-3 max-h-[94dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-white/15 pb-3 shrink-0">
               <h2 className="text-sm sm:text-base font-bold text-amber-300 inline-flex items-center gap-2">
                 <History className="w-4 h-4" />
@@ -673,7 +675,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
       {summonPhase && lastResults && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
           <div className="w-full max-w-4xl bg-[#0B0E1A] pixel-frame-gold overflow-hidden flex flex-col max-h-[94dvh]">
-            <div className="px-4 sm:px-5 py-3 bg-[#15182E] border-b-2 border-[#090A0F] flex items-center justify-between gap-3">
+            <div className="compact-modal-header px-4 sm:px-5 py-3 bg-[#15182E] border-b-2 border-[#090A0F] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2">
                 <Star className={`w-4 h-4 ${meteorTheme.text}`} />
                 <span
@@ -691,7 +693,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                     setRevealedCount(lastResults.length);
                     setSummonPhase('REVEAL');
                   }}
-                  className="min-h-[36px] px-3 bg-[#262C44] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[34px] px-3 bg-[#262C44] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <FastForward className="w-3.5 h-3.5" />
                   <span>SKIP</span>
@@ -702,7 +704,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                     soundFx.tap();
                     setSummonPhase(null);
                   }}
-                  className="min-h-[36px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[34px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>ปิด</span>
@@ -746,7 +748,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
 
             {/* Phase 2: Sequential Reveal */}
             {summonPhase === 'REVEAL' && (
-              <div className="flex-1 overflow-y-auto p-2.5 sm:p-5 space-y-3 sm:space-y-5">
+              <div className="compact-modal-body flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-5 space-y-2.5 sm:space-y-5">
                 <div
                   className={`grid gap-2 sm:gap-2.5 ${
                     lastResults.length === 1
@@ -763,7 +765,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                       return (
                         <div
                           key={`hidden-${idx}`}
-                          className="min-h-[136px] sm:min-h-[176px] border-2 border-[#313A55] bg-[#141827] flex flex-col items-center justify-center p-2.5 sm:p-3"
+                          className="min-h-[116px] sm:min-h-[164px] border-2 border-[#313A55] bg-[#141827] flex flex-col items-center justify-center p-2 sm:p-3"
                         >
                           <Star className="w-6 h-6 text-slate-500 animate-pulse" />
                           <span className="text-[10px] font-mono text-slate-500 mt-2">WISHING...</span>
@@ -774,7 +776,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                     return (
                       <div
                         key={`reveal-${item.char.id}-${idx}`}
-                        className={`animate-summon-card min-h-[136px] sm:min-h-[176px] p-2.5 sm:p-3 border-2 ${rc.border} ${
+                        className={`animate-summon-card min-h-[116px] sm:min-h-[164px] p-2 sm:p-3 border-2 ${rc.border} ${
                           isHigh
                             ? 'bg-gradient-to-b from-[#241B38] to-[#0D101B] shadow-[0_0_20px_rgba(251,191,36,0.35)]'
                             : 'bg-[#0D1018]'

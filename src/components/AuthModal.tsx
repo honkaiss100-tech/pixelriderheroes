@@ -241,7 +241,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) onClose();
       }}
@@ -250,14 +250,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="zzz-auth-modal-title"
-        className="relative w-full max-w-[430px] rounded-[22px] bg-[#181B22] border border-white/12 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden text-[#F1EDE4] my-auto"
+        className="relative w-full max-w-[430px] max-h-[94dvh] flex flex-col rounded-[22px] bg-[#181B22] border border-white/12 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden text-[#F1EDE4] my-auto"
         style={{
           backgroundImage:
             'repeating-linear-gradient(-45deg, rgba(255,255,255,0.022) 0px, rgba(255,255,255,0.022) 10px, transparent 10px, transparent 22px)',
         }}
       >
         {/* Top Brand & Signature Orange-Red Close Button */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-3">
+        <div className="compact-modal-header flex items-center justify-between px-6 pt-5 pb-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#D8FF00] text-[#090B10] font-bold text-xs shadow-[0_2px_0_#090B10] shrink-0">
               PR
@@ -287,7 +287,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        <div className="px-6 pb-6 pt-2">
+        <div className="compact-modal-body px-6 pb-6 pt-2 overflow-y-auto flex-1 min-h-0">
           {/* Status / Error Feedback */}
           {errorMsg && (
             <div className="mb-3 rounded-2xl bg-rose-950/75 border border-rose-500/40 px-3.5 py-2.5 text-xs text-rose-100 space-y-2 leading-relaxed">

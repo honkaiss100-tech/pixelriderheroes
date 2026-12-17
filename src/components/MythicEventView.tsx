@@ -208,7 +208,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
       }}
     >
       {/* Full-Width Genshin-Style Area Header */}
-      <header className="h-14 sm:h-15 px-3 sm:px-6 bg-[#0B0C16]/80 backdrop-blur-md border-b border-amber-400/25 flex items-center justify-between gap-3 shrink-0 pt-safe">
+      <header className="mythic-header h-14 sm:h-15 px-3 sm:px-6 bg-[#0B0C16]/80 backdrop-blur-md border-b border-amber-400/25 flex items-center justify-between gap-3 shrink-0 pt-safe">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 bg-gradient-to-br from-amber-400 to-rose-600 text-[#090A0F] border border-amber-200/80 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
@@ -274,13 +274,13 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
       <div className="flex-1 min-h-0 flex flex-col w-full max-w-[1440px] mx-auto overflow-hidden">
 
         {/* Tab Navigation */}
-        <div className="bg-[#121528] border-b border-[#242A4A] px-4 py-1 flex items-center gap-2 overflow-x-auto">
+        <div className="mythic-tabs bg-[#121528] border-b border-[#242A4A] px-4 py-1 flex items-center gap-2 overflow-x-auto">
           <button
             onClick={() => {
               soundFx.tap();
               setActiveTab('STAGES');
             }}
-            className={`px-4 py-2 text-xs font-bold rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`mythic-tab-btn px-4 py-2 text-xs font-bold rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'STAGES'
                 ? 'bg-amber-500 text-slate-950 shadow-md font-black'
                 : 'text-slate-300 hover:bg-slate-800/60'
@@ -295,7 +295,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
               soundFx.tap();
               setActiveTab('SHOP');
             }}
-            className={`px-4 py-2 text-xs font-bold rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`mythic-tab-btn px-4 py-2 text-xs font-bold rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'SHOP'
                 ? 'bg-amber-500 text-slate-950 shadow-md font-black'
                 : 'text-slate-300 hover:bg-slate-800/60'
@@ -310,7 +310,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
               soundFx.tap();
               setActiveTab('MISSIONS');
             }}
-            className={`px-4 py-2 text-xs font-bold rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`mythic-tab-btn px-4 py-2 text-xs font-bold rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'MISSIONS'
                 ? 'bg-amber-500 text-slate-950 shadow-md font-black'
                 : 'text-slate-300 hover:bg-slate-800/60'
@@ -325,7 +325,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
               soundFx.sparkle();
               onGoToEventSummon();
             }}
-            className="ml-auto px-4 py-2 text-xs font-black rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-110 text-white shadow-[0_0_15px_rgba(236,72,153,0.45)] border border-amber-200/70"
+            className="mythic-tab-btn ml-auto px-4 py-2 text-xs font-black rounded flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-110 text-white shadow-[0_0_15px_rgba(236,72,153,0.45)] border border-amber-200/70"
           >
             <Sparkles className="w-3.5 h-3.5 text-yellow-200 animate-pulse" />
             <span>ไปสุ่มกาชาอีเวนต์ &amp; ยุคเรวะ (ที่เมนู SUMMON)</span>
@@ -338,7 +338,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-3 sm:p-5 overflow-y-auto flex-1 space-y-4">
+        <div className="mythic-body p-3 sm:p-5 overflow-y-auto flex-1 space-y-4">
           {/* TAB 1: STAGES & EVENT OVERVIEW */}
           {activeTab === 'STAGES' && (
             <div className="space-y-4">
@@ -347,7 +347,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
                 <img
                   src={MYTHIC_EVENT_ASSETS.eventBanner}
                   alt="Pixel Rider Special Event: Kamen Rider My-th"
-                  className="w-full h-44 sm:h-56 object-cover object-[50%_24%]"
+                  className="mythic-banner-img w-full h-44 sm:h-56 object-cover object-[50%_24%]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0C0E1B] via-[#0C0E1B]/45 to-transparent flex flex-col sm:flex-row items-start sm:items-end justify-end sm:justify-between gap-3 p-4">
                   <div className="space-y-1">
@@ -377,9 +377,9 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
               </div>
 
               {/* Stages List & Selected Stage Card */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="mythic-stages-grid grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Stage Selection */}
-                <div className="lg:col-span-1 space-y-2.5">
+                <div className="mythic-stages-list lg:col-span-1 space-y-2.5">
                   <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Flame className="w-4 h-4 text-orange-400" />
                     <span>ด่านต่อสู้กิจกรรม (4 ด่าน)</span>
@@ -430,7 +430,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
                 </div>
 
                 {/* Selected Stage Detail & Battle Launcher */}
-                <div className="lg:col-span-2 bg-[#14182E] border border-[#2D365C] rounded-lg p-4 flex flex-col justify-between space-y-4">
+                <div className="mythic-stage-detail lg:col-span-2 bg-[#14182E] border border-[#2D365C] rounded-lg p-4 flex flex-col justify-between space-y-4">
                   <div>
                     <div className="flex items-start justify-between gap-2 border-b border-[#252C4C] pb-3">
                       <div>

@@ -1801,11 +1801,11 @@ export default function App() {
             />
 
             {/* Full-Width Top Navigation Bar */}
-            <header className="relative z-10 h-10 sm:h-12 px-2.5 sm:px-4 pl-safe pr-safe bg-[#070A14]/78 backdrop-blur-md border-b border-white/12 flex items-center justify-between gap-2 sm:gap-3 shrink-0 pt-safe">
+            <header className="realm-header relative z-10 h-10 sm:h-12 px-2.5 sm:px-4 pl-safe pr-safe bg-[#070A14]/78 backdrop-blur-md border-b border-white/12 flex items-center justify-between gap-2 sm:gap-3 shrink-0 pt-safe">
               {/* Left: Area Icon & Realm Title */}
               <div className="flex items-center gap-2 min-w-0 shrink-0">
                 <div
-                  className={`w-6 h-6 sm:w-7 sm:h-7 bg-gradient-to-br ${spaceMeta.iconBg} border border-white/25 flex items-center justify-center shrink-0 shadow-md`}
+                  className={`realm-title-icon w-6 h-6 sm:w-7 sm:h-7 bg-gradient-to-br ${spaceMeta.iconBg} border border-white/25 flex items-center justify-center shrink-0 shadow-md`}
                 >
                   <SpaceIcon className="w-3.5 h-3.5 text-white" />
                 </div>
@@ -1839,7 +1839,7 @@ export default function App() {
                       disabled={blocked || isModeAlertOpen}
                       onClick={() => handleOpenPanel(item.id)}
                       title={item.label}
-                      className={`px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-bold flex items-center gap-1 sm:gap-1.5 border transition-colors shrink-0 whitespace-nowrap ${
+                      className={`realm-tab-btn px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-bold flex items-center gap-1 sm:gap-1.5 border transition-colors shrink-0 whitespace-nowrap ${
                         blocked || isModeAlertOpen
                           ? 'opacity-35 cursor-not-allowed bg-transparent border-transparent text-slate-500'
                           : isTabActive
@@ -1856,7 +1856,7 @@ export default function App() {
 
               {/* Right: Resource Bar & Close Button */}
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <div className="flex items-center gap-1.5 sm:gap-2 bg-[#0A0E1B]/90 border border-white/15 px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-mono tabular-nums whitespace-nowrap">
+                <div className="realm-resources flex items-center gap-1.5 sm:gap-2 bg-[#0A0E1B]/90 border border-white/15 px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-mono tabular-nums whitespace-nowrap">
                   {activePanel === 'SUMMON' && (
                     <>
                       {(save.mythicEvent?.summonTickets || 0) > 0 && (
@@ -1905,7 +1905,7 @@ export default function App() {
                     onClick={() => handleOpenPanel('BATTLE')}
                     aria-label="กลับสู่สนามรบ"
                     title="กลับสู่สนามรบ"
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#EDE5D4] hover:bg-white text-[#1E222F] border-2 border-[#C8B899] flex items-center justify-center cursor-pointer shadow-md transition-colors shrink-0"
+                    className="realm-close-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#EDE5D4] hover:bg-white text-[#1E222F] border-2 border-[#C8B899] flex items-center justify-center cursor-pointer shadow-md transition-colors shrink-0"
                   >
                     <X className="w-4 h-4 stroke-[2.5]" />
                   </button>
@@ -1914,7 +1914,7 @@ export default function App() {
             </header>
 
             {/* Full-Width Realm Workspace */}
-            <main className="relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 py-2 sm:py-3 pl-safe pr-safe pb-safe overflow-y-auto">
+            <main className="realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 py-2 sm:py-3 pl-safe pr-safe pb-safe overflow-y-auto">
               {activePanel === 'MODES' && (
                 <ModesHubView
                   save={save}
@@ -2014,9 +2014,9 @@ export default function App() {
 
       {/* MORE MENU MODAL (Opened from bottom-right MORE button) */}
       {showMoreModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 pl-safe pr-safe">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pl-safe pr-safe">
           <div className="w-full max-w-md max-h-[94dvh] flex flex-col bg-[#121424] pixel-frame-gold overflow-hidden">
-            <div className="px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between">
+            <div className="compact-modal-header px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <MoreHorizontal className="w-4 h-4 text-sky-300" />
                 <span
@@ -2031,21 +2031,21 @@ export default function App() {
                   soundFx.tap();
                   setShowMoreModal(false);
                 }}
-                className="min-h-[36px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[34px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>ปิด</span>
               </button>
             </div>
 
-            <div className="p-4 space-y-2.5 overflow-y-auto">
+            <div className="compact-modal-body p-4 space-y-2.5 overflow-y-auto">
               <button
                 onClick={() => {
                   soundFx.tap();
                   setShowMoreModal(false);
                   setShowStarterGuide(true);
                 }}
-                className="w-full min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#242048] to-[#1D243B] hover:brightness-110 text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#242048] to-[#1D243B] hover:brightness-110 text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
                   <HelpCircle className="w-4 h-4 text-amber-300" />
@@ -2062,7 +2062,7 @@ export default function App() {
                   setShowMoreModal(false);
                   setShowRedeemModal(true);
                 }}
-                className="w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
                   <Ticket className="w-4 h-4 text-amber-300" />
@@ -2078,7 +2078,7 @@ export default function App() {
                   soundFx.tap();
                   setShowMoreGuide((v) => !v);
                 }}
-                className="w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-slate-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-slate-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-emerald-300" />
@@ -2100,7 +2100,7 @@ export default function App() {
                   setShowMoreModal(false);
                   setShowSoundSettings(true);
                 }}
-                className="w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
                   <SlidersHorizontal className="w-4 h-4 text-[#D8FF00]" />
@@ -2119,7 +2119,7 @@ export default function App() {
                   setShowMoreModal(false);
                   setShowGraphicsSettings(true);
                 }}
-                className="w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-sky-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-sky-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <MonitorSmartphone className="w-4 h-4 text-cyan-300 shrink-0" />
@@ -2136,7 +2136,7 @@ export default function App() {
                   setShowMoreModal(false);
                   setShowAuthModal(true);
                 }}
-                className="w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-cyan-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-cyan-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#D8FF00]" />
@@ -2153,7 +2153,7 @@ export default function App() {
                     soundFx.tap();
                     returnToTitleWithTransition();
                   }}
-                  className="min-h-[42px] px-3 py-2 bg-[#23273A] hover:bg-[#2E344D] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="compact-modal-btn min-h-[42px] px-3 py-2 bg-[#23273A] hover:bg-[#2E344D] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5 text-amber-300" />
                   <span>หน้าไตเติ้ล</span>
@@ -2165,7 +2165,7 @@ export default function App() {
                       soundFx.tap();
                       setConfirmResetMore(true);
                     }}
-                    className="min-h-[42px] px-3 py-2 bg-rose-950/80 hover:bg-rose-900 text-rose-200 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="compact-modal-btn min-h-[42px] px-3 py-2 bg-rose-950/80 hover:bg-rose-900 text-rose-200 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>รีเซ็ตเซฟใหม่</span>
@@ -2179,7 +2179,7 @@ export default function App() {
                       setShowMoreModal(false);
                       setActivePanel('BATTLE');
                     }}
-                    className="min-h-[42px] px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold pixel-btn cursor-pointer"
+                    className="compact-modal-btn min-h-[42px] px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold pixel-btn cursor-pointer"
                   >
                     ยืนยันเริ่มเกมใหม่!
                   </button>
@@ -2301,17 +2301,17 @@ export default function App() {
         if (!def) return null;
         return (
           <div className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 pl-safe pr-safe">
-            <div className="w-full max-w-md max-h-[94dvh] overflow-y-auto bg-[#121528] pixel-frame-gold p-4 sm:p-6 space-y-3 sm:space-y-4 text-center shadow-[0_0_40px_rgba(251,191,36,0.35)]">
-              <div className="w-14 h-14 mx-auto bg-amber-500/15 border-2 border-amber-400 flex items-center justify-center">
-                <Sparkles className="w-7 h-7 text-amber-300 animate-pulse" />
+            <div className="compact-modal-body w-full max-w-md max-h-[94dvh] overflow-y-auto bg-[#121528] pixel-frame-gold p-4 sm:p-6 space-y-2.5 sm:space-y-4 text-center shadow-[0_0_40px_rgba(251,191,36,0.35)]">
+              <div className="w-11 h-11 sm:w-14 sm:h-14 mx-auto bg-amber-500/15 border-2 border-amber-400 flex items-center justify-center">
+                <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-amber-300 animate-pulse" />
               </div>
 
-              <div className="space-y-1.5">
-                <div className="inline-block px-2.5 py-0.5 bg-amber-950/90 border border-amber-400/70 text-[11px] font-mono font-bold text-amber-300">
+              <div className="space-y-1">
+                <div className="inline-block px-2.5 py-0.5 bg-amber-950/90 border border-amber-400/70 text-[10.5px] sm:text-[11px] font-mono font-bold text-amber-300">
                   MODE UNLOCKED! · COMMANDER LV {def.requiredLevel}
                 </div>
                 <h2
-                  className="text-xl sm:text-2xl font-bold text-white"
+                  className="text-lg sm:text-2xl font-bold text-white"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {def.unlockHeadline}
@@ -2321,13 +2321,13 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="bg-[#0B0E1A] border border-cyan-500/40 px-3 py-2 text-xs font-mono text-cyan-200">
+              <div className="bg-[#0B0E1A] border border-cyan-500/40 px-3 py-1.5 sm:py-2 text-xs font-mono text-cyan-200">
                 🎁 โบนัสจบการสอน: <strong className="text-amber-300">+{def.rewardGems} Gems</strong>
               </div>
 
               <button
                 onClick={handleEnterForcedModeTutorial}
-                className="w-full min-h-[46px] px-5 py-2.5 bg-gradient-to-r from-[#D9B675] via-[#FDE68A] to-[#D9B675] hover:brightness-105 text-[#090B14] font-bold text-sm pixel-btn cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-5 py-2 bg-gradient-to-r from-[#D9B675] via-[#FDE68A] to-[#D9B675] hover:brightness-105 text-[#090B14] font-bold text-xs sm:text-sm pixel-btn cursor-pointer"
               >
                 ไปยังโหมด {def.title} เพื่อรับการสอน →
               </button>

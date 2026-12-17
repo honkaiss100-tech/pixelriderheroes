@@ -165,9 +165,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const effectiveRiderSkills = getEffectiveSkills(activeRider, effectivePreviewForm);
 
   return (
-    <div className="space-y-4">
+    <div className="codex-root space-y-4">
       {/* Header Banner */}
-      <section className="bg-[#0B0E1A]/95 border border-cyan-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="codex-header bg-[#0B0E1A]/95 border border-cyan-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-cyan-300 uppercase">
             PIXEL RIDER ARCHIVE · CHRONICLE ENCYCLOPEDIA
@@ -201,7 +201,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
       </section>
 
       {/* Section Tabs + Search */}
-      <section className="bg-[#0B0E1A] border border-[#28314D] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <section className="codex-toolbar bg-[#0B0E1A] border border-[#28314D] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto">
           {(
             [
@@ -223,7 +223,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                   setSection(t.id);
                   setSearch('');
                 }}
-                className={`min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`codex-tab-btn min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#D9B675] text-[#090B14] border-[#FDE68A]'
                     : 'bg-[#12172B] text-slate-300 border-[#28314D] hover:text-white hover:border-cyan-400/50'
@@ -250,9 +250,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
 
       {/* ==================== TAB 1: RIDERS ==================== */}
       {section === 'RIDERS' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Rider Roster */}
-          <div className="lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3 space-y-2.5">
+          <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3 space-y-2.5">
             <div className="flex flex-wrap items-center gap-1">
               {(['ALL', 'EVENT', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
                 <button
@@ -352,10 +352,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           </div>
 
           {/* Right Rider Inspector */}
-          <div className="lg:col-span-7 bg-[#0B0E1A] border border-[#D9B675]/45 p-4 space-y-4">
+          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-[#D9B675]/45 p-4 space-y-4">
             <div className="flex flex-col sm:flex-row items-center gap-4 bg-[#12172B] border border-white/10 p-3.5">
               <div className="flex flex-col items-center gap-2 shrink-0">
-                <div className="w-32 h-32 bg-[#080B14] border border-[#D9B675]/40 flex items-center justify-center relative">
+                <div className="codex-inspector-sprite w-32 h-32 bg-[#080B14] border border-[#D9B675]/40 flex items-center justify-center relative">
                   <PixelSprite
                     character={activeRider}
                     mode="BATTLE"
@@ -651,9 +651,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
         const sampleEnemy = toCodexEnemyDef(activeEntry);
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left List */}
-            <div className="lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3 space-y-2.5">
+            <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3 space-y-2.5">
               {section === 'BOSSES' && (
                 <div className="flex flex-wrap items-center gap-1">
                   {(
@@ -742,10 +742,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             </div>
 
             {/* Right Enemy Inspector */}
-            <div className="lg:col-span-7 bg-[#0B0E1A] border border-rose-500/45 p-4 space-y-4">
+            <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-rose-500/45 p-4 space-y-4">
               <div className="flex flex-col sm:flex-row items-center gap-4 bg-[#140F1C] border border-white/10 p-3.5">
                 <div className="flex flex-col items-center gap-2 shrink-0">
-                  <div className="w-32 h-32 bg-[#080B14] border border-rose-400/40 flex items-center justify-center relative">
+                  <div className="codex-inspector-sprite w-32 h-32 bg-[#080B14] border border-rose-400/40 flex items-center justify-center relative">
                     <PixelSprite enemy={sampleEnemy} anim={previewAnim} size={104} />
                     <span className="absolute top-1 left-1.5 text-[9px] font-mono text-rose-300">
                       #{String(activeEntry.codexNumber).padStart(2, '0')}
@@ -845,9 +845,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
       {/* ==================== TAB 4: RELICS (22 SETS) ==================== */}
       {section === 'RELICS' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left Relic Set List */}
-            <div className="lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3">
+            <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3">
               <div className="max-h-[560px] overflow-y-auto space-y-1.5 pr-1">
                 {filteredRelics.map((setDef) => {
                   const sel = setDef.id === activeRelicSet.id;
@@ -901,9 +901,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             </div>
 
             {/* Right Relic Set Inspector */}
-            <div className="lg:col-span-7 bg-[#0B0E1A] border border-amber-500/45 p-4 space-y-4">
+            <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-amber-500/45 p-4 space-y-4">
               <div className="flex flex-col sm:flex-row items-center gap-4 bg-[#12172B] border border-white/10 p-3.5">
-                <div className="w-24 h-24 bg-[#080B14] border border-amber-400/50 flex items-center justify-center shrink-0">
+                <div className="codex-inspector-sprite w-24 h-24 bg-[#080B14] border border-amber-400/50 flex items-center justify-center shrink-0">
                   <RelicIcon setId={activeRelicSet.id} slot="weapon" size={76} showSlotBadge={false} />
                 </div>
                 <div className="flex-1 min-w-0 space-y-1.5 text-center sm:text-left">

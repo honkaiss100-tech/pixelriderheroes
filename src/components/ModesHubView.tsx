@@ -257,9 +257,9 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
   const lockedDef = selectedMode !== 'OVERVIEW' ? MODE_UNLOCK_MAP[selectedMode] : null;
 
   return (
-    <div className="space-y-4">
+    <div className="modes-root space-y-4">
       {/* Top Navigation & Mode Currency Bar */}
-      <section className="bg-[#0B0E1A] border border-[#D9B675]/40 p-2.5 sm:p-3 space-y-2.5">
+      <section className="modes-topbar bg-[#0B0E1A] border border-[#D9B675]/40 p-2.5 sm:p-3 space-y-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {MODE_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -278,7 +278,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
                   soundFx.tap();
                   setSelectedMode(tab.id);
                 }}
-                className={`min-h-[38px] px-3 py-1.5 text-xs font-bold border inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all ${
+                className={`modes-tab-btn min-h-[38px] px-3 py-1.5 text-xs font-bold border inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all ${
                   blockedByTutorial
                     ? 'bg-[#0F1322] text-slate-500 border-[#1F2740] opacity-40 cursor-not-allowed'
                     : active
@@ -309,7 +309,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums pt-1 border-t border-white/10">
+        <div className="modes-currency-strip flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums pt-1 border-t border-white/10">
           <span className="px-2 py-0.5 bg-[#1B1836] border border-amber-400/50 text-amber-300 font-bold">
             COMMANDER LV {commanderLevel} · {commanderProgress.currentLevelExp.toLocaleString()}/{commanderProgress.nextLevelExp.toLocaleString()} TB EXP
           </span>
@@ -397,7 +397,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
 
       {/* Active Mode Content: OVERVIEW */}
       {selectedMode === 'OVERVIEW' && (
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <section className="modes-overview-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {modeCards.map((card) => {
             const Icon = card.icon;
             const unlocked = isModeUnlocked(card.id, commanderLevel);
@@ -409,7 +409,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
             return (
               <div
                 key={card.id}
-                className={`border p-4 flex flex-col justify-between gap-3 transition-colors ${
+                className={`modes-mode-card border p-4 flex flex-col justify-between gap-3 transition-colors ${
                   unlocked
                     ? 'bg-[#0B0E1A]/95 border-[#2C3654] hover:border-[#D9B675]/70'
                     : 'bg-[#080B14]/95 border-slate-800/90 opacity-90'
@@ -475,7 +475,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
                   )}
 
                   <div className="text-[10px] font-mono text-slate-400">{card.inspiration}</div>
-                  <p className="text-xs text-slate-300 leading-relaxed">{card.summary}</p>
+                  <p className="modes-mode-card-desc text-xs text-slate-300 leading-relaxed">{card.summary}</p>
                 </div>
 
                 <div className="space-y-2.5 pt-2 border-t border-white/10">
@@ -588,56 +588,70 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
       )}
 
       {selectedMode === 'DIMENSION' && selectedUnlocked && (
-        <DimensionView
-          save={save}
-          onUpdateSave={onUpdateSave}
-          onLaunchBattle={onLaunchBattle}
-          onGoToTeam={onGoToTeam}
-        />
+        <div className="modes-subview">
+          <DimensionView
+            save={save}
+            onUpdateSave={onUpdateSave}
+            onLaunchBattle={onLaunchBattle}
+            onGoToTeam={onGoToTeam}
+          />
+        </div>
       )}
 
       {selectedMode === 'CRISIS' && selectedUnlocked && (
-        <CrisisView
-          save={save}
-          onUpdateSave={onUpdateSave}
-          onLaunchBattle={onLaunchBattle}
-          onGoToTeam={onGoToTeam}
-        />
+        <div className="modes-subview">
+          <CrisisView
+            save={save}
+            onUpdateSave={onUpdateSave}
+            onLaunchBattle={onLaunchBattle}
+            onGoToTeam={onGoToTeam}
+          />
+        </div>
       )}
 
       {selectedMode === 'RAID' && selectedUnlocked && (
-        <RaidView
-          save={save}
-          onUpdateSave={onUpdateSave}
-          onLaunchBattle={onLaunchBattle}
-          onGoToTeam={onGoToTeam}
-        />
+        <div className="modes-subview">
+          <RaidView
+            save={save}
+            onUpdateSave={onUpdateSave}
+            onLaunchBattle={onLaunchBattle}
+            onGoToTeam={onGoToTeam}
+          />
+        </div>
       )}
 
       {selectedMode === 'TOWER' && selectedUnlocked && (
-        <TowerView
-          save={save}
-          onUpdateSave={onUpdateSave}
-          onLaunchBattle={onLaunchBattle}
-          onGoToTeam={onGoToTeam}
-        />
+        <div className="modes-subview">
+          <TowerView
+            save={save}
+            onUpdateSave={onUpdateSave}
+            onLaunchBattle={onLaunchBattle}
+            onGoToTeam={onGoToTeam}
+          />
+        </div>
       )}
 
       {selectedMode === 'BASE' && selectedUnlocked && (
-        <BaseView save={save} onUpdateSave={onUpdateSave} />
+        <div className="modes-subview">
+          <BaseView save={save} onUpdateSave={onUpdateSave} />
+        </div>
       )}
 
       {selectedMode === 'CHESS' && selectedUnlocked && (
-        <RiderChessView save={save} onUpdateSave={onUpdateSave} />
+        <div className="modes-subview">
+          <RiderChessView save={save} onUpdateSave={onUpdateSave} />
+        </div>
       )}
 
       {selectedMode === 'ARENA' && selectedUnlocked && (
-        <ArenaView
-          save={save}
-          onUpdateSave={onUpdateSave}
-          onLaunchBattle={onLaunchBattle}
-          onGoToTeam={onGoToTeam}
-        />
+        <div className="modes-subview">
+          <ArenaView
+            save={save}
+            onUpdateSave={onUpdateSave}
+            onLaunchBattle={onLaunchBattle}
+            onGoToTeam={onGoToTeam}
+          />
+        </div>
       )}
     </div>
   );

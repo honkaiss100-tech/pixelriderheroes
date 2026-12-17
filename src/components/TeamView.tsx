@@ -84,21 +84,21 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
   };
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="team-root space-y-3 sm:space-y-4">
       {/* HSR PARTY SETUP HEADER + ACTION BAR */}
-      <section className="bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-3 sm:p-5 space-y-3 sm:space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232B45] pb-3">
+      <section className="team-setup-section bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-[#232B45] pb-2 sm:pb-3">
           <div>
             <div className="text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
               ASTRAL EXPRESS SQUAD · CHAOS DECK {activeCount}/3
             </div>
-            <h1 className="text-lg sm:text-xl font-bold text-[#F1EDE4]" style={{ fontFamily: 'var(--font-display)' }}>
+            <h1 className="text-base sm:text-xl font-bold text-[#F1EDE4]" style={{ fontFamily: 'var(--font-display)' }}>
               PARTY FORMATION
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-[#12172B] border border-[#D9B675]/40 px-3 py-1.5 text-xs font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="bg-[#12172B] border border-[#D9B675]/40 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono tabular-nums">
               <span className="text-slate-400 mr-1.5">TEAM PWR</span>
               <strong className="text-[#FDE68A]">{teamPower.toLocaleString()}</strong>
             </div>
@@ -106,7 +106,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
             <button
               disabled={unlockedChars.length === 0}
               onClick={handleAutoBestTeam}
-              className="min-h-[40px] px-3.5 py-1.5 text-xs font-semibold bg-[#171E36] hover:bg-[#212B4D] disabled:opacity-45 text-[#D9B675] border border-[#D9B675]/45 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="team-action-btn min-h-[40px] px-3.5 py-1.5 text-xs font-semibold bg-[#171E36] hover:bg-[#212B4D] disabled:opacity-45 text-[#D9B675] border border-[#D9B675]/45 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Auto-Form Best</span>
@@ -117,7 +117,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                 soundFx.tap();
                 onUpdateTeam([null, null, null]);
               }}
-              className="min-h-[40px] px-3 py-1.5 text-xs font-medium bg-[#14192B] hover:bg-[#1E253D] text-slate-300 border border-[#2C3552] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="team-action-btn min-h-[40px] px-3 py-1.5 text-xs font-medium bg-[#14192B] hover:bg-[#1E253D] text-slate-300 border border-[#2C3552] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -129,7 +129,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                 soundFx.tap();
                 onStartBattle();
               }}
-              className="min-h-[40px] px-5 py-1.5 text-xs font-bold bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-45 text-[#090B14] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="team-action-btn min-h-[40px] px-5 py-1.5 text-xs font-bold bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-45 text-[#090B14] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Swords className="w-4 h-4" />
               <span>ENTER COMBAT</span>
@@ -138,7 +138,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
         </div>
 
         {/* 3 HSR ASTRAL DEPLOYMENT PEDESTALS */}
-        <div className="flex md:grid md:grid-cols-3 gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="flex sm:grid sm:grid-cols-3 gap-2 sm:gap-3 overflow-x-auto no-scrollbar pb-0.5">
           {save.teamIds.map((charId, idx) => {
             const isSelected = selectedSlot === idx;
             const char = charId ? CHARACTER_MAP[charId] : null;
@@ -158,7 +158,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') setSelectedSlot(idx);
                 }}
-                className={`relative p-2.5 sm:p-3 border-2 transition-all cursor-pointer flex flex-col justify-between min-h-[144px] sm:min-h-[168px] min-w-[235px] md:min-w-0 shrink-0 ${
+                className={`team-slot-card relative p-2.5 sm:p-3 border-2 transition-all cursor-pointer flex flex-col justify-between min-h-[144px] sm:min-h-[168px] min-w-[200px] sm:min-w-0 shrink-0 ${
                   isSelected
                     ? 'border-[#FDE68A] bg-[radial-gradient(circle_at_top,rgba(217,182,117,0.16),rgba(13,17,31,0.98))]'
                     : 'border-[#27314F] bg-[#0E1220] hover:border-[#D9B675]/60'
@@ -191,8 +191,8 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                   const effSkills = getEffectiveSkills(char, fm);
                   return (
                   <div className="space-y-2.5 my-2">
-                    <div className="flex items-center gap-3">
-                      <div className="p-1 bg-[#090C16] border border-[#2C3654]">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                      <div className="team-slot-sprite p-1 bg-[#090C16] border border-[#2C3654] shrink-0">
                         <PixelSprite
                           character={char}
                           mode="FULL_BODY"
@@ -298,13 +298,13 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
       </section>
 
       {/* HSR ROSTER SELECTOR GRID */}
-      <section className="bg-[#0B0E1A]/95 border border-[#28314D] p-4 sm:p-5 space-y-3">
+      <section className="team-setup-section bg-[#0B0E1A]/95 border border-[#28314D] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#FDE68A] inline-flex items-center gap-2">
+          <h2 className="text-xs sm:text-sm font-bold text-[#FDE68A] inline-flex items-center gap-2">
             <Shield className="w-4 h-4" />
             <span>เลือก Rider ลง {SLOT_LABELS[selectedSlot].name} (Slot {selectedSlot + 1})</span>
           </h2>
-          <span className="text-xs font-mono text-slate-400">{unlockedChars.length} Riders Unlocked</span>
+          <span className="text-[11px] sm:text-xs font-mono text-slate-400">{unlockedChars.length} Riders Unlocked</span>
         </div>
 
         {unlockedChars.length === 0 ? (
@@ -312,7 +312,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
             ยังไม่มี Rider ในคลัง — กรุณาไปที่หน้า <strong className="text-[#FDE68A]">SUMMON</strong> เพื่อสุ่มปลดล็อกตัวละครแรกของคุณก่อน
           </div>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-2.5">
+          <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-7 gap-2">
             {unlockedChars.map((char) => {
               const prog = save.heroes[char.id];
               const stats = computeHeroStats(char, prog, save.inventory, save.base?.research);
@@ -348,14 +348,16 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                     )}
                   </div>
 
-                  <PixelSprite
-                    character={char}
-                    mode="FULL_BODY"
-                    anim="IDLE"
-                    size={64}
-                    formMode={prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
-                    customImageUrl={prog.customFullBodyImage}
-                  />
+                  <span className="team-roster-sprite inline-flex">
+                    <PixelSprite
+                      character={char}
+                      mode="FULL_BODY"
+                      anim="IDLE"
+                      size={64}
+                      formMode={prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
+                      customImageUrl={prog.customFullBodyImage}
+                    />
+                  </span>
 
                   <div className="w-full text-center mt-1">
                     <div className="text-xs font-bold text-[#F1EDE4] truncate">

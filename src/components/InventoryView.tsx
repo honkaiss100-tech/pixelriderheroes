@@ -194,9 +194,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const needsResinChoice = validMainStatsForSynth.length > 1;
 
   return (
-    <div className="space-y-4">
+    <div className="inv-root space-y-4">
       {/* HSR INVENTORY TOP HEADER */}
-      <section className="bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="inv-header bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
             HEISEI 20 RIDERS RELICS (ZI-O THEME) · HSR OMNI-SYNTHESIS &amp; ARMORY
@@ -233,7 +233,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       )}
 
       {/* Mode Currencies & Upgrade Materials Strip */}
-      <section className="bg-[#0B0E1A]/90 border border-[#28314D] px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
+      <section className="inv-materials-strip bg-[#0B0E1A]/90 border border-[#28314D] px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
         <span className="text-slate-400 uppercase mr-1">Materials &amp; Currencies:</span>
         <span className="px-2 py-0.5 bg-[#12172B] border border-sky-500/35 text-sky-300">
           Core Crystal: <strong>{save.materials.coreCrystal}</strong>
@@ -280,7 +280,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </section>
 
       {/* HSR HORIZONTAL CATEGORY & FILTER BAR */}
-      <div className="bg-[#0B0E1A] p-2 border border-[#28314D] space-y-2">
+      <div className="inv-filter-bar bg-[#0B0E1A] p-2 border border-[#28314D] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {(['ALL', 'helm', 'weapon', 'armor', 'relic', 'SYNTHESIZE', 'SHARDS', 'CODEX'] as BagTab[]).map((tab) => (
@@ -290,7 +290,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   soundFx.tap();
                   setActiveTab(tab);
                 }}
-                className={`min-h-[38px] px-3 py-1 text-xs font-mono font-bold uppercase cursor-pointer whitespace-nowrap transition-colors ${
+                className={`inv-tab-btn min-h-[38px] px-3 py-1 text-xs font-mono font-bold uppercase cursor-pointer whitespace-nowrap transition-colors ${
                   activeTab === tab
                     ? tab === 'SYNTHESIZE'
                       ? 'bg-fuchsia-500 text-white'
@@ -323,7 +323,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   setSetFilter(e.target.value as 'ALL' | RelicSetId);
                 }}
                 aria-label="Filter by Relic Set"
-                className="min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-amber-200 cursor-pointer"
+                className="inv-filter-select min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-amber-200 cursor-pointer"
               >
                 <option value="ALL">Set: All Rider Sets</option>
                 {RELIC_SETS.map((s) => (
@@ -340,7 +340,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   setMainStatFilter(e.target.value as 'ALL' | RelicStatKey);
                 }}
                 aria-label="Filter by Main Stat"
-                className="min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-sky-200 cursor-pointer"
+                className="inv-filter-select min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-sky-200 cursor-pointer"
               >
                 <option value="ALL">Main Stat: All</option>
                 {(Object.keys(RELIC_STAT_LABELS) as RelicStatKey[]).map((k) => (
@@ -357,7 +357,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   setStatusFilter(e.target.value as StatusFilter);
                 }}
                 aria-label="Filter by Lock Status"
-                className="min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-slate-200 cursor-pointer"
+                className="inv-filter-select min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-slate-200 cursor-pointer"
               >
                 <option value="ALL">Status: All</option>
                 <option value="LOCKED">Locked Only</option>
@@ -372,7 +372,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   setSortMode(e.target.value as SortMode);
                 }}
                 aria-label="Sort Relics"
-                className="min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-emerald-200 cursor-pointer"
+                className="inv-filter-select min-h-[34px] px-2 bg-[#12172B] border border-[#2C3654] text-xs font-mono text-emerald-200 cursor-pointer"
               >
                 <option value="RARITY">Sort: Rarity</option>
                 <option value="LEVEL">Sort: Enhance Level</option>
@@ -392,7 +392,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       `ย่อย Trash ${batchSummary.trash.count} ชิ้น (+${batchSummary.trash.remains} Remains · +${batchSummary.trash.alloy} Alloy)`
                     );
                   }}
-                  className="min-h-[34px] px-2.5 bg-rose-950/80 hover:bg-rose-900 disabled:opacity-40 border border-rose-500/45 text-rose-200 cursor-pointer"
+                  className="inv-salvage-btn min-h-[34px] px-2.5 bg-rose-950/80 hover:bg-rose-900 disabled:opacity-40 border border-rose-500/45 text-rose-200 cursor-pointer"
                 >
                   ย่อย Trash ({batchSummary.trash.count})
                 </button>
@@ -405,7 +405,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       `ย่อย Relic R ${batchSummary.rOnly.count} ชิ้น (+${batchSummary.rOnly.remains} Remains · +${batchSummary.rOnly.gold} Credits)`
                     );
                   }}
-                  className="min-h-[34px] px-2.5 bg-[#1B1726] hover:bg-[#2A223B] disabled:opacity-40 border border-sky-500/40 text-sky-200 cursor-pointer"
+                  className="inv-salvage-btn min-h-[34px] px-2.5 bg-[#1B1726] hover:bg-[#2A223B] disabled:opacity-40 border border-sky-500/40 text-sky-200 cursor-pointer"
                 >
                   ย่อย R ({batchSummary.rOnly.count})
                 </button>
@@ -418,7 +418,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       `ย่อย R+SR ${batchSummary.rAndSr.count} ชิ้น (+${batchSummary.rAndSr.remains} Remains · +${batchSummary.rAndSr.alloy} Alloy)`
                     );
                   }}
-                  className="min-h-[34px] px-2.5 bg-[#1B1726] hover:bg-[#2A223B] disabled:opacity-40 border border-violet-500/40 text-violet-200 cursor-pointer"
+                  className="inv-salvage-btn min-h-[34px] px-2.5 bg-[#1B1726] hover:bg-[#2A223B] disabled:opacity-40 border border-violet-500/40 text-violet-200 cursor-pointer"
                 >
                   ย่อย R+SR ({batchSummary.rAndSr.count})
                 </button>
@@ -430,8 +430,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* OMNI-SYNTHESIZER TAB (HSR RELIC CRAFTING) */}
       {activeTab === 'SYNTHESIZE' ? (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-7 bg-[#0B0E1A] border border-fuchsia-500/40 p-4 space-y-3">
+        <section className="inv-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="inv-left-col lg:col-span-7 bg-[#0B0E1A] border border-fuchsia-500/40 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222B45] pb-2">
               <h2 className="text-sm font-bold text-fuchsia-300 inline-flex items-center gap-2 uppercase font-mono">
                 <FlaskConical className="w-4 h-4" />
@@ -469,7 +469,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[#0F1322] border border-fuchsia-500/45 p-4 space-y-4">
+          <div className="inv-right-col lg:col-span-5 bg-[#0F1322] border border-fuchsia-500/45 p-4 space-y-4">
             {(() => {
               const selSet = RELIC_SET_MAP[synthSetId] || OBTAINABLE_RELIC_SETS[0];
               const remainsCost = synthRarity === 'UR' ? 200 : 100;
@@ -666,8 +666,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </section>
       ) : activeTab === 'CODEX' ? (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-7 bg-[#0B0E1A] border border-[#28314D] p-3.5 sm:p-4 space-y-3">
+        <section className="inv-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="inv-left-col lg:col-span-7 bg-[#0B0E1A] border border-[#28314D] p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222B45] pb-2">
               <h2 className="text-xs sm:text-sm font-bold text-[#FDE68A] inline-flex items-center gap-2 uppercase font-mono">
                 <Shield className="w-4 h-4 text-[#D9B675]" />
@@ -720,7 +720,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[#0F1322] border border-[#D9B675]/45 p-4 sm:p-5 space-y-3.5">
+          <div className="inv-right-col lg:col-span-5 bg-[#0F1322] border border-[#D9B675]/45 p-4 sm:p-5 space-y-3.5">
             {(() => {
               const codexSet = RELIC_SET_MAP[selectedCodexSetId] || heiseiRelicSets[0];
               if (!codexSet) return null;
@@ -823,9 +823,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           )}
         </section>
       ) : (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <section className="inv-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Left 7 Cols: HSR Relic/Item Tile Grid */}
-          <div className="lg:col-span-7 bg-[#0B0E1A] border border-[#28314D] p-3.5 sm:p-4">
+          <div className="inv-left-col lg:col-span-7 bg-[#0B0E1A] border border-[#28314D] p-3.5 sm:p-4">
             {filteredItems.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-400">
                 <Package className="w-7 h-7 mx-auto mb-2 text-slate-500" />
@@ -897,7 +897,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Right 5 Cols: HSR Relic Inspector */}
-          <div className="lg:col-span-5 bg-[#0F1322] border border-[#D9B675]/45 p-4 sm:p-5 space-y-3.5">
+          <div className="inv-right-col lg:col-span-5 bg-[#0F1322] border border-[#D9B675]/45 p-4 sm:p-5 space-y-3.5">
             {selectedItem ? (
               (() => {
                 const norm = normalizeRelicItem(selectedItem);

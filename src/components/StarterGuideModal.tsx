@@ -124,9 +124,9 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
-      <div className="w-full max-w-xl max-h-[92%] bg-[#0F1322] pixel-frame-gold flex flex-col overflow-hidden shadow-[0_20px_55px_rgba(0,0,0,0.9)]">
+      <div className="w-full max-w-xl max-h-[94dvh] bg-[#0F1322] pixel-frame-gold flex flex-col overflow-hidden shadow-[0_20px_55px_rgba(0,0,0,0.9)]">
         {/* Header */}
-        <div className="px-4 py-3 bg-[#171C33] border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+        <div className="compact-modal-header px-4 py-3 bg-[#171C33] border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 bg-amber-500/20 border border-amber-400 flex items-center justify-center shrink-0">
               <HelpCircle className="w-4 h-4 text-amber-300" />
@@ -191,7 +191,7 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3">
+        <div className="compact-modal-body flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3">
           {tab === 'ROADMAP' ? (
             <>
               <div className="bg-[#0A0E1B] border border-amber-400/35 p-3 space-y-2">
@@ -326,7 +326,7 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
         </div>
 
         {/* Footer CTA */}
-        <div className="px-4 py-2.5 bg-[#14182B] border-t border-white/15 flex items-center justify-between gap-2 shrink-0">
+        <div className="compact-modal-footer px-4 py-2.5 bg-[#14182B] border-t border-white/15 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[11px] text-slate-400 hidden sm:inline">
             เปิดดูคู่มือนี้ใหม่ได้ตลอดที่ปุ่ม <strong className="text-amber-300">?</strong> ด้านบน
           </span>
@@ -339,7 +339,7 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
                   onClose();
                   onNavigate(roadmap.nextStep!.targetPanel);
                 }}
-                className="flex-1 sm:flex-initial min-h-[40px] px-4 bg-gradient-to-r from-[#D9B675] to-[#FDE68A] hover:brightness-105 text-[#090B14] text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="compact-modal-btn flex-1 sm:flex-initial min-h-[40px] px-4 bg-gradient-to-r from-[#D9B675] to-[#FDE68A] hover:brightness-105 text-[#090B14] text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>{roadmap.nextStep.ctaLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -351,7 +351,7 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
                 soundFx.tap();
                 onClose();
               }}
-              className="min-h-[40px] px-4 bg-[#1E2540] hover:bg-[#2A3357] text-slate-200 text-xs font-bold pixel-btn cursor-pointer"
+              className="compact-modal-btn min-h-[40px] px-4 bg-[#1E2540] hover:bg-[#2A3357] text-slate-200 text-xs font-bold pixel-btn cursor-pointer"
             >
               เข้าใจแล้ว
             </button>
