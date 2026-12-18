@@ -105,6 +105,42 @@ function sanitizeUid(uid: string): string {
   return uid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
 }
 
+function truncateUtf8(input: string, maxBytes: number): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (typeof TextEncoder === 'undefined') {
+    return trimmed.slice(0, Math.floor(maxBytes / 3));
+  }
+  const encoder = new TextEncoder();
+  let out = '';
+  let byteCount = 0;
+  for (const ch of trimmed) {
+    const chBytes = encoder.encode(ch).length;
+    if (byteCount + chBytes > maxBytes) break;
+    out += ch;
+    byteCount += chBytes;
+  }
+  return out;
+}
+
+export function clearOnlineCaches(): void {
+  (Object.keys(cachedLists) as OnlineLeaderboardCategory[]).forEach((k) => {
+    delete cachedLists[k];
+  });
+  cachedWorldRaid = null;
+}
+
+function isMissingIndexError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code || '';
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    code === 'failed-precondition' ||
+    msg.includes('failed-precondition') ||
+    msg.includes('requires an index') ||
+    msg.includes('no matching index')
+  );
+}
+
 function clampInt(val: number, min: number, max: number): number {
   if (!Number.isFinite(val)) return min;
   return Math.max(min, Math.min(max, Math.round(val)));
@@ -157,12 +193,11 @@ export function buildLocalOnlineSnapshot(
   save: PlayerSaveState
 ): Omit<OnlinePlayerSnapshot, 'updatedAtMs'> {
   const uid = sanitizeUid(session.uid || 'local-player');
-  const displayName = (save.playerName && save.playerName !== 'Commander'
-    ? save.playerName
-    : session.displayName || save.playerName || 'Commander'
-  )
-    .trim()
-    .slice(0, 64) || 'Commander';
+  const rawName =
+    save.playerName && save.playerName !== 'Commander'
+      ? save.playerName
+      : session.displayName || save.playerName || 'Commander';
+  const displayName = truncateUtf8(rawName, 64) || 'Commander';
 
   const commanderLevel = clampInt(getCommanderProgress(save).level, 1, 100);
   const teamPower = clampInt(computeTeamPower(save, save.teamIds), 0, 100_000_000);
@@ -314,11 +349,26 @@ export async function fetchOnlinePlayers(
   const field = ORDER_FIELD_BY_CATEGORY[category];
   const path = 'online_players';
   try {
-    const q = query(collection(db, path), orderBy(field, 'desc'), limit(25));
-    const snap = await getDocs(q);
-    const rows = snap.docs
-      .map((d) => parseSnapshotDoc(d.data() as Record<string, unknown>, d.id))
-      .filter((x): x is OnlinePlayerSnapshot => Boolean(x));
+    let rows: OnlinePlayerSnapshot[];
+    try {
+      const q = query(collection(db, path), orderBy(field, 'desc'), limit(25));
+      const snap = await getDocs(q);
+      rows = snap.docs
+        .map((d) => parseSnapshotDoc(d.data() as Record<string, unknown>, d.id))
+        .filter((x): x is OnlinePlayerSnapshot => Boolean(x));
+    } catch (orderedError) {
+      if (!isMissingIndexError(orderedError)) {
+        throw orderedError;
+      }
+      // Firestore Enterprise Edition fallback if single-field descending index is not created yet
+      const fallbackQuery = query(collection(db, path), limit(30));
+      const snap = await getDocs(fallbackQuery);
+      rows = snap.docs
+        .map((d) => parseSnapshotDoc(d.data() as Record<string, unknown>, d.id))
+        .filter((x): x is OnlinePlayerSnapshot => Boolean(x))
+        .sort((a, b) => Number(b[field] ?? 0) - Number(a[field] ?? 0))
+        .slice(0, 25);
+    }
     cachedLists[category] = { ts: Date.now(), rows };
     return { players: rows, fromCache: false, offline: false };
   } catch (error) {
@@ -386,7 +436,7 @@ export async function contributeWorldRaidDamage(
   }
   const safeDamage = clampInt(damageDealt, 1, 500_000);
   const safeUid = sanitizeUid(session.uid);
-  const cleanName = (playerName || session.displayName || 'Commander').trim().slice(0, 64) || 'Commander';
+  const cleanName = truncateUtf8(playerName || session.displayName || 'Commander', 64) || 'Commander';
   const docRef = doc(db, 'world_events', 'coop_evolto');
   const path = 'world_events/coop_evolto';
 

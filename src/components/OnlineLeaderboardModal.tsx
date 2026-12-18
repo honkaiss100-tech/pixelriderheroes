@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Bot,
   Building2,
   Check,
@@ -24,6 +25,7 @@ import {
   OnlinePlayerSnapshot,
   buildOnlineLeaderboardRows,
   fetchOnlinePlayers,
+  syncOnlinePlayerSnapshot,
 } from '../services/onlineService';
 import { PlayerSaveState } from '../types/game';
 import { soundFx } from '../utils/soundFx';
@@ -53,6 +55,22 @@ const CATEGORY_TABS: Array<{
   { id: 'CHESS', label: 'Rider Chess', unitLabel: 'PTS', icon: Crown },
 ];
 
+function extractReadableFirestoreError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
+    if (parsed && typeof parsed.error === 'string') {
+      if (parsed.error.toLowerCase().includes('permission')) {
+        return `ไม่มีสิทธิ์เข้าถึงข้อมูลออนไลน์ (${parsed.operationType || 'read'} ${parsed.path || ''})`;
+      }
+      return parsed.error;
+    }
+  } catch {
+    // plain text message
+  }
+  return raw || 'ไม่สามารถเชื่อมต่อฐานข้อมูลออนไลน์ได้';
+}
+
 export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
   open,
   initialCategory = 'ARENA',
@@ -66,9 +84,12 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
   const [includeBots, setIncludeBots] = useState(true);
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [realPlayers, setRealPlayers] = useState<OnlinePlayerSnapshot[]>([]);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(save.playerName || 'Commander');
+
+  const isVerifiedOnline = authSession.mode === 'FIREBASE' && authSession.emailVerified;
 
   useEffect(() => {
     if (!open) return;
@@ -82,25 +103,46 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
   }, [open, initialCategory, save.playerName, authSession.displayName]);
 
   const loadLeaderboard = useCallback(
-    async (targetCat: OnlineLeaderboardCategory, force = false) => {
+    async (
+      targetCat: OnlineLeaderboardCategory,
+      force = false,
+      syncFirst = false,
+      overrideSave?: PlayerSaveState
+    ) => {
       setLoading(true);
+      setErrorMsg(null);
+      let syncWarning: string | null = null;
+      if (syncFirst && authSession.mode === 'FIREBASE' && authSession.emailVerified) {
+        try {
+          await syncOnlinePlayerSnapshot(authSession, overrideSave || save, force);
+        } catch (syncErr) {
+          syncWarning = `อัปโหลดข้อมูลผู้เล่นไม่สำเร็จ: ${extractReadableFirestoreError(syncErr)}`;
+        }
+      }
       try {
-        const res = await fetchOnlinePlayers(targetCat, force);
+        const res = await fetchOnlinePlayers(targetCat, force || syncFirst);
         setRealPlayers(res.players);
         setOffline(res.offline);
-      } catch {
-        setOffline(true);
+        if (syncWarning) {
+          setErrorMsg(syncWarning);
+        }
+      } catch (err) {
+        setOffline(false);
+        setErrorMsg(syncWarning || extractReadableFirestoreError(err));
       } finally {
         setLoading(false);
       }
     },
-    []
+    [authSession, save]
   );
 
+  // When opening or switching accounts, sync current account snapshot first and force fresh server read
   useEffect(() => {
     if (!open) return;
-    void loadLeaderboard(category, false);
-  }, [open, category, loadLeaderboard]);
+    void loadLeaderboard(category, true, isVerifiedOnline);
+    // Intentionally omit `save` and `loadLeaderboard` to avoid re-fetching on every save tick while modal is open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, authSession.uid, authSession.emailVerified, category]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,15 +166,15 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
     [category, realPlayers, save, authSession.uid, authSession.displayName, includeBots]
   );
 
-  const realPlayerCount = useMemo(
-    () => rows.filter((r) => !r.isBot).length,
-    [rows]
+  const serverPlayerCount = realPlayers.length;
+  const selfOnServer = useMemo(
+    () => Boolean(authSession.uid && realPlayers.some((p) => p.uid === authSession.uid)),
+    [authSession.uid, realPlayers]
   );
 
   if (!open) return null;
 
   const activeMeta = CATEGORY_TABS.find((t) => t.id === category) || CATEGORY_TABS[0];
-  const isVerifiedOnline = authSession.mode === 'FIREBASE' && authSession.emailVerified;
 
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,6 +183,9 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
     soundFx.buff();
     onRenamePlayer(cleaned);
     setEditingName(false);
+    if (isVerifiedOnline) {
+      void loadLeaderboard(category, true, true, { ...save, playerName: cleaned });
+    }
   };
 
   return (
@@ -167,8 +212,16 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
                 ONLINE RANKINGS · อันดับผู้บัญชาการออนไลน์
               </h2>
               <div className="text-[10px] font-mono text-slate-300">
-                ผู้เล่นจริงในเซิร์ฟเวอร์: <strong className="text-emerald-300">{realPlayerCount}</strong> คน
-                {offline ? ' · ออฟไลน์ (แสดงข้อมูลแคช/บอท)' : ' · ซิงค์ฐานข้อมูลเรียลไทม์'}
+                ผู้เล่นจริงในเซิร์ฟเวอร์: <strong className="text-emerald-300">{serverPlayerCount}</strong> คน
+                {offline
+                  ? ' · ออฟไลน์ (แสดงข้อมูลแคช/บอท)'
+                  : errorMsg
+                    ? ' · เกิดข้อผิดพลาดในการซิงค์'
+                    : selfOnServer
+                      ? ' · ซิงค์ฐานข้อมูลแล้ว (รวมบัญชีนี้)'
+                      : isVerifiedOnline
+                        ? ' · ซิงค์ฐานข้อมูลเรียลไทม์'
+                        : ' · ดูอันดับ (ล็อกอินเพื่อบันทึกสถิติขึ้นเซิร์ฟเวอร์)'}
               </div>
             </div>
           </div>
@@ -178,7 +231,7 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
               type="button"
               onClick={() => {
                 soundFx.tap();
-                void loadLeaderboard(category, true);
+                void loadLeaderboard(category, true, isVerifiedOnline);
               }}
               disabled={loading}
               className="min-h-[34px] px-2.5 bg-[#1E2747] hover:bg-[#2A3764] border border-cyan-400/50 text-cyan-200 text-xs font-mono font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
@@ -308,6 +361,14 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
             <span>{includeBots ? 'แสดงผู้เล่นจริง + [BOT]' : 'เฉพาะผู้เล่นจริงเท่านั้น'}</span>
           </button>
         </div>
+
+        {/* Diagnostic Error Banner */}
+        {errorMsg && (
+          <div className="px-3.5 py-2 bg-rose-950/70 border-b border-rose-500/40 text-rose-200 text-[11px] font-mono flex items-center gap-2 shrink-0">
+            <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+            <span className="min-w-0 break-words">{errorMsg}</span>
+          </div>
+        )}
 
         {/* Leaderboard List */}
         <div className="p-3 sm:p-4 space-y-1.5 overflow-y-auto flex-1 min-h-0">

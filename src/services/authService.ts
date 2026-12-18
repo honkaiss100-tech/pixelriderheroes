@@ -213,6 +213,24 @@ function sanitizeUid(uid: string): string {
   return uid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
 }
 
+function truncateUtf8(input: string, maxBytes: number): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (typeof TextEncoder === 'undefined') {
+    return trimmed.slice(0, Math.floor(maxBytes / 3));
+  }
+  const encoder = new TextEncoder();
+  let out = '';
+  let byteCount = 0;
+  for (const ch of trimmed) {
+    const chBytes = encoder.encode(ch).length;
+    if (byteCount + chBytes > maxBytes) break;
+    out += ch;
+    byteCount += chBytes;
+  }
+  return out;
+}
+
 export async function loadCloudSave(uid: string): Promise<PlayerSaveState | null> {
   const safeUid = sanitizeUid(uid);
   const path = `users/${safeUid}/saves/main`;
@@ -239,8 +257,8 @@ export async function syncCloudSave(
   }
 
   const safeUid = sanitizeUid(session.uid);
-  const displayName = (session.displayName || save.playerName || 'Commander').slice(0, 64);
-  const playerName = (save.playerName || displayName).slice(0, 64);
+  const displayName = truncateUtf8(session.displayName || save.playerName || 'Commander', 64) || 'Commander';
+  const playerName = truncateUtf8(save.playerName || displayName, 64) || displayName;
   const commanderLevel = Math.max(1, Math.min(100, getCommanderProgress(save).level));
   const infiniteBestFloor = Math.max(0, Math.min(100000, save.infiniteBestFloor || 0));
   const infiniteFloor = Math.max(1, Math.min(100000, save.infiniteFloor || 1));
@@ -277,17 +295,18 @@ export async function syncCloudSave(
   if (session.email) {
     const privateRef = doc(db, 'users', safeUid, 'private', 'info');
     const privatePath = `users/${safeUid}/private/info`;
+    const safeEmail = truncateUtf8(session.email, 160);
     try {
       const existingPrivate = await getDoc(privateRef);
       if (!existingPrivate.exists()) {
         await setDoc(privateRef, {
           uid: safeUid,
-          email: session.email.slice(0, 160),
+          email: safeEmail,
           updatedAt: serverTimestamp(),
         });
       } else {
         await updateDoc(privateRef, {
-          email: session.email.slice(0, 160),
+          email: safeEmail,
           updatedAt: serverTimestamp(),
         });
       }

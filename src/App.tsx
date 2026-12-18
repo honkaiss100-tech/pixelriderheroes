@@ -72,6 +72,7 @@ import {
 } from './services/authService';
 import {
   OnlineLeaderboardCategory,
+  clearOnlineCaches,
   syncOnlinePlayerSnapshot,
 } from './services/onlineService';
 import {
@@ -378,6 +379,7 @@ export default function App() {
       setAuthReady(true);
       skipNextCloudSyncRef.current = true;
       setSyncError(null);
+      clearOnlineCaches();
 
       if (user) {
         const accountKey = getAccountStorageKey(user.uid);
@@ -401,23 +403,20 @@ export default function App() {
               setSyncStatus('SYNCING');
               const cloudSave = await loadCloudSave(user.uid);
               if (!active) return;
-              if (cloudSave) {
-                setSave(cloudSave);
-                persistSaveState(cloudSave, accountKey);
-                setSyncStatus('SYNCED');
-                const session = userToAuthSession(user, false);
-                void syncOnlinePlayerSnapshot(session, cloudSave).catch(() => {});
-                return;
-              }
-              const nextSave =
-                baseLocal.playerName === 'Commander' && user.displayName
+              const resolvedSave = cloudSave
+                ? cloudSave
+                : baseLocal.playerName === 'Commander' && user.displayName
                   ? { ...baseLocal, playerName: user.displayName.slice(0, 64) }
                   : baseLocal;
-              setSave(nextSave);
-              persistSaveState(nextSave, accountKey);
+
+              setSave(resolvedSave);
+              persistSaveState(resolvedSave, accountKey);
+
               const session = userToAuthSession(user, false);
-              await syncCloudSave(session, nextSave);
-              void syncOnlinePlayerSnapshot(session, nextSave).catch(() => {});
+              if (!cloudSave) {
+                await syncCloudSave(session, resolvedSave);
+              }
+              await syncOnlinePlayerSnapshot(session, resolvedSave, true);
               if (active) setSyncStatus('SYNCED');
               return;
             } catch (err) {
@@ -536,8 +535,8 @@ export default function App() {
         setSyncStatus('SYNCING');
         setSyncError(null);
         const res = await syncCloudSave(authSession, save);
+        await syncOnlinePlayerSnapshot(authSession, save);
         setSyncStatus(res === 'SYNCED' ? 'SYNCED' : 'LOCAL_ONLY');
-        void syncOnlinePlayerSnapshot(authSession, save).catch(() => {});
       } catch (err) {
         setSyncStatus('ERROR');
         setSyncError(
@@ -1303,7 +1302,7 @@ export default function App() {
     setSyncError(null);
     try {
       await syncCloudSave(authSession, save);
-      void syncOnlinePlayerSnapshot(authSession, save, true).catch(() => {});
+      await syncOnlinePlayerSnapshot(authSession, save, true);
       setSyncStatus('SYNCED');
     } catch (err) {
       setSyncStatus('ERROR');

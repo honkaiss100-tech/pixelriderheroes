@@ -16,6 +16,7 @@ import {
   buildArenaChallengers,
   buildOnlineLeaderboardRows,
   fetchOnlinePlayers,
+  syncOnlinePlayerSnapshot,
 } from '../../services/onlineService';
 import { PlayerSaveState, Rarity, RiderFormMode } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
@@ -56,22 +57,34 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   const unlockedRiders = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked);
   const myUid = authSession?.mode === 'FIREBASE' ? authSession.uid : null;
 
-  const loadArenaPlayers = useCallback(async (force = false) => {
-    setLoadingOnline(true);
-    try {
-      const res = await fetchOnlinePlayers('ARENA', force);
-      setRealPlayers(res.players);
-      setOfflineOnline(res.offline);
-    } catch {
-      setOfflineOnline(true);
-    } finally {
-      setLoadingOnline(false);
-    }
-  }, []);
+  const loadArenaPlayers = useCallback(
+    async (force = false) => {
+      setLoadingOnline(true);
+      if (authSession?.mode === 'FIREBASE' && authSession.emailVerified) {
+        try {
+          await syncOnlinePlayerSnapshot(authSession, save, force);
+        } catch {
+          // Allow opponent fetch to proceed even if snapshot write fails
+        }
+      }
+      try {
+        const res = await fetchOnlinePlayers('ARENA', force);
+        setRealPlayers(res.players);
+        setOfflineOnline(res.offline);
+      } catch {
+        setOfflineOnline(true);
+      } finally {
+        setLoadingOnline(false);
+      }
+    },
+    [authSession, save]
+  );
 
   useEffect(() => {
-    void loadArenaPlayers(false);
-  }, [loadArenaPlayers]);
+    void loadArenaPlayers(true);
+    // Re-sync and reload only when account identity changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authSession?.uid, authSession?.emailVerified]);
 
   const opponents = useMemo(
     () =>

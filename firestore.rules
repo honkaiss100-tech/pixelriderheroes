@@ -179,7 +179,7 @@ service cloud.firestore {
     }
 
     match /online_players/{userId} {
-      allow get: if isValidId(userId) && existing().uid == userId;
+      allow get: if isValidId(userId) && (resource == null || existing().uid == userId);
       allow list: if request.query.limit != null && request.query.limit <= 30;
       allow create: if isVerifiedOwner(userId)
         && isValidId(userId)
