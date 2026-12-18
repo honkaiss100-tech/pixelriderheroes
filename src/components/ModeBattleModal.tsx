@@ -59,6 +59,7 @@ export interface RivalRiderEnemy {
   atk: number;
   def: number;
   spd: number;
+  formMode?: RiderFormMode;
 }
 
 export interface ModeBattleConfig {
@@ -421,8 +422,9 @@ export const ModeBattleModal: React.FC<{
         enemies.push({
           uid: rv.uid,
           side: 'ENEMY',
-          name: rv.charDef.name,
+          name: rv.formMode === 'FINAL' ? getDisplayRiderName(rv.charDef, 'FINAL') : rv.charDef.name,
           charDef: rv.charDef,
+          formMode: rv.formMode || 'BASE',
           isRivalRider: true,
           maxHp: rv.hp,
           hp: rv.hp,
@@ -1846,7 +1848,14 @@ export const ModeBattleModal: React.FC<{
                           alive={en.hp > 0}
                         >
                           <span className="battle-sprite-unit inline-flex">
-                            <PixelSprite character={en.charDef} mode="BATTLE" anim={en.anim} size={136} flipX />
+                            <PixelSprite
+                              character={en.charDef}
+                              mode="BATTLE"
+                              anim={en.anim}
+                              size={136}
+                              flipX
+                              formMode={en.formMode || 'BASE'}
+                            />
                           </span>
                         </UnitBuffVfxOverlay>
                       ) : (

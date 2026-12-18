@@ -269,11 +269,11 @@ export function buildDimensionEnemies(nodeType: DimensionNodeType, difficulty: n
 }
 
 export const DIMENSION_WEEKLY_RIVALS = [
-  { name: 'Cmdr. Decade', score: 9400 },
-  { name: 'Cmdr. Kabuto', score: 7850 },
-  { name: 'Cmdr. Geats', score: 6200 },
-  { name: 'Cmdr. Build', score: 4400 },
-  { name: 'Cmdr. Zero-One', score: 2600 },
+  { name: '[BOT] Decade Nexus AI', score: 9400 },
+  { name: '[BOT] Kabuto Clock AI', score: 7850 },
+  { name: '[BOT] DGP Automaton', score: 6200 },
+  { name: '[BOT] Build Lab Bot', score: 4400 },
+  { name: '[BOT] Zea Tactical Bot', score: 2600 },
 ];
 
 export const CRISIS_MISSIONS: CrisisMissionDefinition[] = [
@@ -609,11 +609,11 @@ export const RAID_COOP_MILESTONES = [
 ];
 
 export const RAID_LEADERBOARD_RIVALS = [
-  { name: 'Ace Commander Build', score: 42800 },
-  { name: 'Cross-Z Magma', score: 35600 },
-  { name: 'Grease Blizzard', score: 28400 },
-  { name: 'Rogue Prime', score: 19200 },
-  { name: 'Kamen Cadet', score: 9800 },
+  { name: '[BOT] Evolto Rift Sentinel', score: 42800 },
+  { name: '[BOT] Cross-Z Magma Bot', score: 35600 },
+  { name: '[BOT] Grease Blizzard AI', score: 28400 },
+  { name: '[BOT] Agito Vanguard AI', score: 19200 },
+  { name: '[BOT] Kuuga Sparring Unit', score: 9800 },
 ];
 
 export interface TowerFloorInfo {
@@ -770,11 +770,11 @@ export function getTowerFloorInfo(floor: number): TowerFloorInfo {
 }
 
 export const TOWER_SEASON_RIVALS = [
-  { name: 'Chronos Prime', floor: 92 },
-  { name: 'Ohma Zi-O', floor: 78 },
-  { name: 'Eternal Flare', floor: 55 },
-  { name: 'Valkyrie Edge', floor: 34 },
-  { name: 'Rookie Rider', floor: 15 },
+  { name: '[BOT] Chronos Sentinel', floor: 92 },
+  { name: '[BOT] Ohma Phantom AI', floor: 78 },
+  { name: '[BOT] Decade Nexus AI', floor: 55 },
+  { name: '[BOT] Agito Vanguard AI', floor: 34 },
+  { name: '[BOT] Kuuga Sparring Unit', floor: 15 },
 ];
 
 export interface BaseBuildingConfig {
@@ -931,8 +931,20 @@ export const ARENA_COSMETICS = [
   { id: 'frame-blackhole', name: 'Evolto Singularity Aura', cost: 800, badge: 'SINGULARITY', borderClass: 'border-violet-400' },
 ];
 
+export interface ArenaDefenseUnit {
+  charId: string;
+  formMode?: 'BASE' | 'FINAL';
+  level: number;
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  power: number;
+}
+
 export interface ArenaOpponent {
   id: string;
+  uid?: string;
   commanderName: string;
   league: ArenaLeague;
   rating: number;
@@ -940,16 +952,21 @@ export interface ArenaOpponent {
   powerScale: number;
   charIds: string[];
   cosmeticBadge: string;
+  isBot?: boolean;
+  defensePower?: number;
+  wins?: number;
+  losses?: number;
+  defenseUnits?: ArenaDefenseUnit[];
 }
 
 export function generateArenaOpponents(playerRating: number, seed = 0): ArenaOpponent[] {
   const pool = [
-    { id: 'opp-1', commanderName: 'Kaito · Chrono', charIds: ['PR-001', 'PR-004', 'PR-007'], offset: -80, scale: 0.78, badge: 'CADET' },
-    { id: 'opp-2', commanderName: 'Sora · Shining', charIds: ['PR-002', 'PR-005', 'PR-010'], offset: 15, scale: 1.0, badge: 'CRIMSON' },
-    { id: 'opp-3', commanderName: 'Ren · Sovereign', charIds: ['PR-L01', 'PR-008', 'PR-013'], offset: 95, scale: 1.24, badge: 'MIGHTY' },
-    { id: 'opp-4', commanderName: 'Apex · Evolto Fan', charIds: ['PR-003', 'PR-006', 'PR-015'], offset: 185, scale: 1.48, badge: 'SINGULARITY' },
-    { id: 'opp-5', commanderName: 'Zero · Nightshade', charIds: ['PR-009', 'PR-012', 'PR-018'], offset: -35, scale: 0.9, badge: 'CADET' },
-    { id: 'opp-6', commanderName: 'Vortex · Build Lab', charIds: ['PR-011', 'PR-014', 'PR-019'], offset: 60, scale: 1.12, badge: 'CRIMSON' },
+    { id: 'bot-1', commanderName: '[BOT] Kuuga Sparring Unit', charIds: ['PR-001', 'PR-004', 'PR-007'], offset: -80, scale: 0.78, badge: 'BOT · CADET' },
+    { id: 'bot-2', commanderName: '[BOT] Agito Vanguard AI', charIds: ['PR-002', 'PR-005', 'PR-010'], offset: 15, scale: 1.0, badge: 'BOT · CRIMSON' },
+    { id: 'bot-3', commanderName: '[BOT] Decade Nexus AI', charIds: ['PR-L01', 'PR-008', 'PR-013'], offset: 95, scale: 1.24, badge: 'BOT · MIGHTY' },
+    { id: 'bot-4', commanderName: '[BOT] Evolto Rift Sentinel', charIds: ['PR-003', 'PR-006', 'PR-015'], offset: 185, scale: 1.48, badge: 'BOT · SINGULARITY' },
+    { id: 'bot-5', commanderName: '[BOT] Zea Tactical Bot', charIds: ['PR-009', 'PR-012', 'PR-018'], offset: -35, scale: 0.9, badge: 'BOT · CADET' },
+    { id: 'bot-6', commanderName: '[BOT] DGP Automaton', charIds: ['PR-011', 'PR-014', 'PR-019'], offset: 60, scale: 1.12, badge: 'BOT · CRIMSON' },
   ];
 
   const rotated = pool.map((_, idx) => pool[(idx + seed) % pool.length]).slice(0, 4);
@@ -968,6 +985,7 @@ export function generateArenaOpponents(playerRating: number, seed = 0): ArenaOpp
       powerScale: scales[slotIdx],
       charIds: t.charIds,
       cosmeticBadge: t.badge,
+      isBot: true,
     };
   });
 }

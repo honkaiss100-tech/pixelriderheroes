@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Crown, Flame, Globe, Skull, Trophy } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Bot, Crown, Flame, Globe, RefreshCw, Skull, Trophy, UserCheck } from 'lucide-react';
 import {
   DIFFICULTY_META,
   RAID_BOSSES,
   RAID_COOP_MILESTONES,
-  RAID_LEADERBOARD_RIVALS,
 } from '../../data/modesData';
 import { formatRelicStatValue, RELIC_STAT_LABELS, rollSecretRaidRelic } from '../../data/relics';
+import { AuthSession } from '../../services/authService';
+import {
+  OnlinePlayerSnapshot,
+  WorldRaidState,
+  buildOnlineLeaderboardRows,
+  contributeWorldRaidDamage,
+  fetchOnlinePlayers,
+  fetchWorldRaidState,
+} from '../../services/onlineService';
 import { DifficultyTier, EnemyDefinition, EquipmentItem, PlayerSaveState, Rarity, RaidBossDefinition } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
@@ -15,6 +23,7 @@ import { PixelSprite } from '../PixelSprite';
 
 interface RaidViewProps {
   save: PlayerSaveState;
+  authSession?: AuthSession;
   onUpdateSave: (updater: (prev: PlayerSaveState) => PlayerSaveState) => void;
   onLaunchBattle: (config: ModeBattleConfig) => void;
   onGoToTeam: () => void;
@@ -24,6 +33,7 @@ const GLOBAL_WORLD_BOSS_MAX_HP = 1_000_000;
 
 export const RaidView: React.FC<RaidViewProps> = ({
   save,
+  authSession,
   onUpdateSave,
   onLaunchBattle,
   onGoToTeam,
@@ -32,24 +42,64 @@ export const RaidView: React.FC<RaidViewProps> = ({
   const [difficulty, setDifficulty] = useState<DifficultyTier>('NORMAL');
   const [subTab, setSubTab] = useState<'ASSAULT' | 'RANKING' | 'SHOP'>('ASSAULT');
   const [notice, setNotice] = useState<string | null>(null);
+  const [worldRaid, setWorldRaid] = useState<WorldRaidState>({
+    eventId: 'coop_evolto',
+    bossName: 'World Rift: Ultimate Evolto',
+    maxHp: GLOBAL_WORLD_BOSS_MAX_HP,
+    totalDamage: 0,
+    totalHits: 0,
+    lastContributorName: 'กำลังโหลด...',
+    isLive: false,
+  });
+  const [realPlayers, setRealPlayers] = useState<OnlinePlayerSnapshot[]>([]);
+  const [loadingRanking, setLoadingRanking] = useState(false);
 
   const teamPower = computeTeamPower(save);
   const hasTeam = save.teamIds.some((id) => Boolean(id && save.heroes[id]?.unlocked));
   const boss = RAID_BOSSES.find((b) => b.id === selectedBossId) || RAID_BOSSES[0];
   const diffMeta = DIFFICULTY_META[difficulty];
+  const myUid = authSession?.mode === 'FIREBASE' ? authSession.uid : null;
 
   const showNotice = (msg: string, durationMs = 3600) => {
     setNotice(msg);
     window.setTimeout(() => setNotice(null), durationMs);
   };
 
-  // Simulated community global progress + player's real contribution
-  const communityBaseDamage = 642_500;
-  const worldRemainingHp = Math.max(
-    0,
-    GLOBAL_WORLD_BOSS_MAX_HP - communityBaseDamage - save.raid.coopContributionDamage
-  );
-  const worldHpPct = Math.round((worldRemainingHp / GLOBAL_WORLD_BOSS_MAX_HP) * 100);
+  const refreshWorldRaid = useCallback(async (force = false) => {
+    try {
+      const state = await fetchWorldRaidState(force);
+      setWorldRaid(state);
+    } catch {
+      // keep existing state gracefully
+    }
+  }, []);
+
+  const refreshRaidRanking = useCallback(async (force = false) => {
+    setLoadingRanking(true);
+    try {
+      const res = await fetchOnlinePlayers('RAID', force);
+      setRealPlayers(res.players);
+    } catch {
+      // fallback gracefully
+    } finally {
+      setLoadingRanking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshWorldRaid(false);
+  }, [refreshWorldRaid]);
+
+  useEffect(() => {
+    if (subTab === 'RANKING') {
+      void refreshRaidRanking(false);
+    }
+  }, [subTab, refreshRaidRanking]);
+
+  const effectiveWorldDamage = Math.max(worldRaid.totalDamage, save.raid.coopContributionDamage);
+  const worldMaxHp = worldRaid.maxHp || GLOBAL_WORLD_BOSS_MAX_HP;
+  const worldRemainingHp = Math.max(0, worldMaxHp - effectiveWorldDamage);
+  const worldHpPct = Math.round((worldRemainingHp / worldMaxHp) * 100);
 
   const toEnemyDef = (rb: RaidBossDefinition, mult: number): EnemyDefinition => ({
     id: `${rb.id}-enemy`,
@@ -140,6 +190,19 @@ export const RaidView: React.FC<RaidViewProps> = ({
           },
         }));
 
+        if (
+          boss.schedule === 'COOP_EVENT' &&
+          damageDealt > 0 &&
+          authSession?.mode === 'FIREBASE' &&
+          authSession.emailVerified
+        ) {
+          void contributeWorldRaidDamage(authSession, save.playerName, damageDealt)
+            .then((nextState) => {
+              if (nextState) setWorldRaid(nextState);
+            })
+            .catch(() => {});
+        }
+
         const mainInfo = dropItem?.mainStat
           ? ` [${RELIC_STAT_LABELS[dropItem.mainStat.key].label} ${formatRelicStatValue(dropItem.mainStat)}]`
           : '';
@@ -193,11 +256,18 @@ export const RaidView: React.FC<RaidViewProps> = ({
     showNotice('แลกของรางวัล Raid Shop สำเร็จ!');
   };
 
-  const myBestScore = Math.max(save.raid.dailyBestScore, save.raid.weeklyBestScore, save.raid.seasonBestScore);
-  const leaderboard = [
-    ...RAID_LEADERBOARD_RIVALS,
-    { name: `${save.playerName} (คุณ)`, score: myBestScore, isPlayer: true },
-  ].sort((a, b) => b.score - a.score);
+  const leaderboard = useMemo(
+    () =>
+      buildOnlineLeaderboardRows({
+        category: 'RAID',
+        realPlayers,
+        save,
+        myUid,
+        myDisplayName: authSession?.displayName || save.playerName || 'Commander',
+        includeBots: true,
+      }),
+    [realPlayers, save, myUid, authSession?.displayName]
+  );
 
   return (
     <div className="space-y-4">
@@ -320,19 +390,48 @@ export const RaidView: React.FC<RaidViewProps> = ({
 
             {boss.schedule === 'COOP_EVENT' && (
               <div className="bg-[#12162A] border border-amber-400/50 p-3 space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-mono">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                   <span className="text-amber-300 font-bold inline-flex items-center gap-1.5">
-                    <Globe className="w-4 h-4" /> GLOBAL WORLD BOSS HP
+                    <Globe className="w-4 h-4" />
+                    <span>GLOBAL WORLD BOSS HP</span>
+                    <span
+                      className={`px-1.5 py-0.5 text-[9px] border ${
+                        worldRaid.isLive
+                          ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300'
+                          : 'bg-slate-900 border-slate-600 text-slate-300'
+                      }`}
+                    >
+                      {worldRaid.isLive ? 'LIVE SERVER' : 'OFFLINE'}
+                    </span>
                   </span>
-                  <span className="text-white tabular-nums">
-                    {worldRemainingHp.toLocaleString()} / {GLOBAL_WORLD_BOSS_MAX_HP.toLocaleString()} ({worldHpPct}%)
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-white tabular-nums">
+                      {worldRemainingHp.toLocaleString()} / {worldMaxHp.toLocaleString()} ({worldHpPct}%)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.tap();
+                        void refreshWorldRaid(true);
+                      }}
+                      className="p-1 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 cursor-pointer"
+                      title="รีเฟรช World Boss HP"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
                 <div className="h-3 bg-[#080A12] border border-black overflow-hidden">
                   <div className="h-full bg-gradient-to-r from-rose-600 to-amber-500" style={{ width: `${worldHpPct}%` }} />
                 </div>
-                <div className="text-[11px] font-mono text-cyan-300">
-                  ดาเมจร่วมของคุณ: <strong>{save.raid.coopContributionDamage.toLocaleString()}</strong>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-cyan-300">
+                    ดาเมจร่วมของคุณ: <strong>{save.raid.coopContributionDamage.toLocaleString()}</strong>
+                  </span>
+                  <span className="text-slate-300">
+                    โจมตีรวมทั้งเซิร์ฟ: <strong className="text-amber-300">{worldRaid.totalHits.toLocaleString()}</strong> ครั้ง · ล่าสุด:{' '}
+                    <strong className="text-emerald-300">{worldRaid.lastContributorName}</strong>
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {RAID_COOP_MILESTONES.map((ms) => {
@@ -396,26 +495,54 @@ export const RaidView: React.FC<RaidViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
             <h3 className="text-sm font-bold text-amber-300 inline-flex items-center gap-2">
               <Trophy className="w-4 h-4" />
-              <span>อันดับคะแนนความเสียหาย Total Assault</span>
+              <span>อันดับคะแนนความเสียหาย Total Assault (ออนไลน์)</span>
             </h3>
-            <div className="text-xs font-mono text-slate-300">
-              Daily: <strong className="text-sky-300">{save.raid.dailyBestScore.toLocaleString()}</strong> · Weekly:{' '}
-              <strong className="text-violet-300">{save.raid.weeklyBestScore.toLocaleString()}</strong> · Season:{' '}
-              <strong className="text-amber-300">{save.raid.seasonBestScore.toLocaleString()}</strong>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-300">
+              <span>
+                Daily: <strong className="text-sky-300">{save.raid.dailyBestScore.toLocaleString()}</strong> · Weekly:{' '}
+                <strong className="text-violet-300">{save.raid.weeklyBestScore.toLocaleString()}</strong> · Season:{' '}
+                <strong className="text-amber-300">{save.raid.seasonBestScore.toLocaleString()}</strong>
+              </span>
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  void refreshRaidRanking(true);
+                }}
+                disabled={loadingRanking}
+                className="px-2.5 py-1 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${loadingRanking ? 'animate-spin' : ''}`} />
+                <span>รีเฟรช</span>
+              </button>
             </div>
           </div>
           <div className="space-y-1.5">
             {leaderboard.map((row, idx) => (
               <div
-                key={row.name}
-                className={`px-3 py-2 border flex items-center justify-between text-xs font-mono ${
-                  'isPlayer' in row && row.isPlayer
+                key={row.id}
+                className={`px-3 py-2 border flex items-center justify-between gap-2 text-xs font-mono ${
+                  row.isSelf
                     ? 'bg-rose-950/60 border-rose-400 text-amber-200 font-bold'
-                    : 'bg-[#111629] border-white/10 text-slate-300'
+                    : row.isBot
+                      ? 'bg-[#0F1322] border-white/10 text-slate-300'
+                      : 'bg-[#121933] border-emerald-500/30 text-white'
                 }`}
               >
-                <span>#{idx + 1} · {row.name}</span>
-                <span className="tabular-nums">{row.score.toLocaleString()} PTS</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 text-amber-300 font-bold shrink-0">#{idx + 1}</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[9px] border font-bold shrink-0 inline-flex items-center gap-1 ${
+                      row.isBot
+                        ? 'bg-slate-900 border-slate-600 text-slate-300'
+                        : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300'
+                    }`}
+                  >
+                    {row.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
+                    <span>{row.isBot ? 'BOT' : 'ONLINE'}</span>
+                  </span>
+                  <span className="truncate">{row.displayName}</span>
+                </div>
+                <span className="tabular-nums shrink-0">{row.score.toLocaleString()} PTS</span>
               </div>
             ))}
           </div>

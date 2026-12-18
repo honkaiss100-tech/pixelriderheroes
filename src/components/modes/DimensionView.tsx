@@ -1,24 +1,32 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Bot,
   Compass,
   Crown,
   Gift,
   Heart,
+  RefreshCw,
   RotateCcw,
   ShoppingBag,
   Sparkles,
   Swords,
   Trophy,
+  UserCheck,
 } from 'lucide-react';
 import { KAMEN_RIDER_STAGE_BACKGROUNDS, STAGE_BACKGROUNDS } from '../../data/stageBackgrounds';
 import {
   buildDimensionEnemies,
   DIMENSION_BLESSINGS,
   DIMENSION_DIFFICULTIES,
-  DIMENSION_WEEKLY_RIVALS,
   generateDimensionMap,
 } from '../../data/modesData';
 import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
+import { AuthSession } from '../../services/authService';
+import {
+  OnlinePlayerSnapshot,
+  buildOnlineLeaderboardRows,
+  fetchOnlinePlayers,
+} from '../../services/onlineService';
 import { DimensionBlessing, DimensionMapNode, EquipmentItem, PlayerSaveState, Rarity } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
@@ -26,6 +34,7 @@ import { ModeBattleConfig } from '../ModeBattleModal';
 
 interface DimensionViewProps {
   save: PlayerSaveState;
+  authSession?: AuthSession;
   onUpdateSave: (updater: (prev: PlayerSaveState) => PlayerSaveState) => void;
   onLaunchBattle: (config: ModeBattleConfig) => void;
   onGoToTeam: () => void;
@@ -33,6 +42,7 @@ interface DimensionViewProps {
 
 export const DimensionView: React.FC<DimensionViewProps> = ({
   save,
+  authSession,
   onUpdateSave,
   onLaunchBattle,
   onGoToTeam,
@@ -41,10 +51,31 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<'RUN' | 'SHOP' | 'RANKING'>('RUN');
   const [shopNodeModal, setShopNodeModal] = useState<DimensionMapNode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [realPlayers, setRealPlayers] = useState<OnlinePlayerSnapshot[]>([]);
+  const [loadingRanking, setLoadingRanking] = useState(false);
 
   const teamPower = computeTeamPower(save);
   const hasTeam = save.teamIds.some((id) => Boolean(id && save.heroes[id]?.unlocked));
   const run = save.dimension.activeRun;
+  const myUid = authSession?.mode === 'FIREBASE' ? authSession.uid : null;
+
+  const refreshRanking = useCallback(async (force = false) => {
+    setLoadingRanking(true);
+    try {
+      const res = await fetchOnlinePlayers('DIMENSION', force);
+      setRealPlayers(res.players);
+    } catch {
+      // fallback gracefully
+    } finally {
+      setLoadingRanking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSubTab === 'RANKING') {
+      void refreshRanking(false);
+    }
+  }, [activeSubTab, refreshRanking]);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -292,10 +323,18 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
     showNotice('แลกของรางวัล Dimension สำเร็จ!');
   };
 
-  const leaderboard = [
-    ...DIMENSION_WEEKLY_RIVALS,
-    { name: `${save.playerName} (คุณ)`, score: save.dimension.weeklyScore, isPlayer: true },
-  ].sort((a, b) => b.score - a.score);
+  const leaderboard = useMemo(
+    () =>
+      buildOnlineLeaderboardRows({
+        category: 'DIMENSION',
+        realPlayers,
+        save,
+        myUid,
+        myDisplayName: authSession?.displayName || save.playerName || 'Commander',
+        includeBots: true,
+      }),
+    [realPlayers, save, myUid, authSession?.displayName]
+  );
 
   return (
     <div className="space-y-4">
@@ -634,25 +673,53 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
 
       {activeSubTab === 'RANKING' && (
         <section className="bg-[#0B0E1A] border border-[#28314D] p-4 space-y-2.5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
             <h3 className="text-sm font-bold text-amber-300 inline-flex items-center gap-2">
               <Trophy className="w-4 h-4" />
-              <span>อันดับคะแนนสำรวจมิติรายสัปดาห์</span>
+              <span>อันดับคะแนนสำรวจมิติรายสัปดาห์ (ออนไลน์)</span>
             </h3>
-            <span className="text-xs font-mono text-slate-400">Runs Cleared: {save.dimension.runsCleared}</span>
+            <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
+              <span>Runs Cleared: {save.dimension.runsCleared}</span>
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  void refreshRanking(true);
+                }}
+                disabled={loadingRanking}
+                className="px-2.5 py-1 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${loadingRanking ? 'animate-spin' : ''}`} />
+                <span>รีเฟรช</span>
+              </button>
+            </div>
           </div>
           <div className="space-y-1.5">
             {leaderboard.map((row, i) => (
               <div
-                key={row.name}
-                className={`px-3 py-2 border flex items-center justify-between text-xs font-mono ${
-                  'isPlayer' in row && row.isPlayer
+                key={row.id}
+                className={`px-3 py-2 border flex items-center justify-between gap-2 text-xs font-mono ${
+                  row.isSelf
                     ? 'bg-violet-950/60 border-violet-400 text-amber-200 font-bold'
-                    : 'bg-[#111629] border-white/10 text-slate-300'
+                    : row.isBot
+                      ? 'bg-[#0F1322] border-white/10 text-slate-300'
+                      : 'bg-[#121933] border-emerald-500/30 text-white'
                 }`}
               >
-                <span>#{i + 1} · {row.name}</span>
-                <span className="tabular-nums">{row.score.toLocaleString()} PTS</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 text-amber-300 font-bold shrink-0">#{i + 1}</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[9px] border font-bold shrink-0 inline-flex items-center gap-1 ${
+                      row.isBot
+                        ? 'bg-slate-900 border-slate-600 text-slate-300'
+                        : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300'
+                    }`}
+                  >
+                    {row.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
+                    <span>{row.isBot ? 'BOT' : 'ONLINE'}</span>
+                  </span>
+                  <span className="truncate">{row.displayName}</span>
+                </div>
+                <span className="tabular-nums shrink-0">{row.score.toLocaleString()} PTS</span>
               </div>
             ))}
           </div>

@@ -92,6 +92,160 @@
         }
       },
       "required": ["uid", "playerName", "commanderLevel", "infiniteFloor", "saveData", "createdAt", "updatedAt"]
+    },
+    "OnlinePlayerSnapshot": {
+      "title": "OnlinePlayerSnapshot",
+      "description": "Public-safe competitive snapshot for Arena PvP matchmaking and global mode leaderboards (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "commanderLevel": {
+          "type": "number"
+        },
+        "teamPower": {
+          "type": "number"
+        },
+        "defensePower": {
+          "type": "number"
+        },
+        "infiniteBestFloor": {
+          "type": "number"
+        },
+        "arenaRating": {
+          "type": "number"
+        },
+        "arenaWins": {
+          "type": "number"
+        },
+        "arenaLosses": {
+          "type": "number"
+        },
+        "equippedCosmeticId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "defenseTeamIds": {
+          "type": "array",
+          "description": "Up to 3 unlocked character IDs in the player's Arena defense squad."
+        },
+        "defenseUnits": {
+          "type": "array",
+          "description": "Up to 3 compact Rider stat snapshots for asynchronous Arena PvP simulation."
+        },
+        "dimensionWeeklyScore": {
+          "type": "number"
+        },
+        "raidBestScore": {
+          "type": "number"
+        },
+        "raidTotalDamage": {
+          "type": "number"
+        },
+        "towerBestFloor": {
+          "type": "number"
+        },
+        "chessPoints": {
+          "type": "number"
+        },
+        "chessWins": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "commanderLevel",
+        "teamPower",
+        "defensePower",
+        "infiniteBestFloor",
+        "arenaRating",
+        "arenaWins",
+        "arenaLosses",
+        "equippedCosmeticId",
+        "defenseTeamIds",
+        "defenseUnits",
+        "dimensionWeeklyScore",
+        "raidBestScore",
+        "raidTotalDamage",
+        "towerBestFloor",
+        "chessPoints",
+        "chessWins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorldRaidEvent": {
+      "title": "WorldRaidEvent",
+      "description": "Shared global co-op raid boss progress aggregated across real online players.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "bossName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "maxHp": {
+          "type": "number"
+        },
+        "totalDamage": {
+          "type": "number"
+        },
+        "totalHits": {
+          "type": "number"
+        },
+        "lastContributorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastContributorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "bossName",
+        "maxHp",
+        "totalDamage",
+        "totalHits",
+        "lastContributorUid",
+        "lastContributorName",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -106,6 +260,14 @@
     "/users/{userId}/saves/{slotId}": {
       "schema": { "$ref": "#/entities/PlayerSaveSlot" },
       "description": "Player cloud save state slot (slotId = 'main')."
+    },
+    "/online_players/{userId}": {
+      "schema": { "$ref": "#/entities/OnlinePlayerSnapshot" },
+      "description": "Public-safe competitive snapshot for Arena PvP matchmaking and global mode leaderboards."
+    },
+    "/world_events/{eventId}": {
+      "schema": { "$ref": "#/entities/WorldRaidEvent" },
+      "description": "Shared global co-op World Boss raid progress document (eventId = 'coop_evolto')."
     }
   }
 }

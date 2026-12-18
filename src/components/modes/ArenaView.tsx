@@ -1,16 +1,22 @@
-import React, { useMemo, useState } from 'react';
-import { Crown, RefreshCw, Shield, Sparkles, Swords, Trophy } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bot, Crown, Globe, RefreshCw, Shield, Sparkles, Swords, Trophy, UserCheck } from 'lucide-react';
 import { STAGE_BACKGROUNDS } from '../../data/stageBackgrounds';
 import { CHARACTER_MAP, CHARACTERS } from '../../data/characters';
 import {
   ARENA_COSMETICS,
   ARENA_LEAGUES,
   ArenaOpponent,
-  generateArenaOpponents,
   getArenaLeague,
 } from '../../data/modesData';
 import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
 import { getDisplayRiderName } from '../../data/riderForms';
+import { AuthSession } from '../../services/authService';
+import {
+  OnlinePlayerSnapshot,
+  buildArenaChallengers,
+  buildOnlineLeaderboardRows,
+  fetchOnlinePlayers,
+} from '../../services/onlineService';
 import { PlayerSaveState, Rarity, RiderFormMode } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { getConflictingTeamHeroId, sanitizeTeamMutualExclusion } from '../../utils/mutekiUnlock';
@@ -20,19 +26,27 @@ import { PixelSprite } from '../PixelSprite';
 
 interface ArenaViewProps {
   save: PlayerSaveState;
+  authSession?: AuthSession;
   onUpdateSave: (updater: (prev: PlayerSaveState) => PlayerSaveState) => void;
   onLaunchBattle: (config: ModeBattleConfig) => void;
   onGoToTeam: () => void;
+  onOpenAuthModal?: () => void;
 }
 
 export const ArenaView: React.FC<ArenaViewProps> = ({
   save,
+  authSession,
   onUpdateSave,
   onLaunchBattle,
   onGoToTeam,
+  onOpenAuthModal,
 }) => {
-  const [subTab, setSubTab] = useState<'MATCH' | 'DEFENSE' | 'LEAGUES' | 'SHOP'>('MATCH');
+  const [subTab, setSubTab] = useState<'MATCH' | 'RANKING' | 'DEFENSE' | 'LEAGUES' | 'SHOP'>('MATCH');
   const [refreshSeed, setRefreshSeed] = useState(0);
+  const [realPlayers, setRealPlayers] = useState<OnlinePlayerSnapshot[]>([]);
+  const [loadingOnline, setLoadingOnline] = useState(false);
+  const [offlineOnline, setOfflineOnline] = useState(false);
+  const [includeBotsInRank, setIncludeBotsInRank] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
 
   const atkPower = computeTeamPower(save, save.teamIds);
@@ -40,10 +54,52 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   const hasAtkTeam = save.teamIds.some((id) => Boolean(id && save.heroes[id]?.unlocked));
   const league = getArenaLeague(save.arena.rating);
   const unlockedRiders = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked);
+  const myUid = authSession?.mode === 'FIREBASE' ? authSession.uid : null;
+
+  const loadArenaPlayers = useCallback(async (force = false) => {
+    setLoadingOnline(true);
+    try {
+      const res = await fetchOnlinePlayers('ARENA', force);
+      setRealPlayers(res.players);
+      setOfflineOnline(res.offline);
+    } catch {
+      setOfflineOnline(true);
+    } finally {
+      setLoadingOnline(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadArenaPlayers(false);
+  }, [loadArenaPlayers]);
 
   const opponents = useMemo(
-    () => generateArenaOpponents(save.arena.rating, refreshSeed),
-    [save.arena.rating, refreshSeed]
+    () =>
+      buildArenaChallengers({
+        realPlayers,
+        myUid,
+        playerRating: save.arena.rating,
+        seed: refreshSeed,
+      }),
+    [realPlayers, myUid, save.arena.rating, refreshSeed]
+  );
+
+  const leaderboardRows = useMemo(
+    () =>
+      buildOnlineLeaderboardRows({
+        category: 'ARENA',
+        realPlayers,
+        save,
+        myUid,
+        myDisplayName: authSession?.displayName || save.playerName || 'Commander',
+        includeBots: includeBotsInRank,
+      }),
+    [realPlayers, save, myUid, authSession?.displayName, includeBotsInRank]
+  );
+
+  const onlineOthersCount = useMemo(
+    () => realPlayers.filter((p) => !myUid || p.uid !== myUid).length,
+    [realPlayers, myUid]
   );
 
   const showNotice = (msg: string) => {
@@ -61,22 +117,36 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     const baseAtk = Math.max(120, Math.round(140 * opp.powerScale + (opp.rating - 950) * 0.12));
     const baseHp = Math.max(800, Math.round(1150 * opp.powerScale + (opp.rating - 950) * 0.9));
 
-    const rivalRiders: RivalRiderEnemy[] = opp.charIds.map((id, i) => {
-      const ch = CHARACTER_MAP[id] || CHARACTERS[i];
-      return {
-        uid: `rival-${opp.id}-${i}`,
-        charDef: ch,
-        hp: Math.round(baseHp * (0.92 + i * 0.08)),
-        atk: Math.round(baseAtk * (0.95 + i * 0.07)),
-        def: Math.round(55 * opp.powerScale),
-        spd: Math.round(ch.baseStats.spd * (0.95 + opp.powerScale * 0.08)),
-      };
-    });
+    const rivalRiders: RivalRiderEnemy[] =
+      opp.defenseUnits && opp.defenseUnits.length > 0
+        ? opp.defenseUnits.map((unit, i) => {
+            const ch = CHARACTER_MAP[unit.charId] || CHARACTERS[i];
+            return {
+              uid: `rival-${opp.id}-${i}`,
+              charDef: ch,
+              hp: Math.max(300, unit.hp),
+              atk: Math.max(40, unit.atk),
+              def: Math.max(15, unit.def),
+              spd: Math.max(60, unit.spd),
+              formMode: unit.formMode,
+            };
+          })
+        : opp.charIds.map((id, i) => {
+            const ch = CHARACTER_MAP[id] || CHARACTERS[i];
+            return {
+              uid: `rival-${opp.id}-${i}`,
+              charDef: ch,
+              hp: Math.round(baseHp * (0.92 + i * 0.08)),
+              atk: Math.round(baseAtk * (0.95 + i * 0.07)),
+              def: Math.round(55 * opp.powerScale),
+              spd: Math.round(ch.baseStats.spd * (0.95 + opp.powerScale * 0.08)),
+            };
+          });
 
     onLaunchBattle({
       modeTitle: `RIDER ARENA · SEASON ${save.arena.seasonNumber}`,
       stageTitle: `VS ${opp.commanderName} (${opp.league})`,
-      subtitle: `เดิมพันอันดับ: ชนะรับ +35 Rating & +60 Arena Points`,
+      subtitle: `${opp.isBot ? 'คู่ซ้อม [BOT]' : 'ผู้เล่นออนไลน์จริง'} · ชนะรับ +35 Rating & +60 Arena Points`,
       backgroundImage: STAGE_BACKGROUNDS.geatsDgp,
       rivalRiders,
       onCancel: () => {},
@@ -243,7 +313,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
       {/* Sub Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 bg-[#0B0E1A] p-1.5 border border-[#28314D]">
-        {(['MATCH', 'DEFENSE', 'LEAGUES', 'SHOP'] as const).map((t) => (
+        {(['MATCH', 'RANKING', 'DEFENSE', 'LEAGUES', 'SHOP'] as const).map((t) => (
           <button
             key={t}
             onClick={() => {
@@ -256,11 +326,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           >
             {t === 'MATCH'
               ? 'CHALLENGERS'
-              : t === 'DEFENSE'
-                ? 'ATK & DEF TEAMS'
-                : t === 'LEAGUES'
-                  ? 'LEAGUES & SEASON'
-                  : 'ARENA SHOP & COSMETICS'}
+              : t === 'RANKING'
+                ? 'อันดับออนไลน์'
+                : t === 'DEFENSE'
+                  ? 'ATK & DEF TEAMS'
+                  : t === 'LEAGUES'
+                    ? 'LEAGUES & SEASON'
+                    : 'ARENA SHOP & COSMETICS'}
           </button>
         ))}
       </div>
@@ -268,42 +340,93 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
       {subTab === 'MATCH' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[#101628] border border-white/10 p-3 text-xs font-mono">
-            <span>
-              ทีมโจมตี (Attack Team PWR): <strong className="text-amber-300">{atkPower.toLocaleString()}</strong> · Win Streak:{' '}
-              <strong className="text-emerald-300">{save.arena.streak}</strong>
-            </span>
-            <button
-              onClick={() => {
-                soundFx.tap();
-                setRefreshSeed((s) => s + 1);
-              }}
-              className="px-3 py-1.5 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>รีเฟรชคู่แข่ง</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                ทีมโจมตี (Attack Team PWR): <strong className="text-amber-300">{atkPower.toLocaleString()}</strong> · Win Streak:{' '}
+                <strong className="text-emerald-300">{save.arena.streak}</strong>
+              </span>
+              <span
+                className={`px-2 py-0.5 border text-[10px] inline-flex items-center gap-1 ${
+                  offlineOnline
+                    ? 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                    : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                }`}
+              >
+                <Globe className="w-3 h-3" />
+                <span>
+                  {offlineOnline
+                    ? 'ออฟไลน์ (ใช้ [BOT] ชั่วคราว)'
+                    : `ผู้เล่นจริงออนไลน์ ${onlineOthersCount} คน`}
+                </span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {(!authSession || authSession.mode !== 'FIREBASE' || !authSession.emailVerified) && onOpenAuthModal && (
+                <button
+                  onClick={() => {
+                    soundFx.tap();
+                    onOpenAuthModal();
+                  }}
+                  className="px-2.5 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold cursor-pointer"
+                >
+                  ล็อกอินเพื่อส่งทีมขึ้นอันดับจริง
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setRefreshSeed((s) => s + 1);
+                  void loadArenaPlayers(true);
+                }}
+                disabled={loadingOnline}
+                className="px-3 py-1.5 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingOnline ? 'animate-spin' : ''}`} />
+                <span>รีเฟรชคู่แข่ง</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {opponents.map((opp) => (
               <div key={opp.id} className="bg-[#0B0E1A] border border-[#28314D] p-3.5 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[10px] font-mono text-amber-300">
-                      {opp.league} · [{opp.cosmeticBadge}] · LV {opp.level}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-amber-300">
+                      <span
+                        className={`px-1.5 py-0.5 border font-bold inline-flex items-center gap-1 ${
+                          opp.isBot
+                            ? 'bg-slate-900 border-slate-600 text-slate-300'
+                            : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300'
+                        }`}
+                      >
+                        {opp.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
+                        <span>{opp.isBot ? 'BOT' : 'ONLINE'}</span>
+                      </span>
+                      <span>
+                        {opp.league} · [{opp.cosmeticBadge}] · LV {opp.level}
+                      </span>
                     </div>
-                    <div className="text-sm font-bold text-white">{opp.commanderName}</div>
+                    <div className="text-sm font-bold text-white truncate mt-0.5">{opp.commanderName}</div>
+                    {!opp.isBot && (opp.defensePower || opp.wins !== undefined) && (
+                      <div className="text-[10px] font-mono text-slate-400">
+                        DEF PWR {(opp.defensePower || 0).toLocaleString()} · W/L {opp.wins ?? 0}/{opp.losses ?? 0}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-xs font-mono text-sky-300 font-bold">{opp.rating} PTS</div>
+                  <div className="text-xs font-mono text-sky-300 font-bold shrink-0">{opp.rating} PTS</div>
                 </div>
 
                 <div className="flex items-center justify-around bg-[#111629] border border-white/10 p-2">
                   {opp.charIds.map((id, i) => {
                     const ch = CHARACTER_MAP[id] || CHARACTERS[i];
+                    const formMode: RiderFormMode = opp.defenseUnits?.[i]?.formMode === 'FINAL' ? 'FINAL' : 'BASE';
                     return (
                       <div key={`${opp.id}-${i}`} className="flex flex-col items-center">
-                        <PixelSprite character={ch} mode="BATTLE" anim="IDLE" size={46} flipX />
-                        <span className="text-[9px] font-mono text-slate-300 truncate max-w-[70px]">{ch.name}</span>
+                        <PixelSprite character={ch} mode="BATTLE" anim="IDLE" size={46} flipX formMode={formMode} />
+                        <span className="text-[9px] font-mono text-slate-300 truncate max-w-[70px]">
+                          {getDisplayRiderName(ch, formMode)}
+                        </span>
                       </div>
                     );
                   })}
@@ -320,6 +443,81 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             ))}
           </div>
         </div>
+      )}
+
+      {subTab === 'RANKING' && (
+        <section className="bg-[#0B0E1A] border border-[#28314D] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+            <div>
+              <h3 className="text-sm font-bold text-amber-300 inline-flex items-center gap-2">
+                <Trophy className="w-4 h-4" />
+                <span>อันดับ Arena ออนไลน์ · ซีซัน {save.arena.seasonNumber}</span>
+              </h3>
+              <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                ผู้เล่นจริงที่บันทึกไว้ {realPlayers.length} คน · สามารถสลับซ่อน/แสดง [BOT] ได้
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-mono">
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setIncludeBotsInRank((v) => !v);
+                }}
+                className={`px-2.5 py-1.5 border font-bold cursor-pointer inline-flex items-center gap-1.5 ${
+                  includeBotsInRank
+                    ? 'bg-slate-900 border-slate-600 text-slate-200'
+                    : 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>{includeBotsInRank ? 'แสดงผู้เล่นจริง + [BOT]' : 'เฉพาะผู้เล่นจริง'}</span>
+              </button>
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  void loadArenaPlayers(true);
+                }}
+                disabled={loadingOnline}
+                className="px-2.5 py-1.5 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingOnline ? 'animate-spin' : ''}`} />
+                <span>รีเฟรช</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            {leaderboardRows.map((row, idx) => (
+              <div
+                key={row.id}
+                className={`px-3 py-2 border flex items-center justify-between gap-2 text-xs font-mono ${
+                  row.isSelf
+                    ? 'bg-amber-950/45 border-amber-400 text-amber-100 font-bold'
+                    : row.isBot
+                      ? 'bg-[#0F1322] border-white/10 text-slate-300'
+                      : 'bg-[#121933] border-emerald-500/30 text-white'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 text-amber-300 font-bold shrink-0">#{idx + 1}</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[9px] border font-bold shrink-0 inline-flex items-center gap-1 ${
+                      row.isBot
+                        ? 'bg-slate-900 border-slate-600 text-slate-300'
+                        : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300'
+                    }`}
+                  >
+                    {row.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
+                    <span>{row.isBot ? 'BOT' : 'ONLINE'}</span>
+                  </span>
+                  <span className="truncate">{row.displayName}</span>
+                  <span className="hidden sm:inline text-[10px] text-slate-400 shrink-0">· {row.subLabel}</span>
+                </div>
+                <span className="tabular-nums text-sky-300 shrink-0">{row.score.toLocaleString()} PTS</span>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {subTab === 'DEFENSE' && (

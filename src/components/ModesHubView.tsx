@@ -12,12 +12,15 @@ import {
   ShieldAlert,
   Sparkles,
   Swords,
+  Trophy,
 } from 'lucide-react';
 import { getArenaLeague } from '../data/modesData';
 import {
   MODE_UNLOCK_MAP,
   isModeUnlocked,
 } from '../data/modeUnlocks';
+import { AuthSession } from '../services/authService';
+import { OnlineLeaderboardCategory } from '../services/onlineService';
 import { GameModeId, PlayerSaveState } from '../types/game';
 import {
   calculateBaseOfflineProduction,
@@ -36,6 +39,7 @@ import { TowerView } from './modes/TowerView';
 
 interface ModesHubViewProps {
   save: PlayerSaveState;
+  authSession?: AuthSession;
   initialMode?: GameModeId | 'OVERVIEW';
   forcedTutorialMode?: GameModeId | null;
   forcedGuideStep?: 0 | 1;
@@ -45,6 +49,8 @@ interface ModesHubViewProps {
   onUpdateSave: (updater: (prev: PlayerSaveState) => PlayerSaveState) => void;
   onLaunchBattle: (config: ModeBattleConfig) => void;
   onGoToTeam: () => void;
+  onOpenLeaderboard?: (category?: OnlineLeaderboardCategory) => void;
+  onOpenAuthModal?: () => void;
 }
 
 const MODE_TABS: Array<{
@@ -123,6 +129,7 @@ const MODE_TABS: Array<{
 
 export const ModesHubView: React.FC<ModesHubViewProps> = ({
   save,
+  authSession,
   initialMode = 'OVERVIEW',
   forcedTutorialMode = null,
   forcedGuideStep = 0,
@@ -132,6 +139,8 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
   onUpdateSave,
   onLaunchBattle,
   onGoToTeam,
+  onOpenLeaderboard,
+  onOpenAuthModal,
 }) => {
   const [selectedMode, setSelectedMode] = useState<'OVERVIEW' | GameModeId>(
     forcedTutorialMode || initialMode
@@ -334,6 +343,25 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
           <span className="px-2 py-0.5 bg-[#12172B] border border-sky-500/35 text-sky-300">
             CORE {save.materials.coreCrystal} · SKILL {save.materials.skillModule} · ALLOY {save.materials.gearAlloy}
           </span>
+          {onOpenLeaderboard && (
+            <button
+              onClick={() => {
+                soundFx.tap();
+                const catMap: Partial<Record<GameModeId, OnlineLeaderboardCategory>> = {
+                  ARENA: 'ARENA',
+                  RAID: 'RAID',
+                  DIMENSION: 'DIMENSION',
+                  TOWER: 'TOWER',
+                  CHESS: 'CHESS',
+                };
+                onOpenLeaderboard(selectedMode !== 'OVERVIEW' ? catMap[selectedMode] || 'ARENA' : 'ARENA');
+              }}
+              className="ml-auto px-2.5 py-1 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+              <span>อันดับออนไลน์</span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -591,6 +619,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
         <div className="modes-subview">
           <DimensionView
             save={save}
+            authSession={authSession}
             onUpdateSave={onUpdateSave}
             onLaunchBattle={onLaunchBattle}
             onGoToTeam={onGoToTeam}
@@ -613,6 +642,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
         <div className="modes-subview">
           <RaidView
             save={save}
+            authSession={authSession}
             onUpdateSave={onUpdateSave}
             onLaunchBattle={onLaunchBattle}
             onGoToTeam={onGoToTeam}
@@ -624,6 +654,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
         <div className="modes-subview">
           <TowerView
             save={save}
+            authSession={authSession}
             onUpdateSave={onUpdateSave}
             onLaunchBattle={onLaunchBattle}
             onGoToTeam={onGoToTeam}
@@ -647,9 +678,11 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
         <div className="modes-subview">
           <ArenaView
             save={save}
+            authSession={authSession}
             onUpdateSave={onUpdateSave}
             onLaunchBattle={onLaunchBattle}
             onGoToTeam={onGoToTeam}
+            onOpenAuthModal={onOpenAuthModal}
           />
         </div>
       )}

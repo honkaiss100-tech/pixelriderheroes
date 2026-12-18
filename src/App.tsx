@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, BookOpen, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { Backpack, BookOpen, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { isFirestoreOfflineError } from './firebase';
 import { AuthModal } from './components/AuthModal';
@@ -14,6 +14,7 @@ import { ModesHubView } from './components/ModesHubView';
 import { MutekiHenshinCutscene } from './components/MutekiHenshinCutscene';
 import { MythicEventView } from './components/MythicEventView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { OnlineLeaderboardModal } from './components/OnlineLeaderboardModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RedeemCodeModal } from './components/RedeemCodeModal';
 import { SceneTransition, SceneTransitionConfig, SceneTransitionVariant } from './components/SceneTransition';
@@ -69,6 +70,10 @@ import {
   syncCloudSave,
   userToAuthSession,
 } from './services/authService';
+import {
+  OnlineLeaderboardCategory,
+  syncOnlinePlayerSnapshot,
+} from './services/onlineService';
 import {
   applyGraphicsSettings,
   getCurrentGraphicsSettings,
@@ -222,6 +227,8 @@ export default function App() {
   const [showSoundSettings, setShowSoundSettings] = useState(false);
   const [showGraphicsSettings, setShowGraphicsSettings] = useState(false);
   const [showStarterGuide, setShowStarterGuide] = useState(false);
+  const [showOnlineLeaderboard, setShowOnlineLeaderboard] = useState(false);
+  const [leaderboardCategory, setLeaderboardCategory] = useState<OnlineLeaderboardCategory>('ARENA');
   const autoShownWelcomeRef = React.useRef(false);
   const [focusHeroId, setFocusHeroId] = useState<string | null>(null);
   const [sceneTransition, setSceneTransition] = useState<SceneTransitionConfig | null>(null);
@@ -398,6 +405,8 @@ export default function App() {
                 setSave(cloudSave);
                 persistSaveState(cloudSave, accountKey);
                 setSyncStatus('SYNCED');
+                const session = userToAuthSession(user, false);
+                void syncOnlinePlayerSnapshot(session, cloudSave).catch(() => {});
                 return;
               }
               const nextSave =
@@ -408,6 +417,7 @@ export default function App() {
               persistSaveState(nextSave, accountKey);
               const session = userToAuthSession(user, false);
               await syncCloudSave(session, nextSave);
+              void syncOnlinePlayerSnapshot(session, nextSave).catch(() => {});
               if (active) setSyncStatus('SYNCED');
               return;
             } catch (err) {
@@ -527,6 +537,7 @@ export default function App() {
         setSyncError(null);
         const res = await syncCloudSave(authSession, save);
         setSyncStatus(res === 'SYNCED' ? 'SYNCED' : 'LOCAL_ONLY');
+        void syncOnlinePlayerSnapshot(authSession, save).catch(() => {});
       } catch (err) {
         setSyncStatus('ERROR');
         setSyncError(
@@ -1292,6 +1303,7 @@ export default function App() {
     setSyncError(null);
     try {
       await syncCloudSave(authSession, save);
+      void syncOnlinePlayerSnapshot(authSession, save, true).catch(() => {});
       setSyncStatus('SYNCED');
     } catch (err) {
       setSyncStatus('ERROR');
@@ -1380,6 +1392,14 @@ export default function App() {
     !isModeAlertOpen &&
     !isModeGuideLocked &&
     !activeModeBattle;
+  const openOnlineLeaderboard = (cat: OnlineLeaderboardCategory = 'ARENA') => {
+    soundFx.tap();
+    setShowMoreModal(false);
+    setShowInfiniteDetails(false);
+    setLeaderboardCategory(cat);
+    setShowOnlineLeaderboard(true);
+  };
+
   const isOverlayOpen =
     activePanel !== 'BATTLE' ||
     showMoreModal ||
@@ -1388,6 +1408,7 @@ export default function App() {
     showMutekiHenshin ||
     showSoundSettings ||
     showGraphicsSettings ||
+    showOnlineLeaderboard ||
     activeModeBattle !== null ||
     isModeAlertOpen ||
     sceneTransition !== null;
@@ -1599,6 +1620,16 @@ export default function App() {
             )}
           </button>
 
+          <button
+            onClick={() => openOnlineLeaderboard('ARENA')}
+            aria-label="อันดับผู้เล่นออนไลน์"
+            title="อันดับผู้บัญชาการออนไลน์ (Global Rankings)"
+            className="battle-hud-btn h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] hover:bg-[#26224C] text-amber-300 pixel-btn flex items-center justify-center gap-1 cursor-pointer shrink-0"
+          >
+            <Trophy className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-300" />
+            <span className="battle-hud-label hidden md:inline text-[11px] font-bold">RANK</span>
+          </button>
+
           <span className="battle-hud-secondary hidden md:inline-flex">
             <PWAInstallButton variant="hud" />
           </span>
@@ -1772,6 +1803,15 @@ export default function App() {
                 • <strong className="text-slate-300">Defeat Rule:</strong> หากแพ้จะรีเซ็ตกลับชั้น 1 ใหม่ทันที
               </li>
             </ul>
+
+            <button
+              type="button"
+              onClick={() => openOnlineLeaderboard('INFINITE')}
+              className="w-full py-1.5 px-2.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-200 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+              <span>ดูอันดับโลก Infinite Mode</span>
+            </button>
           </div>
         )}
       </aside>
@@ -1918,6 +1958,7 @@ export default function App() {
               {activePanel === 'MODES' && (
                 <ModesHubView
                   save={save}
+                  authSession={authSession}
                   initialMode={initialModeView}
                   forcedTutorialMode={isModeGuideLocked ? modeTut?.activeMode || null : null}
                   forcedGuideStep={modeTut?.guideStep || 0}
@@ -1937,6 +1978,8 @@ export default function App() {
                     )
                   }
                   onGoToTeam={() => handleOpenPanel('TEAM')}
+                  onOpenLeaderboard={(cat) => openOnlineLeaderboard(cat || 'ARENA')}
+                  onOpenAuthModal={() => setShowAuthModal(true)}
                 />
               )}
 
@@ -2054,6 +2097,17 @@ export default function App() {
                 <span className="font-mono text-emerald-300">
                   {rookieRoadmap.completedCount}/{rookieRoadmap.steps.length}
                 </span>
+              </button>
+
+              <button
+                onClick={() => openOnlineLeaderboard('ARENA')}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-amber-300" />
+                  <span>อันดับผู้บัญชาการออนไลน์ (Rankings)</span>
+                </span>
+                <span className="font-mono text-emerald-300">ONLINE</span>
               </button>
 
               <button
@@ -2367,6 +2421,25 @@ export default function App() {
         save={save}
         onClose={() => setShowStarterGuide(false)}
         onNavigate={(panel: GuideTargetPanel) => handleOpenPanel(panel)}
+      />
+
+      {/* GLOBAL ONLINE LEADERBOARD MODAL */}
+      <OnlineLeaderboardModal
+        open={showOnlineLeaderboard}
+        initialCategory={leaderboardCategory}
+        save={save}
+        authSession={authSession}
+        onClose={() => setShowOnlineLeaderboard(false)}
+        onRenamePlayer={(nextName) => {
+          setSave((prev) => ({
+            ...prev,
+            playerName: nextName.slice(0, 64) || 'Commander',
+          }));
+        }}
+        onOpenAuthModal={() => {
+          setShowOnlineLeaderboard(false);
+          setShowAuthModal(true);
+        }}
       />
 
       </div>

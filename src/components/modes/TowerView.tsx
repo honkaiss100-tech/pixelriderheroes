@@ -1,7 +1,13 @@
-import React, { useState } from 'react';
-import { Award, Building2, CheckCircle2, Crown, Lock, Sparkles, Swords, Trophy } from 'lucide-react';
-import { getTowerFloorInfo, TOWER_SEASON_RIVALS } from '../../data/modesData';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Award, Bot, Building2, CheckCircle2, Crown, Lock, RefreshCw, Sparkles, Swords, Trophy, UserCheck } from 'lucide-react';
+import { getTowerFloorInfo } from '../../data/modesData';
 import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
+import { AuthSession } from '../../services/authService';
+import {
+  OnlinePlayerSnapshot,
+  buildOnlineLeaderboardRows,
+  fetchOnlinePlayers,
+} from '../../services/onlineService';
 import { EquipmentItem, PlayerSaveState, Rarity } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
@@ -10,6 +16,7 @@ import { PixelSprite } from '../PixelSprite';
 
 interface TowerViewProps {
   save: PlayerSaveState;
+  authSession?: AuthSession;
   onUpdateSave: (updater: (prev: PlayerSaveState) => PlayerSaveState) => void;
   onLaunchBattle: (config: ModeBattleConfig) => void;
   onGoToTeam: () => void;
@@ -17,6 +24,7 @@ interface TowerViewProps {
 
 export const TowerView: React.FC<TowerViewProps> = ({
   save,
+  authSession,
   onUpdateSave,
   onLaunchBattle,
   onGoToTeam,
@@ -26,10 +34,31 @@ export const TowerView: React.FC<TowerViewProps> = ({
   const [selectedFloor, setSelectedFloor] = useState(nextChallengeFloor);
   const [subTab, setSubTab] = useState<'CLIMB' | 'CHALLENGE' | 'SHOP'>('CLIMB');
   const [notice, setNotice] = useState<string | null>(null);
+  const [realPlayers, setRealPlayers] = useState<OnlinePlayerSnapshot[]>([]);
+  const [loadingRanking, setLoadingRanking] = useState(false);
 
   const teamPower = computeTeamPower(save);
   const hasTeam = save.teamIds.some((id) => Boolean(id && save.heroes[id]?.unlocked));
   const floorInfo = getTowerFloorInfo(selectedFloor);
+  const myUid = authSession?.mode === 'FIREBASE' ? authSession.uid : null;
+
+  const refreshTowerRanking = useCallback(async (force = false) => {
+    setLoadingRanking(true);
+    try {
+      const res = await fetchOnlinePlayers('TOWER', force);
+      setRealPlayers(res.players);
+    } catch {
+      // fallback gracefully
+    } finally {
+      setLoadingRanking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (subTab === 'CHALLENGE') {
+      void refreshTowerRanking(false);
+    }
+  }, [subTab, refreshTowerRanking]);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -150,10 +179,18 @@ export const TowerView: React.FC<TowerViewProps> = ({
     );
   };
 
-  const seasonRanking = [
-    ...TOWER_SEASON_RIVALS,
-    { name: `${save.playerName} (คุณ)`, floor: save.tower.seasonBestFloor, isPlayer: true },
-  ].sort((a, b) => b.floor - a.floor);
+  const seasonRanking = useMemo(
+    () =>
+      buildOnlineLeaderboardRows({
+        category: 'TOWER',
+        realPlayers,
+        save,
+        myUid,
+        myDisplayName: authSession?.displayName || save.playerName || 'Commander',
+        includeBots: true,
+      }),
+    [realPlayers, save, myUid, authSession?.displayName]
+  );
 
   return (
     <div className="space-y-4">
@@ -353,25 +390,53 @@ export const TowerView: React.FC<TowerViewProps> = ({
 
       {subTab === 'CHALLENGE' && (
         <section className="bg-[#0B0E1A] border border-[#28314D] p-4 space-y-2.5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
             <h3 className="text-sm font-bold text-amber-300 inline-flex items-center gap-2">
               <Trophy className="w-4 h-4" />
-              <span>Tower Challenge · อันดับประจำซีซัน</span>
+              <span>Tower Challenge · อันดับประจำซีซัน (ออนไลน์)</span>
             </h3>
-            <span className="text-xs font-mono text-cyan-300">สถิติสูงสุดของคุณ: ชั้น {save.tower.seasonBestFloor}</span>
+            <div className="flex items-center gap-2 text-xs font-mono text-cyan-300">
+              <span>สถิติสูงสุดของคุณ: ชั้น {save.tower.seasonBestFloor}</span>
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  void refreshTowerRanking(true);
+                }}
+                disabled={loadingRanking}
+                className="px-2.5 py-1 bg-[#1B2542] hover:bg-[#25335A] border border-white/15 text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${loadingRanking ? 'animate-spin' : ''}`} />
+                <span>รีเฟรช</span>
+              </button>
+            </div>
           </div>
           <div className="space-y-1.5">
             {seasonRanking.map((row, idx) => (
               <div
-                key={row.name}
-                className={`px-3 py-2 border flex items-center justify-between text-xs font-mono ${
-                  'isPlayer' in row && row.isPlayer
+                key={row.id}
+                className={`px-3 py-2 border flex items-center justify-between gap-2 text-xs font-mono ${
+                  row.isSelf
                     ? 'bg-cyan-950/60 border-cyan-400 text-amber-200 font-bold'
-                    : 'bg-[#111629] border-white/10 text-slate-300'
+                    : row.isBot
+                      ? 'bg-[#0F1322] border-white/10 text-slate-300'
+                      : 'bg-[#121933] border-emerald-500/30 text-white'
                 }`}
               >
-                <span>#{idx + 1} · {row.name}</span>
-                <span className="tabular-nums">FLOOR {row.floor}/100</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 text-amber-300 font-bold shrink-0">#{idx + 1}</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[9px] border font-bold shrink-0 inline-flex items-center gap-1 ${
+                      row.isBot
+                        ? 'bg-slate-900 border-slate-600 text-slate-300'
+                        : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-300'
+                    }`}
+                  >
+                    {row.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
+                    <span>{row.isBot ? 'BOT' : 'ONLINE'}</span>
+                  </span>
+                  <span className="truncate">{row.displayName}</span>
+                </div>
+                <span className="tabular-nums shrink-0">FLOOR {row.score}/100</span>
               </div>
             ))}
           </div>

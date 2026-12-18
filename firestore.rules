@@ -63,6 +63,65 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOnlinePlayer(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'commanderLevel', 'teamPower', 'defensePower',
+          'infiniteBestFloor', 'arenaRating', 'arenaWins', 'arenaLosses',
+          'equippedCosmeticId', 'defenseTeamIds', 'defenseUnits',
+          'dimensionWeeklyScore', 'raidBestScore', 'raidTotalDamage',
+          'towerBestFloor', 'chessPoints', 'chessWins', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'commanderLevel', 'teamPower', 'defensePower',
+          'infiniteBestFloor', 'arenaRating', 'arenaWins', 'arenaLosses',
+          'equippedCosmeticId', 'defenseTeamIds', 'defenseUnits',
+          'dimensionWeeklyScore', 'raidBestScore', 'raidTotalDamage',
+          'towerBestFloor', 'chessPoints', 'chessWins', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+        && data.commanderLevel is number && data.commanderLevel >= 1 && data.commanderLevel <= 100
+        && data.teamPower is number && data.teamPower >= 0 && data.teamPower <= 100000000
+        && data.defensePower is number && data.defensePower >= 0 && data.defensePower <= 100000000
+        && data.infiniteBestFloor is number && data.infiniteBestFloor >= 0 && data.infiniteBestFloor <= 100000
+        && data.arenaRating is number && data.arenaRating >= 0 && data.arenaRating <= 100000
+        && data.arenaWins is number && data.arenaWins >= 0 && data.arenaWins <= 1000000
+        && data.arenaLosses is number && data.arenaLosses >= 0 && data.arenaLosses <= 1000000
+        && data.equippedCosmeticId is string && data.equippedCosmeticId.size() >= 1 && data.equippedCosmeticId.size() <= 64
+        && data.defenseTeamIds is list && data.defenseTeamIds.size() <= 3
+        && (data.defenseTeamIds.size() == 0 || (data.defenseTeamIds[0] is string && data.defenseTeamIds[0].size() >= 1 && data.defenseTeamIds[0].size() <= 32))
+        && data.defenseUnits is list && data.defenseUnits.size() <= 3
+        && (data.defenseUnits.size() == 0 || (data.defenseUnits[0] is map && data.defenseUnits[0].keys().hasOnly(['charId', 'formMode', 'level', 'hp', 'atk', 'def', 'spd', 'power'])))
+        && data.dimensionWeeklyScore is number && data.dimensionWeeklyScore >= 0 && data.dimensionWeeklyScore <= 100000000
+        && data.raidBestScore is number && data.raidBestScore >= 0 && data.raidBestScore <= 100000000
+        && data.raidTotalDamage is number && data.raidTotalDamage >= 0 && data.raidTotalDamage <= 1000000000
+        && data.towerBestFloor is number && data.towerBestFloor >= 0 && data.towerBestFloor <= 100
+        && data.chessPoints is number && data.chessPoints >= 0 && data.chessPoints <= 100000000
+        && data.chessWins is number && data.chessWins >= 0 && data.chessWins <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorldRaidEvent(data, eventId) {
+      return data.keys().hasAll([
+          'eventId', 'bossName', 'maxHp', 'totalDamage', 'totalHits',
+          'lastContributorUid', 'lastContributorName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eventId', 'bossName', 'maxHp', 'totalDamage', 'totalHits',
+          'lastContributorUid', 'lastContributorName', 'createdAt', 'updatedAt'
+        ])
+        && data.eventId is string && data.eventId == eventId && eventId == 'coop_evolto'
+        && data.bossName is string && data.bossName.size() >= 1 && data.bossName.size() <= 64
+        && data.maxHp is number && data.maxHp == 1000000
+        && data.totalDamage is number && data.totalDamage >= 0 && data.totalDamage <= 10000000000
+        && data.totalHits is number && data.totalHits >= 0 && data.totalHits <= 100000000
+        && data.lastContributorUid is string && isValidId(data.lastContributorUid)
+        && data.lastContributorName is string && data.lastContributorName.size() >= 1 && data.lastContributorName.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if isSignedIn() && existing().uid == request.auth.uid;
@@ -117,6 +176,62 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['playerName', 'commanderLevel', 'infiniteFloor', 'saveData', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(userId) && slotId == 'main';
       }
+    }
+
+    match /online_players/{userId} {
+      allow get: if isValidId(userId) && existing().uid == userId;
+      allow list: if request.query.limit != null && request.query.limit <= 30;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidOnlinePlayer(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidOnlinePlayer(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'commanderLevel', 'teamPower', 'defensePower',
+          'infiniteBestFloor', 'arenaRating', 'arenaWins', 'arenaLosses',
+          'equippedCosmeticId', 'defenseTeamIds', 'defenseUnits',
+          'dimensionWeeklyScore', 'raidBestScore', 'raidTotalDamage',
+          'towerBestFloor', 'chessPoints', 'chessWins', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+    }
+
+    match /world_events/{eventId} {
+      allow get: if isValidId(eventId) && eventId == 'coop_evolto';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(eventId)
+        && eventId == 'coop_evolto'
+        && isValidWorldRaidEvent(incoming(), eventId)
+        && incoming().totalDamage <= 500000
+        && incoming().totalHits <= 1
+        && incoming().lastContributorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(eventId)
+        && eventId == 'coop_evolto'
+        && isValidWorldRaidEvent(incoming(), eventId)
+        && incoming().eventId == existing().eventId
+        && incoming().maxHp == existing().maxHp
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastContributorUid == request.auth.uid
+        && incoming().totalDamage >= existing().totalDamage
+        && incoming().totalDamage <= existing().totalDamage + 500000
+        && incoming().totalHits == existing().totalHits + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalDamage', 'totalHits', 'lastContributorUid', 'lastContributorName', 'updatedAt'
+        ]);
+      allow delete: if false;
     }
   }
 }
