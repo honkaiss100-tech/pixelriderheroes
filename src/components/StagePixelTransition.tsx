@@ -9,7 +9,7 @@ interface StagePixelTransitionProps {
   onComplete: () => void;
 }
 
-const VIRTUAL_HEIGHT = 180;
+const VIRTUAL_HEIGHT = 240;
 
 /**
  * 16-bit 6-stage pixel-art stage transition canvas (used strictly for stage changes):
@@ -56,10 +56,10 @@ export const StagePixelTransition: React.FC<StagePixelTransitionProps> = ({
     const isFast = effectiveMode === 'FAST';
     const showReadyBanner = config.showReadyBanner !== false;
     const readyText = (config.readyText || 'READY / GO!').toUpperCase();
-    const baseDuration = config.durationMs ?? (showReadyBanner ? 1320 : 920);
+    const baseDuration = config.durationMs ?? (showReadyBanner ? 2600 : 1950);
     const totalDuration = isFast
-      ? Math.max(380, Math.min(540, Math.round(baseDuration * 0.46)))
-      : Math.max(780, Math.min(1650, baseDuration));
+      ? Math.max(720, Math.min(1150, Math.round(baseDuration * 0.44)))
+      : Math.max(1600, Math.min(3800, baseDuration));
     const minFrameMs = gfx.fpsCap === 30 ? 32 : 16;
 
     const canvas = canvasRef.current;
@@ -70,10 +70,10 @@ export const StagePixelTransition: React.FC<StagePixelTransitionProps> = ({
       return;
     }
 
-    // Match aspect ratio with square pixels (locked virtual height = 180px)
+    // Match aspect ratio with square pixels (locked virtual height = 240px for hi-bit 16-bit clarity)
     const rect = container.getBoundingClientRect();
     const aspect = rect.height > 0 ? rect.width / rect.height : 16 / 9;
-    const vw = Math.max(240, Math.min(440, Math.round(VIRTUAL_HEIGHT * aspect)));
+    const vw = Math.max(320, Math.min(580, Math.round(VIRTUAL_HEIGHT * aspect)));
     const vh = VIRTUAL_HEIGHT;
     if (canvas.width !== vw) canvas.width = vw;
     if (canvas.height !== vh) canvas.height = vh;

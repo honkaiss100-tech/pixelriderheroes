@@ -2414,62 +2414,182 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     height: 34px !important;
   }
 
-  /* 4. Summon / Wish View (Fit Completely Without Scroll Clipping) */
+  /* 4. Summon / Wish View (Match iPad Full Information Parity Without Clipping) */
   .summon-root {
     gap: 0.35rem !important;
   }
 
   .summon-banner-rail {
-    width: 118px !important;
+    width: 128px !important;
     gap: 0.25rem !important;
   }
 
   .summon-banner-btn {
-    padding: 0.25rem 0.35rem !important;
-    gap: 0.35rem !important;
+    padding: 0.22rem 0.32rem !important;
+    gap: 0.3rem !important;
   }
 
   .summon-banner-thumb {
-    width: 28px !important;
-    height: 28px !important;
+    width: 26px !important;
+    height: 26px !important;
   }
 
   .summon-banner-thumb canvas,
   .summon-banner-thumb img {
-    width: 24px !important;
-    height: 24px !important;
+    width: 22px !important;
+    height: 22px !important;
   }
 
   .summon-stage-card {
     min-height: 0 !important;
-    padding: 0.45rem 0.65rem !important;
+    padding: 0.38rem 0.55rem !important;
+    gap: 0.2rem !important;
+    justify-content: space-between !important;
+  }
+
+  .summon-stage-ribbon {
+    flex-wrap: nowrap !important;
+    gap: 0.3rem !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .summon-stage-ribbon::-webkit-scrollbar {
+    display: none;
+  }
+
+  .summon-ribbon-tag {
+    padding: 0.12rem 0.4rem !important;
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+  }
+
+  .summon-ribbon-tag svg {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  .summon-pity-bar {
+    flex-wrap: nowrap !important;
     gap: 0.25rem !important;
   }
 
+  .summon-pity-chip {
+    padding: 0.12rem 0.38rem !important;
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+  }
+
+  .summon-stage-body {
+    gap: 0.45rem !important;
+    padding-top: 0.1rem !important;
+    padding-bottom: 0.1rem !important;
+    align-items: center !important;
+  }
+
+  .summon-stage-body > div:first-child {
+    gap: 0.2rem !important;
+  }
+
+  .summon-stage-body > div:first-child > :not(:first-child) {
+    margin-top: 0.22rem !important;
+  }
+
+  .summon-stage-subtitle {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+
   .summon-stage-title {
-    font-size: 1rem !important;
+    font-size: 0.88rem !important;
+    line-height: 1.1 !important;
   }
 
   .summon-lore-box {
-    padding: 0.3rem 0.5rem !important;
-    font-size: 10px !important;
-    line-height: 1.3 !important;
+    padding: 0.22rem 0.4rem !important;
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+
+  .summon-rateup-block {
+    margin-top: 0.2rem !important;
+  }
+
+  .summon-rateup-block > :not(:first-child) {
+    margin-top: 0.15rem !important;
+  }
+
+  .summon-rateup-label {
+    font-size: 9px !important;
+    line-height: 1.15 !important;
+  }
+
+  .summon-rateup-list {
+    gap: 0.2rem !important;
+  }
+
+  .summon-rateup-chip {
+    padding: 0.1rem 0.3rem !important;
+    gap: 0.2rem !important;
+    font-size: 9px !important;
+    line-height: 1.15 !important;
+  }
+
+  .summon-rateup-chip span {
+    font-size: 8.5px !important;
+  }
+
+  .summon-rateup-sprite canvas,
+  .summon-rateup-sprite img {
+    width: 16px !important;
+    height: 16px !important;
   }
 
   .summon-featured-sprite canvas,
   .summon-featured-sprite img {
-    width: 92px !important;
-    height: 92px !important;
+    width: 82px !important;
+    height: 82px !important;
+  }
+
+  .summon-featured-badge {
+    padding: 0.12rem 0.4rem !important;
+  }
+
+  .summon-featured-badge span {
+    font-size: 9.5px !important;
+  }
+
+  .summon-ur-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0.25rem !important;
   }
 
   .summon-ur-card {
-    padding: 0.25rem !important;
+    padding: 0.22rem 0.18rem !important;
   }
 
   .summon-ur-card canvas,
   .summon-ur-card img {
-    width: 44px !important;
-    height: 44px !important;
+    width: 38px !important;
+    height: 38px !important;
+  }
+
+  .summon-ur-name {
+    font-size: 9px !important;
+    line-height: 1.15 !important;
+    margin-top: 0.15rem !important;
+  }
+
+  .summon-ur-meta {
+    font-size: 7.5px !important;
+    line-height: 1.15 !important;
+  }
+
+  .summon-stage-footer {
+    padding-top: 0.2rem !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
   }
 
   .summon-footer {

@@ -294,7 +294,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
           )}
 
           {/* Main Celestial Banner Showcase */}
-          <div className="summon-stage-card relative flex-1 min-h-[180px] sm:min-h-[240px] border-2 border-[#D9B675]/55 bg-[radial-gradient(ellipse_at_70%_35%,rgba(56,189,248,0.16),rgba(13,18,38,0.88)_58%,rgba(8,11,22,0.94)_100%)] backdrop-blur-md p-2.5 sm:p-4 lg:p-6 flex flex-col justify-between gap-2 sm:gap-3 overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+          <div className="summon-stage-card relative flex-1 min-h-[180px] sm:min-h-[240px] border-2 border-[#D9B675]/55 bg-[radial-gradient(ellipse_at_70%_35%,rgba(56,189,248,0.16),rgba(13,18,38,0.88)_58%,rgba(8,11,22,0.94)_100%)] backdrop-blur-md p-2.5 sm:p-4 lg:p-6 flex flex-col justify-between gap-2 sm:gap-3 overflow-y-auto overflow-x-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
             {isMythicBanner && (
               <img
                 src={MYTHIC_EVENT_ASSETS.gachaBanner}
@@ -304,9 +304,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
             )}
 
             {/* Banner Header Ribbon */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2">
-                <span className="px-2.5 py-1 bg-[#4C5BD4] text-white text-xs font-bold border border-white/25">
+            <div className="summon-stage-ribbon relative z-10 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="summon-ribbon-tag px-2.5 py-1 bg-[#4C5BD4] text-white text-xs font-bold border border-white/25 whitespace-nowrap">
                   {isMythicBanner
                     ? 'กิจกรรมอธิษฐาน · MY-TH & REIWA'
                     : isEventBanner
@@ -314,27 +314,27 @@ export const SummonView: React.FC<SummonViewProps> = ({
                       : 'อธิษฐานถาวร'}
                 </span>
                 {isMythicBanner && mythicTickets > 0 && (
-                  <span className="px-2.5 py-1 bg-[#0B0D18]/90 border border-pink-400/70 text-xs font-mono font-bold text-pink-300 inline-flex items-center gap-1.5">
-                    <Ticket className="w-3.5 h-3.5 text-pink-400" />
+                  <span className="summon-ribbon-tag px-2.5 py-1 bg-[#0B0D18]/90 border border-pink-400/70 text-xs font-mono font-bold text-pink-300 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <Ticket className="w-3.5 h-3.5 text-pink-400 shrink-0" />
                     <span>{mythicTickets} ตั๋วอีเวนต์</span>
                   </span>
                 )}
               </div>
 
               {/* Compact Pity Status Bar */}
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
-                <span className="bg-[#090D1A]/85 border border-white/15 px-2.5 py-1 text-slate-200">
+              <div className="summon-pity-bar flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] font-mono tabular-nums shrink-0">
+                <span className="summon-pity-chip bg-[#090D1A]/85 border border-white/15 px-2.5 py-1 text-slate-200 whitespace-nowrap">
                   5★ PITY:{' '}
                   <strong className={isSoftPity5 ? 'text-amber-300' : 'text-rose-300'}>
                     {pity5}/90
                   </strong>
                 </span>
-                <span className="bg-[#090D1A]/85 border border-white/15 px-2.5 py-1 text-slate-200">
+                <span className="summon-pity-chip bg-[#090D1A]/85 border border-white/15 px-2.5 py-1 text-slate-200 whitespace-nowrap">
                   4★ PITY: <strong className="text-violet-300">{pity4}/10</strong>
                 </span>
                 {isEventBanner && (
                   <span
-                    className={`border px-2.5 py-1 font-bold inline-flex items-center gap-1 ${
+                    className={`summon-pity-chip border px-2.5 py-1 font-bold inline-flex items-center gap-1 whitespace-nowrap ${
                       save.eventGuaranteed5
                         ? 'bg-emerald-950/80 border-emerald-400/70 text-emerald-300'
                         : 'bg-[#090D1A]/85 border-amber-400/45 text-amber-300'
@@ -348,9 +348,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
             </div>
 
             {/* Banner Body: Left Lore & Rules + Right Hero Artwork */}
-            <div className="relative z-10 grid grid-cols-12 gap-2.5 sm:gap-4 items-center my-auto py-0.5 sm:py-1">
-              <div className="col-span-5 space-y-1.5 sm:space-y-2.5">
-                <div className="text-[10.5px] sm:text-xs text-amber-300 font-semibold tracking-wide">
+            <div className="summon-stage-body relative z-10 grid grid-cols-12 gap-2.5 sm:gap-4 items-center my-auto py-0.5 sm:py-1">
+              <div className="col-span-6 md:col-span-5 space-y-1.5 sm:space-y-2.5 min-w-0">
+                <div className="summon-stage-subtitle text-[10.5px] sm:text-xs text-amber-300 font-semibold tracking-wide">
                   {banner.subtitle}
                 </div>
                 <h1
@@ -385,21 +385,23 @@ export const SummonView: React.FC<SummonViewProps> = ({
 
                 {/* Featured 4★ Badges */}
                 {isEventBanner && featured4Chars.length > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] text-violet-300 font-semibold">
+                  <div className="summon-rateup-block space-y-1.5">
+                    <div className="summon-rateup-label text-[11px] text-violet-300 font-semibold">
                       ★★★★ Rate-Up ประจำตู้:
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="summon-rateup-list flex flex-wrap gap-1.5">
                       {featured4Chars.map((c) => (
                         <div
                           key={c.id}
-                          className={`flex items-center gap-1.5 px-2 py-1 text-[11px] border ${
+                          className={`summon-rateup-chip flex items-center gap-1.5 px-2 py-1 text-[11px] border ${
                             c.isLimited
                               ? 'bg-[#1B142E]/90 border-teal-400/70'
                               : 'bg-[#12182C]/90 border-violet-400/45'
                           }`}
                         >
-                          <PixelSprite character={c} mode="FULL_BODY" anim="IDLE" size={24} />
+                          <span className="summon-rateup-sprite inline-flex shrink-0">
+                            <PixelSprite character={c} mode="FULL_BODY" anim="IDLE" size={24} />
+                          </span>
                           <span className="font-bold text-[#F1EDE4]">{c.name}</span>
                           <span className={`font-mono text-[10px] ${RARITY_COLORS[c.rarity].text}`}>
                             {c.rarity}
@@ -412,9 +414,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
               </div>
 
               {/* Right Showcase: Hero Pixel Figures */}
-              <div className="col-span-7 flex flex-col items-center justify-center">
+              <div className="col-span-6 md:col-span-7 flex flex-col items-center justify-center min-w-0">
                 {isMythicBanner && featuredUrChars.length > 1 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 w-full">
+                  <div className="summon-ur-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 w-full">
                     {featuredUrChars.map((ur) => (
                       <div
                         key={ur.id}
@@ -427,10 +429,10 @@ export const SummonView: React.FC<SummonViewProps> = ({
                           size={76}
                           customImageUrl={save.heroes[ur.id]?.customFullBodyImage}
                         />
-                        <span className="text-[10.5px] sm:text-xs font-bold text-amber-200 truncate w-full mt-0.5 sm:mt-1">
+                        <span className="summon-ur-name text-[10.5px] sm:text-xs font-bold text-amber-200 truncate w-full mt-0.5 sm:mt-1">
                           {ur.name}
                         </span>
-                        <span className="text-[9px] sm:text-[10px] font-mono text-rose-300">
+                        <span className="summon-ur-meta text-[9px] sm:text-[10px] font-mono text-rose-300 truncate w-full">
                           ★★★★★ · {ur.element}
                         </span>
                       </div>
@@ -454,7 +456,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                         customImageUrl={save.heroes[featuredChar.id]?.customFullBodyImage}
                       />
                     </span>
-                    <div className="mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 bg-[#090D1A]/85 border border-amber-400/60 text-center">
+                    <div className="summon-featured-badge mt-1 px-2.5 sm:px-3 py-0.5 sm:py-1 bg-[#090D1A]/85 border border-amber-400/60 text-center">
                       <span className="text-xs sm:text-sm font-bold text-amber-200">{featuredChar.name}</span>
                       <span className="ml-1.5 sm:ml-2 text-[10.5px] sm:text-xs font-mono text-amber-400">
                         {STAR_LABEL[featuredChar.rarity]}
@@ -466,7 +468,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
             </div>
 
             {/* Banner Footer Hint */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px] text-slate-300">
+            <div className="summon-stage-footer relative z-10 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px] text-slate-300 shrink-0">
               <span>ทุกการอธิษฐาน ×10 การันตีตัวละครระดับ 4★ (SR/SSR) ขึ้นไปอย่างน้อย 1 ตัว</span>
               {tutorialStep === 'NEED_TEAM' && onGoToTeam && (
                 <button

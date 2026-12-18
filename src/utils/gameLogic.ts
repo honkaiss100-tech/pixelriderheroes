@@ -9,6 +9,7 @@ import {
 } from '../data/relics';
 import { getRiderFormDef } from '../data/riderForms';
 import { getRecommendedGraphicsSettings, normalizeGraphicsSettings } from './graphicsSettings';
+import { getInfiniteStageBackdropUrl } from './infinityStageBackdrop';
 import { sanitizeTeamMutualExclusion } from './mutekiUnlock';
 import { DEFAULT_SOUND_SETTINGS, normalizeSoundSettings } from './soundFx';
 import {
@@ -893,11 +894,14 @@ export function buildInfiniteStage(floor: number): StageDefinition {
     };
   });
 
+  const infiniteBackdrop = getInfiniteStageBackdropUrl(safeFloor);
+
   return {
     ...base,
     id: `${safeFloor}`,
     chapter: 'Infinite Mode',
     name: `Floor ${safeFloor} · ${cleanTitle}`,
+    backgroundImage: infiniteBackdrop || base.backgroundImage,
     recommendedPower: Math.round(base.recommendedPower * recMult),
     isBossStage: isBossFloor,
     enemies,

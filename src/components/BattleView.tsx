@@ -31,6 +31,7 @@ import {
   StageDefinition,
 } from '../types/game';
 import { buildInfiniteStage, computeHeroStats, computeTeamPower, getCommanderLevel } from '../utils/gameLogic';
+import { getInfiniteDistrictLabel } from '../utils/infinityStageBackdrop';
 import { soundFx } from '../utils/soundFx';
 import { ArenaBeamFx, ArenaBeamFxProps, PixelImpactVfx, PixelSprite, VfxKind } from './PixelSprite';
 import { resolveOooAttackAnim, resolveOooOnHitVfxKind } from './OooImpactVfx';
@@ -269,6 +270,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [resultSummary, setResultSummary] = useState<BattleResultSummary | null>(null);
   const [autoNextEnabled, setAutoNextEnabled] = useState(true);
   const [autoAdvanceSec, setAutoAdvanceSec] = useState<number | null>(null);
+  const [advancingWave, setAdvancingWave] = useState(false);
+  const [waveClearBanner, setWaveClearBanner] = useState<string | null>(null);
   const [inspectBuffTarget, setInspectBuffTarget] = useState<{ uid: string; focusBuffId?: BuffIconId } | null>(null);
   const [dismissedHintId, setDismissedHintId] = useState<string | null>(null);
   const rookieRoadmap = useMemo(() => getRookieRoadmap(save), [save]);
@@ -282,6 +285,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const speedRef = useRef(speedMult);
   const teamApRef = useRef(START_TEAM_AP);
   const timerRef = useRef<number | null>(null);
+  const waveAdvanceTimerRef = useRef<number | null>(null);
   const turnCursorRef = useRef<{ idx: number; round: number }>({ idx: 0, round: 1 });
   const pendingBonusTurnUidRef = useRef<string | null>(null);
   const manualAdvanceRef = useRef<(() => void) | null>(null);
@@ -643,24 +647,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         );
         const finalGold = Math.round(stage.rewards.gold * (1 + bonusDropPct / 100));
 
-        setResultSummary({
-          outcome: 'VICTORY',
-          stage,
-          floorNumber: playingFloor,
-          bestFloor: bestFloorAfter,
-          stars,
-          rank,
-          wavesCleared,
-          elapsedSec,
-          totalDamageDealt,
-          expGained: stage.rewards.exp,
-          goldGained: finalGold,
-          gemsGained: stage.rewards.gems,
-          droppedItem,
-          squadReports,
-        });
         setBattleState('VICTORY');
-        setAutoAdvanceSec(autoNextEnabledRef.current ? 3 : null);
         onBattleVictory({
           stageId: stage.id,
           floorNumber: playingFloor,
@@ -674,6 +661,45 @@ export const BattleView: React.FC<BattleViewProps> = ({
             bonusDropPct > 0 ? ` (Luck +${bonusDropPct}%)` : ''
           }`
         );
+
+        if (autoNextEnabledRef.current && onTransitionToStage) {
+          setAdvancingWave(true);
+          setWaveClearBanner(
+            `FLOOR ${playingFloor} CLEAR! +${stage.rewards.exp} EXP · +${finalGold} GOLD`
+          );
+          if (waveAdvanceTimerRef.current) {
+            window.clearTimeout(waveAdvanceTimerRef.current);
+          }
+          const targetFloor = playingFloor + 1;
+          const targetStage = buildInfiniteStage(targetFloor);
+          const district = getInfiniteDistrictLabel(targetFloor);
+          waveAdvanceTimerRef.current = window.setTimeout(() => {
+            waveAdvanceTimerRef.current = null;
+            setWaveClearBanner(null);
+            onTransitionToStage(`FLOOR ${targetFloor} · ${district} · ${targetStage.name}`, () => {
+              setAdvancingWave(false);
+              setPlayingFloor(targetFloor);
+            });
+          }, 560);
+        } else {
+          setResultSummary({
+            outcome: 'VICTORY',
+            stage,
+            floorNumber: playingFloor,
+            bestFloor: bestFloorAfter,
+            stars,
+            rank,
+            wavesCleared,
+            elapsedSec,
+            totalDamageDealt,
+            expGained: stage.rewards.exp,
+            goldGained: finalGold,
+            gemsGained: stage.rewards.gems,
+            droppedItem,
+            squadReports,
+          });
+          setAutoAdvanceSec(autoNextEnabledRef.current ? 3 : null);
+        }
       } else {
         soundFx.defeat();
         setResultSummary({
@@ -698,7 +724,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         pushLog(`สิ้นสุด Infinite Mode ที่ Floor ${playingFloor} · กำลังกลับไปเริ่มใหม่ที่ Floor 1`);
       }
     },
-    [onBattleVictory, onInfiniteDefeat, playingFloor, pushLog, save.heroes, save.infiniteBestFloor, stage]
+    [onBattleVictory, onInfiniteDefeat, onTransitionToStage, playingFloor, pushLog, save.heroes, save.infiniteBestFloor, stage]
   );
 
   const executeHeroAction = useCallback(
@@ -1897,6 +1923,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
       setAttackPhaseFx([]);
       setArenaShake(false);
       setArenaFlash(null);
+      if (waveAdvanceTimerRef.current) {
+        window.clearTimeout(waveAdvanceTimerRef.current);
+        waveAdvanceTimerRef.current = null;
+      }
+      setAdvancingWave(false);
+      setWaveClearBanner(null);
       setResultSummary(null);
       setAutoAdvanceSec(null);
       setLogs([
@@ -1916,18 +1948,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
     [buildInitialUnits, stepTurn, updateTeamAp]
   );
 
-  // Sync floor when returning from outside or after save reset while no results overlay is active
+  // Sync floor when returning from outside or after save reset while no results overlay or wave transition is active
   useEffect(() => {
     const savedFloor = Math.max(1, save.infiniteFloor || 1);
-    if (!resultSummary && savedFloor !== playingFloor) {
+    if (!resultSummary && !advancingWave && savedFloor !== playingFloor) {
       setPlayingFloor(savedFloor);
     }
-  }, [playingFloor, resultSummary, save.infiniteFloor]);
+  }, [advancingWave, playingFloor, resultSummary, save.infiniteFloor]);
 
   useEffect(() => {
     startStageBattle(stage);
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
+      if (waveAdvanceTimerRef.current) window.clearTimeout(waveAdvanceTimerRef.current);
     };
   }, [stage, startStageBattle]);
 
@@ -2136,15 +2169,28 @@ export const BattleView: React.FC<BattleViewProps> = ({
         arenaShake ? 'animate-arena-shake' : ''
       }`}
     >
-      {/* DYNAMIC PER-STAGE PIXEL ARENA BACKDROP */}
+      {/* DYNAMIC PER-STAGE 16-BIT URBAN PIXEL ARENA BACKDROP */}
       <img
         key={stage.backgroundImage}
         src={stage.backgroundImage}
         alt={stage.name}
         referrerPolicy="no-referrer"
-        className="absolute inset-0 w-full h-full object-cover object-bottom pixelated opacity-90 transition-opacity duration-500"
+        className="absolute inset-0 w-full h-full object-cover object-bottom pixelated opacity-95 transition-opacity duration-300"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#08090E]/85 via-transparent to-[#08090E]/70" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#08090E]/55 via-transparent to-[#08090E]/45" />
+
+      {waveClearBanner && (
+        <div className="pointer-events-none fixed inset-x-4 top-24 sm:top-28 z-30 flex justify-center">
+          <div className="bg-[#081322]/95 border-2 border-[#4FD7E8] px-3 sm:px-5 py-1.5 shadow-[0_0_20px_rgba(79,215,232,0.45)] text-center animate-bounce">
+            <div
+              className="text-xs sm:text-sm font-black tracking-wider text-[#FACC15]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {waveClearBanner}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* IMPACT SCREEN FLASH OVERLAY */}
       {arenaFlash && (

@@ -278,7 +278,7 @@ export default function App() {
   const handleTransitionToStage = React.useCallback(
     (subtitle: string, applyStage: () => void) => {
       triggerSceneTransition(
-        { subtitle, durationMs: 1220, variant: 'STAGE', showReadyBanner: true },
+        { subtitle, durationMs: 2550, variant: 'STAGE', showReadyBanner: true },
         applyStage
       );
     },
@@ -302,7 +302,7 @@ export default function App() {
     triggerSceneTransition(
       {
         subtitle: 'STAGE TRANSITION · PREVIEW',
-        durationMs: 1450,
+        durationMs: 2700,
         variant: 'STAGE',
         showReadyBanner: true,
         readyText: 'READY / GO!',
@@ -615,12 +615,12 @@ export default function App() {
         isEnteringInfinite
           ? {
               subtitle,
-              durationMs: 1180,
+              durationMs: 2450,
               variant: 'STAGE',
               showReadyBanner: true,
               playSound: false,
             }
-          : { subtitle, durationMs: 780, startRiderIndex, playSound: false },
+          : { subtitle, durationMs: 820, startRiderIndex, playSound: false },
         () => {
           setActivePanel(panel);
         }
@@ -1359,7 +1359,7 @@ export default function App() {
     triggerSceneTransition(
       {
         subtitle: `EVENT STAGE · ${stage.stageNumber} ${stage.name}`,
-        durationMs: 1240,
+        durationMs: 2500,
         variant: 'STAGE',
         showReadyBanner: true,
       },
