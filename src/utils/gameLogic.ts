@@ -214,6 +214,14 @@ export function createInitialSaveState(): PlayerSaveState {
 
   return {
     playerName: 'Commander',
+    profile: {
+      avatarCharId: 'PR-001',
+      bannerId: 'banner-cyber-grid',
+      frameId: 'frame-default',
+      titleId: 'title-rookie',
+      bio: 'พร้อมร่วมศึกข้ามมิติกับเหล่าไรเดอร์!',
+      showcaseCharIds: [],
+    },
     gold: 2000,
     gems: 1800, // Starter Gems for first 10x tutorial wish + 1x wish
     starglitter: 0,
@@ -492,6 +500,19 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
       riderChess: {
         ...initial.riderChess!,
         ...(parsed.riderChess || {}),
+      },
+      profile: {
+        avatarCharId:
+          parsed.profile?.avatarCharId && CHARACTER_MAP[parsed.profile.avatarCharId]
+            ? parsed.profile.avatarCharId
+            : cleanTeamIds.find((id): id is string => Boolean(id)) || initial.profile!.avatarCharId,
+        bannerId: parsed.profile?.bannerId || initial.profile!.bannerId,
+        frameId: parsed.profile?.frameId || parsed.arena?.equippedCosmeticId || initial.profile!.frameId,
+        titleId: parsed.profile?.titleId || initial.profile!.titleId,
+        bio: typeof parsed.profile?.bio === 'string' ? parsed.profile.bio.slice(0, 120) : initial.profile!.bio,
+        showcaseCharIds: Array.isArray(parsed.profile?.showcaseCharIds)
+          ? parsed.profile.showcaseCharIds.filter((id): id is string => Boolean(id && CHARACTER_MAP[id])).slice(0, 3)
+          : cleanTeamIds.filter((id): id is string => Boolean(id)).slice(0, 3),
       },
     };
   } catch {

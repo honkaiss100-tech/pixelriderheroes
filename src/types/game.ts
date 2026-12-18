@@ -524,8 +524,18 @@ export interface GraphicsSettings {
   parallax: boolean;
 }
 
+export interface CommanderProfileState {
+  avatarCharId: string;
+  bannerId: string;
+  frameId: string;
+  titleId: string;
+  bio: string;
+  showcaseCharIds: string[];
+}
+
 export interface PlayerSaveState {
   playerName: string;
+  profile?: CommanderProfileState;
   gold: number;
   gems: number;
   starglitter: number;

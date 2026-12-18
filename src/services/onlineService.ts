@@ -14,6 +14,12 @@ import {
 } from 'firebase/firestore';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { ARENA_COSMETICS, ArenaOpponent, getArenaLeague } from '../data/modesData';
+import {
+  getProfileBanner,
+  getProfileFrame,
+  getProfileTitleDef,
+  isProfileFrameUnlocked,
+} from '../data/profileData';
 import { OperationType, db, handleFirestoreError, isFirestoreOfflineError } from '../firebase';
 import { PlayerSaveState, RiderFormMode } from '../types/game';
 import { computeHeroStats, computeTeamPower, getCommanderProgress } from '../utils/gameLogic';
@@ -49,6 +55,13 @@ export interface OnlinePlayerSnapshot {
   towerBestFloor: number;
   chessPoints: number;
   chessWins: number;
+  friendCode: string;
+  profileBio: string;
+  profileAvatarId: string;
+  profileBannerId: string;
+  profileFrameId: string;
+  profileTitle: string;
+  showcaseCharIds: string[];
   updatedAtMs?: number;
 }
 
@@ -82,6 +95,10 @@ export interface OnlineLeaderboardRow {
   isSelf: boolean;
   subLabel: string;
   teamIds?: string[];
+  profileAvatarId?: string;
+  profileFrameId?: string;
+  profileTitle?: string;
+  snapshot?: OnlinePlayerSnapshot;
 }
 
 const ORDER_FIELD_BY_CATEGORY: Record<OnlineLeaderboardCategory, keyof OnlinePlayerSnapshot> = {
@@ -103,6 +120,12 @@ const lastSyncedDigestByUid: Record<string, string> = {};
 
 function sanitizeUid(uid: string): string {
   return uid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+}
+
+export function formatFriendCode(uid: string | null | undefined): string {
+  if (!uid) return 'PR-LOCAL';
+  const clean = uid.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  return `PR-${clean.slice(0, 8).padEnd(4, '0')}`;
 }
 
 function truncateUtf8(input: string, maxBytes: number): string {
@@ -211,6 +234,33 @@ export function buildLocalOnlineSnapshot(
     ? save.arena.equippedCosmeticId
     : 'frame-default';
 
+  const rawProfileFrame = getProfileFrame(save.profile?.frameId || cosmeticValid);
+  const profileFrameId = isProfileFrameUnlocked(rawProfileFrame, save)
+    ? rawProfileFrame.id
+    : cosmeticValid;
+  const profileBannerId = getProfileBanner(save.profile?.bannerId).id;
+  const profileAvatarId =
+    save.profile?.avatarCharId && CHARACTER_MAP[save.profile.avatarCharId]
+      ? save.profile.avatarCharId
+      : defenseTeamIds[0] || 'PR-001';
+  const rawTitleDef = getProfileTitleDef(save.profile?.titleId);
+  const profileTitle = truncateUtf8(
+    rawTitleDef.isUnlocked(save) ? rawTitleDef.label : 'Pixel Rider Commander',
+    64
+  ) || 'Pixel Rider Commander';
+  const profileBio = truncateUtf8(
+    save.profile?.bio || 'พร้อมร่วมศึกข้ามมิติกับเหล่าไรเดอร์!',
+    150
+  );
+  const showcaseCharIds = (save.profile?.showcaseCharIds?.length
+    ? save.profile.showcaseCharIds
+    : defenseTeamIds
+  )
+    .filter((id) => Boolean(id && CHARACTER_MAP[id]))
+    .slice(0, 3)
+    .map((id) => id.slice(0, 32));
+  const friendCode = truncateUtf8(formatFriendCode(uid), 24) || 'PR-0000';
+
   return {
     uid,
     displayName,
@@ -225,11 +275,18 @@ export function buildLocalOnlineSnapshot(
     defenseTeamIds,
     defenseUnits,
     dimensionWeeklyScore: clampInt(save.dimension.weeklyScore || 0, 0, 100_000_000),
-    raidBestScore,
+    raidBestScore: clampInt(raidBestScore, 0, 100_000_000),
     raidTotalDamage: clampInt(save.raid.totalDamageDealt || 0, 0, 1_000_000_000),
     towerBestFloor: clampInt(Math.max(save.tower.highestFloor || 0, save.tower.seasonBestFloor || 0), 0, 100),
     chessPoints: clampInt(save.riderChess?.chessPoints || 0, 0, 100_000_000),
     chessWins: clampInt(save.riderChess?.wins || 0, 0, 1_000_000),
+    friendCode,
+    profileBio,
+    profileAvatarId: profileAvatarId.slice(0, 32),
+    profileBannerId: profileBannerId.slice(0, 32),
+    profileFrameId: profileFrameId.slice(0, 64),
+    profileTitle,
+    showcaseCharIds,
   };
 }
 
@@ -310,6 +367,10 @@ function parseSnapshotDoc(raw: Record<string, unknown>, id: string): OnlinePlaye
         }))
     : [];
 
+  const showcaseCharIds = Array.isArray(raw.showcaseCharIds)
+    ? raw.showcaseCharIds.filter((x): x is string => typeof x === 'string' && Boolean(CHARACTER_MAP[x])).slice(0, 3)
+    : defenseTeamIds;
+
   return {
     uid,
     displayName,
@@ -330,8 +391,40 @@ function parseSnapshotDoc(raw: Record<string, unknown>, id: string): OnlinePlaye
     towerBestFloor: typeof raw.towerBestFloor === 'number' ? raw.towerBestFloor : 0,
     chessPoints: typeof raw.chessPoints === 'number' ? raw.chessPoints : 0,
     chessWins: typeof raw.chessWins === 'number' ? raw.chessWins : 0,
+    friendCode: typeof raw.friendCode === 'string' && raw.friendCode ? raw.friendCode : formatFriendCode(uid),
+    profileBio: typeof raw.profileBio === 'string' ? raw.profileBio : 'พร้อมร่วมศึกข้ามมิติกับเหล่าไรเดอร์!',
+    profileAvatarId:
+      typeof raw.profileAvatarId === 'string' && CHARACTER_MAP[raw.profileAvatarId]
+        ? raw.profileAvatarId
+        : defenseTeamIds[0] || 'PR-001',
+    profileBannerId:
+      typeof raw.profileBannerId === 'string' && raw.profileBannerId ? raw.profileBannerId : 'banner-cyber-grid',
+    profileFrameId:
+      typeof raw.profileFrameId === 'string' && raw.profileFrameId
+        ? raw.profileFrameId
+        : typeof raw.equippedCosmeticId === 'string'
+          ? raw.equippedCosmeticId
+          : 'frame-default',
+    profileTitle:
+      typeof raw.profileTitle === 'string' && raw.profileTitle ? raw.profileTitle : 'Pixel Rider Commander',
+    showcaseCharIds,
     updatedAtMs,
   };
+}
+
+export async function fetchOnlinePlayerByUid(uid: string): Promise<OnlinePlayerSnapshot | null> {
+  const safeUid = sanitizeUid(uid);
+  const path = `online_players/${safeUid}`;
+  try {
+    const snap = await getDoc(doc(db, 'online_players', safeUid));
+    if (!snap.exists()) return null;
+    return parseSnapshotDoc(snap.data() as Record<string, unknown>, snap.id);
+  } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return null;
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 }
 
 export async function fetchOnlinePlayers(
@@ -769,6 +862,10 @@ export function buildOnlineLeaderboardRows(params: {
         infinite: isSelf ? save.infiniteBestFloor : p.infiniteBestFloor,
       }),
       teamIds: p.defenseTeamIds,
+      profileAvatarId: isSelf ? (save.profile?.avatarCharId || p.profileAvatarId) : p.profileAvatarId,
+      profileFrameId: isSelf ? (save.profile?.frameId || p.profileFrameId) : p.profileFrameId,
+      profileTitle: isSelf ? getProfileTitleDef(save.profile?.titleId).label : p.profileTitle,
+      snapshot: p,
     });
   }
 
@@ -788,6 +885,9 @@ export function buildOnlineLeaderboardRows(params: {
         infinite: save.infiniteBestFloor,
       }),
       teamIds: save.teamIds.filter((x): x is string => Boolean(x)),
+      profileAvatarId: save.profile?.avatarCharId || 'PR-001',
+      profileFrameId: save.profile?.frameId || save.arena.equippedCosmeticId || 'frame-default',
+      profileTitle: getProfileTitleDef(save.profile?.titleId).label,
     });
   }
 

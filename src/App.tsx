@@ -5,11 +5,12 @@ import { isFirestoreOfflineError } from './firebase';
 import { AuthModal } from './components/AuthModal';
 import { BattleView } from './components/BattleView';
 import { CodexView } from './components/CodexView';
+import { FriendsAndProfileModal, FriendsProfileTab } from './components/FriendsAndProfileModal';
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
 import { HeroesView } from './components/HeroesView';
 import { InventoryView } from './components/InventoryView';
 import { LandscapeGuard } from './components/LandscapeGuard';
-import { ModeBattleConfig, ModeBattleModal } from './components/ModeBattleModal';
+import { ModeBattleConfig, ModeBattleModal, RivalRiderEnemy } from './components/ModeBattleModal';
 import { ModesHubView } from './components/ModesHubView';
 import { MutekiHenshinCutscene } from './components/MutekiHenshinCutscene';
 import { MythicEventView } from './components/MythicEventView';
@@ -25,8 +26,10 @@ import { TeamView } from './components/TeamView';
 import { TitleScreen } from './components/TitleScreen';
 import { CHARACTER_MAP, CHARACTERS } from './data/characters';
 import { HEISEI_RIDER_EMBLEMS } from './data/heiseiRiderEmblems';
+import { ARENA_COSMETICS, getArenaLeague } from './data/modesData';
 import { MODE_UNLOCK_MAP, MODE_UNLOCKS } from './data/modeUnlocks';
 import { MYTHIC_EVENT_ASSETS, MythicEventStage } from './data/mythicEventData';
+import { STAGE_BACKGROUNDS } from './data/stageBackgrounds';
 import {
   autoPickBestRelicsForHero,
   getRelicMultiUpgradeCost,
@@ -36,6 +39,7 @@ import {
   upgradeRelicToLevel,
 } from './data/relics';
 import {
+  CommanderProfileState,
   EquipSlot,
   EquipmentItem,
   GameModeId,
@@ -70,8 +74,10 @@ import {
   syncCloudSave,
   userToAuthSession,
 } from './services/authService';
+import { fetchFriendsOverview } from './services/friendService';
 import {
   OnlineLeaderboardCategory,
+  OnlinePlayerSnapshot,
   clearOnlineCaches,
   syncOnlinePlayerSnapshot,
 } from './services/onlineService';
@@ -230,6 +236,9 @@ export default function App() {
   const [showStarterGuide, setShowStarterGuide] = useState(false);
   const [showOnlineLeaderboard, setShowOnlineLeaderboard] = useState(false);
   const [leaderboardCategory, setLeaderboardCategory] = useState<OnlineLeaderboardCategory>('ARENA');
+  const [showFriendsProfileModal, setShowFriendsProfileModal] = useState(false);
+  const [friendsProfileTab, setFriendsProfileTab] = useState<FriendsProfileTab>('FRIENDS');
+  const [pendingFriendRequestCount, setPendingFriendRequestCount] = useState(0);
   const autoShownWelcomeRef = React.useRef(false);
   const [focusHeroId, setFocusHeroId] = useState<string | null>(null);
   const [sceneTransition, setSceneTransition] = useState<SceneTransitionConfig | null>(null);
@@ -417,6 +426,11 @@ export default function App() {
                 await syncCloudSave(session, resolvedSave);
               }
               await syncOnlinePlayerSnapshot(session, resolvedSave, true);
+              void fetchFriendsOverview(user.uid)
+                .then((ov) => {
+                  if (active) setPendingFriendRequestCount(ov.incomingRequests.length);
+                })
+                .catch(() => {});
               if (active) setSyncStatus('SYNCED');
               return;
             } catch (err) {
@@ -439,6 +453,7 @@ export default function App() {
         persistSaveState(baseLocal, accountKey);
       } else {
         setSyncStatus('LOCAL_ONLY');
+        setPendingFriendRequestCount(0);
         setSave(loadSaveState(getAccountStorageKey(null)));
       }
     });
@@ -1399,6 +1414,103 @@ export default function App() {
     setShowOnlineLeaderboard(true);
   };
 
+  const openFriendsProfile = (tab: FriendsProfileTab = 'FRIENDS') => {
+    soundFx.tap();
+    setShowMoreModal(false);
+    setShowInfiniteDetails(false);
+    setFriendsProfileTab(tab);
+    setShowFriendsProfileModal(true);
+  };
+
+  const handleSaveProfileCustomization = async (
+    nextName: string,
+    nextProfile: CommanderProfileState
+  ) => {
+    const cleanName = nextName.trim().slice(0, 64) || 'Commander';
+    const isArenaCosmetic = ARENA_COSMETICS.some(
+      (c) => c.id === nextProfile.frameId && save.arena.unlockedCosmetics.includes(c.id)
+    );
+    const updatedSave: PlayerSaveState = {
+      ...save,
+      playerName: cleanName,
+      profile: nextProfile,
+      arena: isArenaCosmetic
+        ? { ...save.arena, equippedCosmeticId: nextProfile.frameId }
+        : save.arena,
+    };
+    setSave(updatedSave);
+    persistSaveState(updatedSave, activeStorageKey);
+    if (authSession.mode === 'FIREBASE' && authSession.emailVerified) {
+      await syncCloudSave(authSession, updatedSave);
+      await syncOnlinePlayerSnapshot(authSession, updatedSave, true);
+    }
+  };
+
+  const handleLaunchFriendlyDuel = (opponent: OnlinePlayerSnapshot) => {
+    const hasTeam = save.teamIds.some((id) => Boolean(id && save.heroes[id]?.unlocked));
+    if (!hasTeam) {
+      setActivePanel('TEAM');
+      setIdleNotice('กรุณาจัดทีมอย่างน้อย 1 ตัวก่อนท้าประลองเพื่อน');
+      window.setTimeout(() => setIdleNotice(null), 2800);
+      return;
+    }
+    soundFx.tap();
+    const rivalRiders: RivalRiderEnemy[] =
+      opponent.defenseUnits && opponent.defenseUnits.length > 0
+        ? opponent.defenseUnits.map((unit, i) => {
+            const ch = CHARACTER_MAP[unit.charId] || CHARACTERS[i];
+            return {
+              uid: `friend-rival-${opponent.uid}-${i}`,
+              charDef: ch,
+              hp: Math.max(300, unit.hp),
+              atk: Math.max(40, unit.atk),
+              def: Math.max(15, unit.def),
+              spd: Math.max(60, unit.spd),
+              formMode: unit.formMode,
+            };
+          })
+        : (opponent.defenseTeamIds.length > 0
+            ? opponent.defenseTeamIds
+            : [CHARACTERS[0].id, CHARACTERS[1].id, CHARACTERS[2].id]
+          ).map((id, i) => {
+            const ch = CHARACTER_MAP[id] || CHARACTERS[i];
+            const scale = Math.max(0.9, opponent.commanderLevel / 10);
+            return {
+              uid: `friend-rival-${opponent.uid}-${i}`,
+              charDef: ch,
+              hp: Math.round(1250 * scale),
+              atk: Math.round(150 * scale),
+              def: Math.round(65 * scale),
+              spd: Math.round(ch.baseStats.spd * 1.05),
+            };
+          });
+
+    const league = getArenaLeague(opponent.arenaRating);
+    setActiveModeBattle({
+      modeTitle: 'FRIENDLY DUEL · ประลองกระชับมิตร 3v3',
+      stageTitle: `VS ${opponent.displayName} (${league.league})`,
+      subtitle: 'การประลองกระชับมิตรกับเพื่อนออนไลน์ · ไม่เสีย Rating Arena',
+      backgroundImage: STAGE_BACKGROUNDS.geatsDgp,
+      rivalRiders,
+      onCancel: () => {},
+      onFinish: ({ outcome }) => {
+        if (outcome === 'VICTORY') {
+          soundFx.victory();
+          setSave((prev) => ({
+            ...prev,
+            gold: prev.gold + 250,
+            commanderExp: getEffectiveCommanderExp(prev) + 30,
+          }));
+          setIdleNotice(`ชนะศึกกระชับมิตรกับ ${opponent.displayName}! (+250 Gold, +30 TB EXP)`);
+        } else {
+          soundFx.defeat();
+          setIdleNotice(`จบศึกกระชับมิตรกับ ${opponent.displayName} — ลองปรับทีมแล้วสู้ใหม่!`);
+        }
+        window.setTimeout(() => setIdleNotice(null), 3200);
+      },
+    });
+  };
+
   const isOverlayOpen =
     activePanel !== 'BATTLE' ||
     showMoreModal ||
@@ -1408,6 +1520,7 @@ export default function App() {
     showSoundSettings ||
     showGraphicsSettings ||
     showOnlineLeaderboard ||
+    showFriendsProfileModal ||
     activeModeBattle !== null ||
     isModeAlertOpen ||
     sceneTransition !== null;
@@ -1627,6 +1740,21 @@ export default function App() {
           >
             <Trophy className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-300" />
             <span className="battle-hud-label hidden md:inline text-[11px] font-bold">RANK</span>
+          </button>
+
+          <button
+            onClick={() => openFriendsProfile('FRIENDS')}
+            aria-label="เพื่อนและโปรไฟล์"
+            title="เพื่อนออนไลน์ & ตกแต่งโปรไฟล์"
+            className="battle-hud-btn relative h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] hover:bg-[#26224C] text-cyan-200 pixel-btn flex items-center justify-center gap-1 cursor-pointer shrink-0"
+          >
+            <Users className="w-3 h-3 md:w-3.5 md:h-3.5 text-cyan-300" />
+            <span className="battle-hud-label hidden md:inline text-[11px] font-bold">เพื่อน/โปรไฟล์</span>
+            {pendingFriendRequestCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-white text-[8.5px] font-mono font-bold flex items-center justify-center border border-black">
+                {pendingFriendRequestCount}
+              </span>
+            )}
           </button>
 
           <span className="battle-hud-secondary hidden md:inline-flex">
@@ -2110,6 +2238,19 @@ export default function App() {
               </button>
 
               <button
+                onClick={() => openFriendsProfile('FRIENDS')}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-cyan-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Users className="w-4 h-4 text-cyan-300" />
+                  <span>เพื่อนออนไลน์ & ตกแต่งโปรไฟล์ (Friends & Profile)</span>
+                </span>
+                <span className="font-mono text-amber-300">
+                  {pendingFriendRequestCount > 0 ? `${pendingFriendRequestCount} NEW` : 'SOCIAL'}
+                </span>
+              </button>
+
+              <button
                 onClick={() => {
                   soundFx.tap();
                   setShowMoreModal(false);
@@ -2439,6 +2580,24 @@ export default function App() {
           setShowOnlineLeaderboard(false);
           setShowAuthModal(true);
         }}
+        onOpenFriendsProfile={(tab) => openFriendsProfile(tab || 'CUSTOMIZE')}
+        onLaunchFriendlyDuel={handleLaunchFriendlyDuel}
+      />
+
+      {/* ONLINE FRIENDS & PROFILE CUSTOMIZATION MODAL */}
+      <FriendsAndProfileModal
+        open={showFriendsProfileModal}
+        initialTab={friendsProfileTab}
+        save={save}
+        authSession={authSession}
+        onClose={() => setShowFriendsProfileModal(false)}
+        onSaveProfile={handleSaveProfileCustomization}
+        onOpenAuthModal={() => {
+          setShowFriendsProfileModal(false);
+          setShowAuthModal(true);
+        }}
+        onLaunchFriendlyDuel={handleLaunchFriendlyDuel}
+        onPendingCountChange={setPendingFriendRequestCount}
       />
 
       </div>

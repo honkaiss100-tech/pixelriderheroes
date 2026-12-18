@@ -15,11 +15,20 @@ import {
   Swords,
   Trophy,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
-import { CHARACTER_MAP } from '../data/characters';
+import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { getArenaLeague } from '../data/modesData';
+import { getProfileFrame } from '../data/profileData';
 import { AuthSession } from '../services/authService';
+import {
+  FriendOverviewData,
+  acceptFriendRequest,
+  fetchFriendsOverview,
+  removeFriend,
+  sendFriendRequest,
+} from '../services/friendService';
 import {
   OnlineLeaderboardCategory,
   OnlinePlayerSnapshot,
@@ -29,6 +38,8 @@ import {
 } from '../services/onlineService';
 import { PlayerSaveState } from '../types/game';
 import { soundFx } from '../utils/soundFx';
+import { CommanderProfileCard } from './CommanderProfileCard';
+import { PixelSprite } from './PixelSprite';
 
 interface OnlineLeaderboardModalProps {
   open: boolean;
@@ -38,6 +49,8 @@ interface OnlineLeaderboardModalProps {
   onClose: () => void;
   onRenamePlayer: (nextName: string) => void;
   onOpenAuthModal: () => void;
+  onOpenFriendsProfile?: (tab?: 'FRIENDS' | 'ADD' | 'CUSTOMIZE') => void;
+  onLaunchFriendlyDuel?: (opponent: OnlinePlayerSnapshot) => void;
 }
 
 const CATEGORY_TABS: Array<{
@@ -79,21 +92,34 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
   onClose,
   onRenamePlayer,
   onOpenAuthModal,
+  onOpenFriendsProfile,
+  onLaunchFriendlyDuel,
 }) => {
   const [category, setCategory] = useState<OnlineLeaderboardCategory>(initialCategory);
   const [includeBots, setIncludeBots] = useState(true);
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [realPlayers, setRealPlayers] = useState<OnlinePlayerSnapshot[]>([]);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(save.playerName || 'Commander');
+  const [inspectPlayer, setInspectPlayer] = useState<OnlinePlayerSnapshot | null>(null);
+  const [socialBusy, setSocialBusy] = useState(false);
+  const [friendOverview, setFriendOverview] = useState<FriendOverviewData>({
+    friends: [],
+    friendshipsByUid: {},
+    incomingRequests: [],
+    outgoingRequests: [],
+  });
 
   const isVerifiedOnline = authSession.mode === 'FIREBASE' && authSession.emailVerified;
 
   useEffect(() => {
     if (!open) return;
     setCategory(initialCategory);
+    setInspectPlayer(null);
+    setActionNotice(null);
     setDraftName(
       save.playerName && save.playerName !== 'Commander'
         ? save.playerName
@@ -123,6 +149,10 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
         const res = await fetchOnlinePlayers(targetCat, force || syncFirst);
         setRealPlayers(res.players);
         setOffline(res.offline);
+        if (authSession.mode === 'FIREBASE' && authSession.uid && authSession.emailVerified) {
+          const ov = await fetchFriendsOverview(authSession.uid).catch(() => null);
+          if (ov) setFriendOverview(ov);
+        }
         if (syncWarning) {
           setErrorMsg(syncWarning);
         }
@@ -147,11 +177,14 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (inspectPlayer) setInspectPlayer(null);
+        else onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, inspectPlayer, onClose]);
 
   const rows = useMemo(
     () =>
@@ -170,6 +203,14 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
   const selfOnServer = useMemo(
     () => Boolean(authSession.uid && realPlayers.some((p) => p.uid === authSession.uid)),
     [authSession.uid, realPlayers]
+  );
+  const outgoingUids = useMemo(
+    () => new Set(friendOverview.outgoingRequests.map((r) => r.toUid)),
+    [friendOverview.outgoingRequests]
+  );
+  const incomingMap = useMemo(
+    () => Object.fromEntries(friendOverview.incomingRequests.map((r) => [r.fromUid, r])),
+    [friendOverview.incomingRequests]
   );
 
   if (!open) return null;
@@ -218,7 +259,7 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
                   : errorMsg
                     ? ' · เกิดข้อผิดพลาดในการซิงค์'
                     : selfOnServer
-                      ? ' · ซิงค์ฐานข้อมูลแล้ว (รวมบัญชีนี้)'
+                      ? ' · ซิงค์ฐานข้อมูลแล้ว (กดที่ชื่อเพื่อดูโปรไฟล์/เพิ่มเพื่อน)'
                       : isVerifiedOnline
                         ? ' · ซิงค์ฐานข้อมูลเรียลไทม์'
                         : ' · ดูอันดับ (ล็อกอินเพื่อบันทึกสถิติขึ้นเซิร์ฟเวอร์)'}
@@ -227,6 +268,20 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {onOpenFriendsProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.tap();
+                  onClose();
+                  onOpenFriendsProfile('CUSTOMIZE');
+                }}
+                className="min-h-[34px] px-2.5 bg-[#1B2A4A] hover:bg-[#243862] border border-amber-400/50 text-amber-200 text-xs font-mono font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">เพื่อน & โปรไฟล์</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -362,7 +417,13 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
           </button>
         </div>
 
-        {/* Diagnostic Error Banner */}
+        {/* Diagnostic / Notice Banners */}
+        {actionNotice && (
+          <div className="px-3.5 py-2 bg-emerald-950/75 border-b border-emerald-400/50 text-emerald-200 text-[11px] font-mono shrink-0">
+            {actionNotice}
+          </div>
+        )}
+
         {errorMsg && (
           <div className="px-3.5 py-2 bg-rose-950/70 border-b border-rose-500/40 text-rose-200 text-[11px] font-mono flex items-center gap-2 shrink-0">
             <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
@@ -379,17 +440,32 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
               .map((id) => CHARACTER_MAP[id]?.name)
               .filter(Boolean)
               .slice(0, 3);
+            const avatarChar =
+              (row.profileAvatarId && CHARACTER_MAP[row.profileAvatarId]) ||
+              (row.teamIds?.[0] && CHARACTER_MAP[row.teamIds[0]]) ||
+              CHARACTERS[0];
+            const frame = getProfileFrame(row.profileFrameId || row.equippedCosmeticId);
+            const isFriend = Boolean(!row.isSelf && !row.isBot && friendOverview.friendshipsByUid[row.id]);
+            const canInspect = Boolean(!row.isBot && row.snapshot);
 
             return (
               <div
                 key={row.id}
+                onClick={
+                  canInspect
+                    ? () => {
+                        soundFx.tap();
+                        setInspectPlayer(row.snapshot!);
+                      }
+                    : undefined
+                }
                 className={`px-3 py-2 border flex items-center justify-between gap-2 text-xs font-mono ${
                   row.isSelf
                     ? 'bg-amber-950/55 border-amber-400 text-amber-100'
                     : row.isBot
                       ? 'bg-[#0F1322] border-white/10 text-slate-300'
-                      : 'bg-[#111933] border-emerald-500/35 text-slate-100'
-                }`}
+                      : 'bg-[#111933] border-emerald-500/35 text-slate-100 hover:border-cyan-400/70'
+                } ${canInspect ? 'cursor-pointer' : ''}`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
@@ -406,6 +482,14 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
                     {rank <= 3 ? <Trophy className="w-4 h-4 inline" /> : `#${rank}`}
                   </span>
 
+                  {!row.isBot && (
+                    <div
+                      className={`w-9 h-9 bg-[#090C18] border ${frame.borderClass} flex items-center justify-center shrink-0`}
+                    >
+                      <PixelSprite character={avatarChar} mode="BATTLE" anim="IDLE" size={32} />
+                    </div>
+                  )}
+
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
@@ -418,7 +502,17 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
                         {row.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
                         <span>{row.isBot ? 'BOT' : 'ONLINE'}</span>
                       </span>
+                      {isFriend && (
+                        <span className="px-1.5 py-0.2 text-[9px] font-bold border bg-cyan-950/80 border-cyan-400/60 text-cyan-200">
+                          FRIEND
+                        </span>
+                      )}
                       <span className="font-bold text-white truncate">{row.displayName}</span>
+                      {row.profileTitle && !row.isBot && (
+                        <span className="hidden sm:inline text-[9.5px] text-amber-200/80">
+                          [{row.profileTitle}]
+                        </span>
+                      )}
                     </div>
                     <div className="text-[10px] text-slate-400 truncate mt-0.5">
                       {row.subLabel}
@@ -445,6 +539,100 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Inspect Player Card Sub-Modal */}
+        {inspectPlayer && (
+          <div
+            className="fixed inset-0 z-[60] bg-black/75 flex items-center justify-center p-3"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setInspectPlayer(null);
+            }}
+          >
+            <div className="w-full max-w-xl bg-[#0B0E1A] pixel-frame-gold p-3 sm:p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono font-bold text-amber-300 inline-flex items-center gap-1.5">
+                  <Users className="w-4 h-4" /> โปรไฟล์ผู้บัญชาการออนไลน์
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInspectPlayer(null)}
+                  className="px-2 py-1 bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold pixel-btn cursor-pointer"
+                >
+                  ปิด
+                </button>
+              </div>
+              <CommanderProfileCard
+                player={inspectPlayer}
+                isSelf={inspectPlayer.uid === authSession.uid}
+                isFriend={Boolean(friendOverview.friendshipsByUid[inspectPlayer.uid])}
+                hasPendingOutgoing={outgoingUids.has(inspectPlayer.uid)}
+                hasPendingIncoming={Boolean(incomingMap[inspectPlayer.uid])}
+                actionBusy={socialBusy}
+                onAddFriend={async () => {
+                  if (!isVerifiedOnline) {
+                    setInspectPlayer(null);
+                    onClose();
+                    onOpenAuthModal();
+                    return;
+                  }
+                  setSocialBusy(true);
+                  try {
+                    const res = await sendFriendRequest(authSession, save, inspectPlayer);
+                    setActionNotice(
+                      res === 'AUTO_ACCEPTED'
+                        ? `คุณและ ${inspectPlayer.displayName} เป็นเพื่อนกันเรียบร้อยแล้ว!`
+                        : `ส่งคำขอเป็นเพื่อนถึง ${inspectPlayer.displayName} แล้ว`
+                    );
+                    const ov = await fetchFriendsOverview(authSession.uid!);
+                    setFriendOverview(ov);
+                  } catch (err) {
+                    setErrorMsg(extractReadableFirestoreError(err));
+                  } finally {
+                    setSocialBusy(false);
+                  }
+                }}
+                onAcceptRequest={async () => {
+                  const req = incomingMap[inspectPlayer.uid];
+                  if (!req) return;
+                  setSocialBusy(true);
+                  try {
+                    await acceptFriendRequest(authSession, req);
+                    setActionNotice(`รับ ${inspectPlayer.displayName} เป็นเพื่อนเรียบร้อยแล้ว!`);
+                    const ov = await fetchFriendsOverview(authSession.uid!);
+                    setFriendOverview(ov);
+                  } catch (err) {
+                    setErrorMsg(extractReadableFirestoreError(err));
+                  } finally {
+                    setSocialBusy(false);
+                  }
+                }}
+                onRemoveFriend={async () => {
+                  if (!authSession.uid) return;
+                  setSocialBusy(true);
+                  try {
+                    await removeFriend(authSession.uid, inspectPlayer.uid);
+                    setActionNotice(`ลบ ${inspectPlayer.displayName} ออกจากรายชื่อเพื่อนแล้ว`);
+                    const ov = await fetchFriendsOverview(authSession.uid);
+                    setFriendOverview(ov);
+                  } catch (err) {
+                    setErrorMsg(extractReadableFirestoreError(err));
+                  } finally {
+                    setSocialBusy(false);
+                  }
+                }}
+                onFriendlyDuel={
+                  onLaunchFriendlyDuel
+                    ? () => {
+                        setInspectPlayer(null);
+                        onClose();
+                        onLaunchFriendlyDuel(inspectPlayer);
+                      }
+                    : undefined
+                }
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
