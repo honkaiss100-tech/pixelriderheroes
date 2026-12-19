@@ -348,22 +348,22 @@ export const TowerView: React.FC<TowerViewProps> = ({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs">
-                  <div className="bg-[#12182D] border border-white/10 p-2">
-                    <div className="text-[9px] text-slate-400">MEDALS</div>
-                    <div className="font-bold text-amber-300">+{floorInfo.rewards.towerMedals}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-xs">
+                  <div className="bg-[#12182D] border border-white/10 p-2 flex flex-col items-center gap-1">
+                    <ItemIcon id="towerMedal" size={20} />
+                    <div className="font-bold text-amber-300 tabular-nums">+{floorInfo.rewards.towerMedals}</div>
                   </div>
-                  <div className="bg-[#12182D] border border-white/10 p-2">
-                    <div className="text-[9px] text-slate-400">GEMS</div>
-                    <div className="font-bold text-rose-300">+{floorInfo.rewards.gems}</div>
+                  <div className="bg-[#12182D] border border-white/10 p-2 flex flex-col items-center gap-1">
+                    <ItemIcon id="gem" size={20} />
+                    <div className="font-bold text-sky-300 tabular-nums">+{floorInfo.rewards.gems}</div>
                   </div>
-                  <div className="bg-[#12182D] border border-white/10 p-2">
-                    <div className="text-[9px] text-slate-400">GOLD</div>
-                    <div className="font-bold text-yellow-200">+{floorInfo.rewards.gold}</div>
+                  <div className="bg-[#12182D] border border-white/10 p-2 flex flex-col items-center gap-1">
+                    <ItemIcon id="gold" size={20} />
+                    <div className="font-bold text-yellow-200 tabular-nums">+{floorInfo.rewards.gold}</div>
                   </div>
-                  <div className="bg-[#12182D] border border-white/10 p-2">
-                    <div className="text-[9px] text-slate-400">CORE</div>
-                    <div className="font-bold text-cyan-300">+{floorInfo.rewards.coreCrystal}</div>
+                  <div className="bg-[#12182D] border border-white/10 p-2 flex flex-col items-center gap-1">
+                    <ItemIcon id="coreCrystal" size={20} />
+                    <div className="font-bold text-cyan-300 tabular-nums">+{floorInfo.rewards.coreCrystal}</div>
                   </div>
                 </div>
               </div>
@@ -449,8 +449,9 @@ export const TowerView: React.FC<TowerViewProps> = ({
             <span className="text-amber-200">
               <strong className="text-amber-300">TOWER EXCLUSIVE:</strong> ไอเทมปลดล็อกการเปลี่ยนร่าง (Hyper Form Catalyst) มีวางจำหน่ายเฉพาะในร้านค้าโหมด Rider Tower เท่านั้น
             </span>
-            <span className="font-mono text-amber-300 font-bold">
-              FORM CATALYST ในคลัง: {(save.materials.formCatalyst || 0).toLocaleString()}
+            <span className="inline-flex items-center gap-1.5 font-mono text-amber-300 font-bold">
+              <span>ในคลัง:</span>
+              <ItemAmount id="formCatalyst" amount={save.materials.formCatalyst || 0} size={18} />
             </span>
           </div>
 

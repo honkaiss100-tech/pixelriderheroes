@@ -39,6 +39,7 @@ import { RelicIcon } from './RelicIcon';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 import { BuffIcon } from './BuffIcon';
 import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
+import { ItemAmount, ItemIcon } from './ItemIcon';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, resolveRiderBuffProfile } from '../data/buffSystem';
 import { getActiveSkillApCost, getBasicSkillApGain } from '../utils/combatBuffEngine';
 
@@ -178,11 +179,11 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   const rc = RARITY_COLORS[selectedChar.rarity];
 
   return (
-    <div className="heroes-root space-y-4">
-      {/* HSR-STYLE TOP HORIZONTAL CHARACTER ROSTER STRIP */}
-      <section className="heroes-roster-strip bg-[#0B0E1A]/95 border border-[#D9B675]/35 p-3 space-y-2.5">
+    <div className="heroes-root flex flex-col gap-2.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* COMPACT TOP HORIZONTAL CHARACTER ROSTER STRIP */}
+      <section className="heroes-roster-strip shrink-0 bg-[#0B0E1A]/95 border border-white/12 px-2.5 py-2 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             {(['ALL', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
               <button
                 key={r}
@@ -190,12 +191,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   soundFx.tap();
                   setRarityFilter(r);
                 }}
-                className={`heroes-rarity-btn min-h-[34px] px-3 text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border ${
+                className={`heroes-rarity-btn min-h-[28px] px-2.5 text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border ${
                   rarityFilter === r
                     ? r === 'SECRET'
                       ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-fuchsia-400 text-[#090B14] border-white'
                       : 'bg-[#D9B675] text-[#090B14] border-[#FDE68A]'
-                    : 'bg-[#13182B] text-slate-300 border-[#28314D] hover:border-[#D9B675]/50'
+                    : 'bg-[#13182B] text-slate-300 border-white/10 hover:border-[#D9B675]/50'
                 }`}
               >
                 {r === 'ALL' ? `ALL (${CHARACTERS.length})` : r}
@@ -215,25 +216,25 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     setRoleFilter((prev) => (prev === role ? 'ALL' : role));
                   }}
                   title={meta.descTh}
-                  className={`min-h-[34px] px-2.5 text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border inline-flex items-center gap-1.5 ${
+                  className={`min-h-[28px] px-2 text-[10px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border inline-flex items-center gap-1 ${
                     active
                       ? meta.activeBtnClass
-                      : 'bg-[#13182B] text-slate-300 border-[#28314D] hover:border-white/40'
+                      : 'bg-[#13182B] text-slate-300 border-white/10 hover:border-white/35'
                   }`}
                 >
-                  <RoleIcon role={role} size={15} glow={active} />
+                  <RoleIcon role={role} size={13} glow={active} />
                   <span>{meta.label}</span>
                 </button>
               );
             })}
-            <span className="text-xs font-mono tabular-nums text-slate-300 ml-1">
-              DATA BANK: <strong className="text-[#D9B675]">{unlockedCount}/{CHARACTERS.length}</strong>
+            <span className="text-[11px] font-mono tabular-nums text-slate-400 ml-1">
+              ปลดล็อก <strong className="text-[#D9B675]">{unlockedCount}/{CHARACTERS.length}</strong>
             </span>
           </div>
         </div>
 
         {/* Horizontal Scrollable Portrait Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           {filteredChars.map((char) => {
             const p = save.heroes[char.id];
             const isSelected = char.id === selectedChar.id;
@@ -246,13 +247,13 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   setSelectedId(char.id);
                   setEquipPickerSlot(null);
                 }}
-                className={`heroes-roster-card relative shrink-0 w-20 p-1.5 border transition-all cursor-pointer flex flex-col items-center ${
+                className={`heroes-roster-card relative shrink-0 w-[68px] p-1 border transition-all cursor-pointer flex flex-col items-center ${
                   isSelected
                     ? 'border-[#FDE68A] bg-gradient-to-b from-[#2A2542] to-[#121629] ring-1 ring-[#D9B675]'
                     : `${charRc.border} bg-[#101424] hover:bg-[#181E35]`
                 } ${!p.unlocked ? 'opacity-60' : ''}`}
               >
-                <div className="w-full flex items-center justify-between text-[9px] font-mono">
+                <div className="w-full flex items-center justify-between text-[8px] font-mono leading-none">
                   <span className={`font-bold ${char.isLimited && char.rarity !== 'SECRET' ? 'text-teal-300' : charRc.text}`}>
                     {char.rarity === 'SECRET' ? 'SEC' : char.isLimited ? 'LTD' : char.rarity}
                   </span>
@@ -260,25 +261,25 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     {p.unlocked ? `L${p.level}` : <Lock className="w-2.5 h-2.5 inline" />}
                   </span>
                 </div>
-                <div className="relative">
+                <div className="relative my-0.5">
                   <PixelSprite
                     character={char}
                     mode="FULL_BODY"
                     anim="IDLE"
-                    size={48}
+                    size={38}
                     formMode={p.formUnlocked && p.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
                     customImageUrl={p.customFullBodyImage}
                     className={!p.unlocked ? 'grayscale contrast-75' : ''}
                   />
-                  <span className="absolute -bottom-0.5 -right-1.5 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
-                    <RoleIcon role={char.role} size={13} glow={false} />
+                  <span className="absolute -bottom-0.5 -right-1 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
+                    <RoleIcon role={char.role} size={11} glow={false} />
                   </span>
                 </div>
-                <div className="text-[10px] font-semibold text-[#F1EDE4] truncate w-full text-center mt-0.5">
+                <div className="text-[9.5px] font-semibold text-[#F1EDE4] truncate w-full text-center leading-tight">
                   {char.name}
                 </div>
                 {p.formUnlocked && p.activeForm === 'FINAL' && (
-                  <span className="absolute top-1 left-1/2 -translate-x-1/2 px-1 bg-amber-400 text-[#090B14] text-[8px] font-mono font-bold">
+                  <span className="absolute top-0.5 left-1/2 -translate-x-1/2 px-1 bg-amber-400 text-[#090B14] text-[7px] font-mono font-bold">
                     FORM
                   </span>
                 )}
@@ -289,12 +290,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
         </div>
       </section>
 
-      {/* HSR 3-PANE CHARACTER VIEW */}
-      <section className="heroes-workspace-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left Navigation Spine + Pedestal Showcase (lg:col-span-6) */}
-        <div className="heroes-showcase-pane lg:col-span-6 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.12),rgba(10,13,24,0.98))] border border-[#2C3654] p-4 flex flex-col sm:flex-row gap-4 relative overflow-hidden">
-          {/* HSR Vertical Sub-Tabs */}
-          <div className="heroes-subtabs flex sm:flex-col gap-1.5 overflow-x-auto sm:overflow-visible shrink-0 sm:w-28 z-10">
+      {/* FULL-HEIGHT 3-PANE CHARACTER WORKSPACE */}
+      <section className="heroes-workspace-grid flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:overflow-hidden items-stretch">
+        {/* Left Navigation Spine + Pedestal Showcase (lg:col-span-5) */}
+        <div className="heroes-showcase-pane lg:col-span-5 lg:h-full lg:min-h-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.11),rgba(10,13,24,0.98))] border border-white/12 p-3 flex flex-col sm:flex-row gap-3 relative overflow-hidden">
+          {/* Vertical Sub-Tabs */}
+          <div className="heroes-subtabs flex sm:flex-col gap-1 overflow-x-auto sm:overflow-visible shrink-0 sm:w-24 z-10">
             {HSR_TABS.map((t) => {
               const Icon = t.icon;
               const isActive = activeTab === t.id;
@@ -366,9 +367,9 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             </div>
 
             {/* Orbital Ring & Pixel Hero */}
-            <div className="heroes-pedestal-box my-4 relative flex items-center justify-center w-full min-h-[190px]">
-              <div className="heroes-pedestal-ring-outer absolute w-48 h-48 border border-[#D9B675]/25 rounded-full pointer-events-none" />
-              <div className="heroes-pedestal-ring-inner absolute w-36 h-36 border border-sky-400/20 rounded-full pointer-events-none" />
+            <div className="heroes-pedestal-box my-2 relative flex items-center justify-center flex-1 w-full min-h-[150px]">
+              <div className="heroes-pedestal-ring-outer absolute w-40 h-40 border border-[#D9B675]/25 rounded-full pointer-events-none" />
+              <div className="heroes-pedestal-ring-inner absolute w-28 h-28 border border-sky-400/20 rounded-full pointer-events-none" />
 
               {showSpriteSheet && activeTab === 'SPRITE_LAB' ? (
                 <div className="space-y-2 z-10">
@@ -496,42 +497,46 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
           </div>
         </div>
 
-        {/* Right: Tab Content Inspector (lg:col-span-6) */}
-        <div className="heroes-inspector-pane lg:col-span-6 bg-[#0F1322] border border-[#2C3654] p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        {/* Right: Internally Scrolling Inspector Pane (lg:col-span-7) */}
+        <div className="heroes-inspector-pane lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0F1322] border border-white/12 p-3.5 sm:p-4 space-y-3">
           {/* TAB 1: DETAILS (Attributes & Leveling) */}
           {activeTab === 'DETAILS' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-[#252D46] pb-2">
-                <h3 className="text-sm font-bold text-[#FDE68A] tracking-wider uppercase" style={{ fontFamily: 'var(--font-display)' }}>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h3 className="text-sm font-bold text-[#FDE68A] tracking-wide" style={{ fontFamily: 'var(--font-display)' }}>
                   Character Attributes
                 </h3>
-                <span className="text-xs font-mono text-sky-300">EXP Pool: {save.expPool.toLocaleString()}</span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono">
+                  <ItemAmount id="exp" amount={save.expPool} showLabel size={16} />
+                  <ItemAmount id="gold" amount={save.gold} size={16} />
+                  <ItemAmount id="coreCrystal" amount={save.materials.coreCrystal} size={16} />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
-                <div className="bg-[#0A0D18] border border-[#242D47] p-2">
-                  <div className="text-[10px] font-mono text-slate-400">HP</div>
-                  <div className="text-base font-mono tabular-nums font-bold text-emerald-300">{stats.hp}</div>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+                <div className="bg-[#0A0D18] border border-white/10 py-1.5 px-1">
+                  <div className="text-[9.5px] font-mono text-slate-400">HP</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-emerald-300">{stats.hp}</div>
                 </div>
-                <div className="bg-[#0A0D18] border border-[#242D47] p-2">
-                  <div className="text-[10px] font-mono text-slate-400">ATK</div>
-                  <div className="text-base font-mono tabular-nums font-bold text-rose-300">{stats.atk}</div>
+                <div className="bg-[#0A0D18] border border-white/10 py-1.5 px-1">
+                  <div className="text-[9.5px] font-mono text-slate-400">ATK</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-rose-300">{stats.atk}</div>
                 </div>
-                <div className="bg-[#0A0D18] border border-[#242D47] p-2">
-                  <div className="text-[10px] font-mono text-slate-400">DEF</div>
-                  <div className="text-base font-mono tabular-nums font-bold text-sky-300">{stats.def}</div>
+                <div className="bg-[#0A0D18] border border-white/10 py-1.5 px-1">
+                  <div className="text-[9.5px] font-mono text-slate-400">DEF</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-sky-300">{stats.def}</div>
                 </div>
-                <div className="bg-[#0A0D18] border border-[#242D47] p-2">
-                  <div className="text-[10px] font-mono text-slate-400">SPD</div>
-                  <div className="text-base font-mono tabular-nums font-bold text-amber-300">{stats.spd}</div>
+                <div className="bg-[#0A0D18] border border-white/10 py-1.5 px-1">
+                  <div className="text-[9.5px] font-mono text-slate-400">SPD</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-amber-300">{stats.spd}</div>
                 </div>
-                <div className="bg-[#0A0D18] border border-[#242D47] p-2">
-                  <div className="text-[10px] font-mono text-slate-400">CRIT RATE</div>
-                  <div className="text-base font-mono tabular-nums font-bold text-violet-300">{stats.critRatePct}%</div>
+                <div className="bg-[#0A0D18] border border-white/10 py-1.5 px-1">
+                  <div className="text-[9.5px] font-mono text-slate-400">CRIT</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-violet-300">{stats.critRatePct}%</div>
                 </div>
-                <div className="bg-[#0A0D18] border border-[#242D47] p-2">
-                  <div className="text-[10px] font-mono text-slate-400">CRIT DMG</div>
-                  <div className="text-base font-mono tabular-nums font-bold text-orange-300">{stats.critDmgPct}%</div>
+                <div className="bg-[#0A0D18] border border-white/10 py-1.5 px-1">
+                  <div className="text-[9.5px] font-mono text-slate-400">C.DMG</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-orange-300">{stats.critDmgPct}%</div>
                 </div>
               </div>
               {stats.startEnergyBonus > 0 && (
@@ -694,9 +699,13 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       </div>
                       <div className="text-sm font-bold text-white">{formDef.formName}</div>
                     </div>
-                    <span className="px-2 py-0.5 bg-[#192038] border border-amber-400/50 text-[10px] font-mono text-amber-200">
-                      Catalyst ในคลัง: {formCatalystCount}
-                    </span>
+                    <ItemAmount
+                      id="formCatalyst"
+                      amount={formCatalystCount}
+                      showLabel
+                      label="Catalyst"
+                      size={17}
+                    />
                   </div>
 
                   <p className="text-[11px] text-slate-300 leading-relaxed">{formDef.lore}</p>
@@ -766,10 +775,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       soundFx.tap();
                       onLevelUp(selectedChar.id, 1);
                     }}
-                    className="min-h-[44px] px-3 py-2 bg-[#D9B675] hover:bg-[#FDE68A] disabled:bg-[#1B2033] disabled:text-slate-500 text-[#090B14] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] px-3 py-1.5 bg-[#D9B675] hover:bg-[#FDE68A] disabled:bg-[#1B2033] disabled:text-slate-500 text-[#090B14] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <ArrowUpCircle className="w-4 h-4" />
-                    <span>Upgrade ({nextLevelExp} EXP)</span>
+                    <ArrowUpCircle className="w-3.5 h-3.5" />
+                    <span>Lv +1</span>
+                    <ItemIcon id="exp" size={14} />
+                    <span className="tabular-nums">{nextLevelExp}</span>
                   </button>
 
                   <button
@@ -778,7 +789,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       soundFx.tap();
                       onLevelUp(selectedChar.id, 5);
                     }}
-                    className="min-h-[44px] px-3 py-2 bg-[#1A2138] hover:bg-[#232D4B] disabled:opacity-45 text-[#FDE68A] border border-[#D9B675]/40 font-bold text-xs cursor-pointer"
+                    className="min-h-[40px] px-3 py-1.5 bg-[#1A2138] hover:bg-[#232D4B] disabled:opacity-45 text-[#FDE68A] border border-[#D9B675]/40 font-bold text-xs cursor-pointer"
                   >
                     Level +5
                   </button>
@@ -789,9 +800,11 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       soundFx.buff();
                       onEvolve(selectedChar.id);
                     }}
-                    className="min-h-[44px] px-3 py-2 bg-[#1A2138] hover:bg-[#232D4B] disabled:opacity-45 text-sky-300 border border-sky-500/40 font-bold text-xs cursor-pointer"
+                    className="min-h-[40px] px-3 py-1.5 bg-[#1A2138] hover:bg-[#232D4B] disabled:opacity-45 text-sky-300 border border-sky-500/40 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    Ascend ★{progress.evolution}/5 ({evoCostGold}G)
+                    <span>Ascend ★{progress.evolution}/5</span>
+                    <ItemIcon id="gold" size={14} />
+                    <span className="tabular-nums">{evoCostGold}</span>
                   </button>
 
                   {onEvolveWithCrystal && (
@@ -801,9 +814,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                         soundFx.buff();
                         onEvolveWithCrystal(selectedChar.id);
                       }}
-                      className="sm:col-span-3 min-h-[38px] px-3 py-1.5 bg-[#0F1B2E] hover:bg-[#172844] disabled:opacity-45 text-cyan-200 border border-cyan-500/40 font-mono font-bold text-xs cursor-pointer"
+                      className="sm:col-span-3 min-h-[36px] px-3 py-1 bg-[#0F1B2E] hover:bg-[#172844] disabled:opacity-45 text-cyan-200 border border-cyan-500/35 font-mono font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      หรือใช้ Core Crystal ({save.materials.coreCrystal}/{evoCrystalCost}) เพื่อ Ascend ทันที
+                      <ItemIcon id="coreCrystal" size={15} />
+                      <span className="tabular-nums">
+                        หรือใช้ Core Crystal ({save.materials.coreCrystal}/{evoCrystalCost}) เพื่อ Ascend ทันที
+                      </span>
                     </button>
                   )}
                 </div>
@@ -867,9 +883,11 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                         soundFx.buff();
                         onUpgradeSkill(selectedChar.id);
                       }}
-                      className="min-h-[36px] px-3 py-1 bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-45 text-[#090B14] font-bold text-xs cursor-pointer"
+                      className="min-h-[34px] px-3 py-1 bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-45 text-[#090B14] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      Trace Lv.{progress.skillLevel}/10 ({skillCostGold}G)
+                      <span>Trace Lv.{progress.skillLevel}/10</span>
+                      <ItemIcon id="gold" size={14} />
+                      <span className="tabular-nums">{skillCostGold}</span>
                     </button>
                     {onUpgradeSkillWithModule && (
                       <button
@@ -878,9 +896,10 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                           soundFx.buff();
                           onUpgradeSkillWithModule(selectedChar.id);
                         }}
-                        className="min-h-[36px] px-3 py-1 bg-[#142038] hover:bg-[#1C2D4D] disabled:opacity-45 text-cyan-200 border border-cyan-500/45 font-mono font-bold text-xs cursor-pointer"
+                        className="min-h-[34px] px-3 py-1 bg-[#142038] hover:bg-[#1C2D4D] disabled:opacity-45 text-cyan-200 border border-cyan-500/45 font-mono font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        Module ({save.materials.skillModule}/{skillModuleCost})
+                        <ItemIcon id="skillModule" size={14} />
+                        <span className="tabular-nums">({save.materials.skillModule}/{skillModuleCost})</span>
                       </button>
                     )}
                   </div>

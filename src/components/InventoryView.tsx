@@ -38,6 +38,7 @@ import {
 } from '../types/game';
 import { RARITY_COLORS } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
+import { ItemAmount, ItemIcon } from './ItemIcon';
 import { RelicIcon } from './RelicIcon';
 
 interface InventoryViewProps {
@@ -194,127 +195,93 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const needsResinChoice = validMainStatsForSynth.length > 1;
 
   return (
-    <div className="inv-root space-y-4">
-      {/* HSR INVENTORY TOP HEADER */}
-      <section className="inv-header bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
-            HEISEI 20 RIDERS RELICS (ZI-O THEME) · HSR OMNI-SYNTHESIS &amp; ARMORY
-          </div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#F1EDE4]" style={{ fontFamily: 'var(--font-display)' }}>
-            RELIC ARMORY &amp; OMNI-SYNTHESIZER
+    <div className="inv-root flex flex-col gap-2.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* COMPACT UNIFIED INVENTORY HEADER + SINGLE-ROW ITEM ICON LEDGER + SLOT TABS */}
+      <section className="inv-header shrink-0 bg-[#0B0E1A]/95 border border-white/12 overflow-hidden">
+        {/* Row 1: Title + Single-Line Scrollable Item Icon Resource Ledger */}
+        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-white/10">
+          <h1
+            className="text-sm sm:text-base font-bold text-[#F1EDE4] whitespace-nowrap shrink-0"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            กระเป๋า &amp; คลังอุปกรณ์
           </h1>
+
+          <div className="flex items-center gap-x-3 overflow-x-auto no-scrollbar text-[11px] font-mono">
+            <ItemAmount id="gold" amount={save.gold} size={16} />
+            <ItemAmount id="gearAlloy" amount={save.materials.gearAlloy} size={16} />
+            <ItemAmount id="coreCrystal" amount={save.materials.coreCrystal} size={16} />
+            <ItemAmount id="skillModule" amount={save.materials.skillModule} size={16} />
+            <ItemAmount id="formCatalyst" amount={formCatalyst} size={16} />
+            <span aria-hidden="true" className="w-px h-3.5 bg-white/15 shrink-0" />
+            <ItemAmount id="dimensionCoin" amount={save.dimensionCoins} size={16} />
+            <ItemAmount id="raidCoin" amount={save.raidCoins} size={16} />
+            <ItemAmount id="towerMedal" amount={save.towerMedals} size={16} />
+            <ItemAmount id="arenaPoint" amount={save.arenaPoints} size={16} />
+            <span aria-hidden="true" className="w-px h-3.5 bg-white/15 shrink-0" />
+            <span className="text-amber-200 whitespace-nowrap shrink-0 tabular-nums" title="Relic Remains">
+              Remains <strong>{relicRemains.toLocaleString()}</strong>
+            </span>
+            <span className="text-fuchsia-300 whitespace-nowrap shrink-0 tabular-nums" title="Self-Modeling Resin">
+              Resin <strong>{selfModelingResin}</strong>
+            </span>
+            <span className="text-violet-300 whitespace-nowrap shrink-0 tabular-nums" title="Hero Shards">
+              Shards <strong>{totalShards}</strong>
+            </span>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className="bg-[#12172B] border border-[#2C3654] px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">CREDITS</span>
-            <strong className="text-[#FDE68A]">{save.gold.toLocaleString()}</strong>
-          </div>
-          <div className="bg-[#12172B] border border-[#2C3654] px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">ALLOY</span>
-            <strong className="text-emerald-300">{save.materials.gearAlloy}</strong>
-          </div>
-          <div className="bg-[#12172B] border border-amber-500/45 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">REMAINS</span>
-            <strong className="text-amber-300">{relicRemains.toLocaleString()}</strong>
-          </div>
-          <div className="bg-[#12172B] border border-fuchsia-500/45 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">RESIN</span>
-            <strong className="text-fuchsia-300">{selfModelingResin}</strong>
-          </div>
-        </div>
-      </section>
-
-      {bagNotice && (
-        <div className="bg-emerald-950/90 border border-emerald-400 px-3.5 py-2 text-xs font-mono text-emerald-200">
-          {bagNotice}
-        </div>
-      )}
-
-      {/* Mode Currencies & Upgrade Materials Strip */}
-      <section className="inv-materials-strip bg-[#0B0E1A]/90 border border-[#28314D] px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
-        <span className="text-slate-400 uppercase mr-1">Materials &amp; Currencies:</span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-sky-500/35 text-sky-300">
-          Core Crystal: <strong>{save.materials.coreCrystal}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-cyan-500/35 text-cyan-300">
-          Skill Module: <strong>{save.materials.skillModule}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-amber-500/40 text-amber-200">
-          Form Catalyst: <strong>{formCatalyst}</strong>
-        </span>
-        <span
-          className={`px-2 py-0.5 border ${
-            (save.materials.maximumMightyXGashat || 0) >= 1
-              ? 'bg-emerald-950/60 border-emerald-400/70 text-emerald-200'
-              : 'bg-[#12172B] border-slate-600/50 text-slate-400'
-          }`}
-        >
-          Max Mighty X Gashat: <strong>{(save.materials.maximumMightyXGashat || 0) >= 1 ? '1/1' : '0/1'}</strong>
-        </span>
-        <span
-          className={`px-2 py-0.5 border ${
-            (save.materials.hyperMutekiGashat || 0) >= 1
-              ? 'bg-amber-950/60 border-[#FFD700]/80 text-[#FFD700]'
-              : 'bg-[#12172B] border-slate-600/50 text-slate-400'
-          }`}
-        >
-          Hyper Muteki Gashat: <strong>{(save.materials.hyperMutekiGashat || 0) >= 1 ? '1/1' : '0/1'}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-violet-500/35 text-violet-300">
-          Shards: <strong>{totalShards}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-violet-500/35 text-violet-300">
-          Dim Coin: <strong>{save.dimensionCoins.toLocaleString()}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-rose-500/35 text-rose-300">
-          Raid Coin: <strong>{save.raidCoins.toLocaleString()}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-amber-500/35 text-amber-300">
-          Tower Medal: <strong>{save.towerMedals.toLocaleString()}</strong>
-        </span>
-        <span className="px-2 py-0.5 bg-[#12172B] border border-orange-500/35 text-orange-300">
-          Arena Pt: <strong>{save.arenaPoints.toLocaleString()}</strong>
-        </span>
-      </section>
-
-      {/* HSR HORIZONTAL CATEGORY & FILTER BAR */}
-      <div className="inv-filter-bar bg-[#0B0E1A] p-2 border border-[#28314D] space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['ALL', 'helm', 'weapon', 'armor', 'relic', 'SYNTHESIZE', 'SHARDS', 'CODEX'] as BagTab[]).map((tab) => (
+        {/* Row 2: Clean Underline Category Tabs */}
+        <div className="px-2.5 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+          {(['ALL', 'helm', 'weapon', 'armor', 'relic', 'SYNTHESIZE', 'SHARDS', 'CODEX'] as BagTab[]).map((tab) => {
+            const active = activeTab === tab;
+            return (
               <button
                 key={tab}
                 onClick={() => {
                   soundFx.tap();
                   setActiveTab(tab);
                 }}
-                className={`inv-tab-btn min-h-[38px] px-3 py-1 text-xs font-mono font-bold uppercase cursor-pointer whitespace-nowrap transition-colors ${
-                  activeTab === tab
+                className={`relative inv-tab-btn min-h-[36px] px-3 py-1.5 text-xs font-mono font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                  active
                     ? tab === 'SYNTHESIZE'
-                      ? 'bg-fuchsia-500 text-white'
-                      : 'bg-[#D9B675] text-[#090B14]'
-                    : 'text-slate-300 hover:bg-[#171E35]'
+                      ? 'text-fuchsia-300'
+                      : 'text-[#FDE68A]'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 {tab === 'ALL'
                   ? `All (${save.inventory.length})`
                   : tab === 'SYNTHESIZE'
-                    ? 'Omni-Synthesizer'
+                    ? 'Synthesizer'
                     : tab === 'SHARDS'
                       ? `Shards (${shardEntries.length})`
                       : tab === 'CODEX'
-                        ? 'Heisei 20 Relics'
+                        ? 'Heisei 20'
                         : RELIC_SLOT_META[tab].shortLabel}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-0 left-2 right-2 h-[2px] ${
+                      tab === 'SYNTHESIZE' ? 'bg-fuchsia-400' : 'bg-[#D9B675]'
+                    }`}
+                  />
+                )}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
+      </section>
 
-        {/* Sub-filter row for Bag Inventory */}
-        {activeTab !== 'SHARDS' && activeTab !== 'CODEX' && activeTab !== 'SYNTHESIZE' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1D243C]">
+      {bagNotice && (
+        <div className="shrink-0 bg-emerald-950/85 border border-emerald-500/50 px-3 py-1.5 text-xs font-mono text-emerald-200">
+          {bagNotice}
+        </div>
+      )}
+
+      {/* Sub-filter row for Bag Inventory */}
+      {activeTab !== 'SHARDS' && activeTab !== 'CODEX' && activeTab !== 'SYNTHESIZE' && (
+        <div className="inv-filter-bar shrink-0 flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <select
                 value={setFilter}
@@ -425,13 +392,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             )}
           </div>
-        )}
-      </div>
+      )}
 
       {/* OMNI-SYNTHESIZER TAB (HSR RELIC CRAFTING) */}
       {activeTab === 'SYNTHESIZE' ? (
-        <section className="inv-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="inv-left-col lg:col-span-7 bg-[#0B0E1A] border border-fuchsia-500/40 p-4 space-y-3">
+        <section className="inv-split-grid flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:overflow-hidden items-stretch">
+          <div className="inv-left-col lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0B0E1A] border border-fuchsia-500/35 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222B45] pb-2">
               <h2 className="text-sm font-bold text-fuchsia-300 inline-flex items-center gap-2 uppercase font-mono">
                 <FlaskConical className="w-4 h-4" />
@@ -469,7 +435,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
 
-          <div className="inv-right-col lg:col-span-5 bg-[#0F1322] border border-fuchsia-500/45 p-4 space-y-4">
+          <div className="inv-right-col lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0F1322] border border-fuchsia-500/40 p-3.5 space-y-3.5">
             {(() => {
               const selSet = RELIC_SET_MAP[synthSetId] || OBTAINABLE_RELIC_SETS[0];
               const remainsCost = synthRarity === 'UR' ? 200 : 100;
@@ -666,8 +632,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </section>
       ) : activeTab === 'CODEX' ? (
-        <section className="inv-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="inv-left-col lg:col-span-7 bg-[#0B0E1A] border border-[#28314D] p-3.5 sm:p-4 space-y-3">
+        <section className="inv-split-grid flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:overflow-hidden items-stretch">
+          <div className="inv-left-col lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0B0E1A] border border-white/12 p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222B45] pb-2">
               <h2 className="text-xs sm:text-sm font-bold text-[#FDE68A] inline-flex items-center gap-2 uppercase font-mono">
                 <Shield className="w-4 h-4 text-[#D9B675]" />
@@ -720,7 +686,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
 
-          <div className="inv-right-col lg:col-span-5 bg-[#0F1322] border border-[#D9B675]/45 p-4 sm:p-5 space-y-3.5">
+          <div className="inv-right-col lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0F1322] border border-[#D9B675]/45 p-3.5 sm:p-4 space-y-3">
             {(() => {
               const codexSet = RELIC_SET_MAP[selectedCodexSetId] || heiseiRelicSets[0];
               if (!codexSet) return null;
@@ -790,7 +756,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </section>
       ) : activeTab === 'SHARDS' ? (
-        <section className="bg-[#0B0E1A] border border-[#28314D] p-4 sm:p-5 space-y-3">
+        <section className="flex-1 min-h-0 lg:overflow-y-auto bg-[#0B0E1A] border border-white/12 p-4 space-y-3">
           <div className="flex items-center justify-between border-b border-[#222B45] pb-2">
             <h2 className="text-sm font-bold text-[#FDE68A] inline-flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-violet-300" />
@@ -823,9 +789,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           )}
         </section>
       ) : (
-        <section className="inv-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left 7 Cols: HSR Relic/Item Tile Grid */}
-          <div className="inv-left-col lg:col-span-7 bg-[#0B0E1A] border border-[#28314D] p-3.5 sm:p-4">
+        <section className="inv-split-grid flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:overflow-hidden items-stretch">
+          {/* Left 7 Cols: Relic Grid (independent scroll) */}
+          <div className="inv-left-col lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0B0E1A] border border-white/12 p-3">
             {filteredItems.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-400">
                 <Package className="w-7 h-7 mx-auto mb-2 text-slate-500" />
@@ -896,8 +862,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             )}
           </div>
 
-          {/* Right 5 Cols: HSR Relic Inspector */}
-          <div className="inv-right-col lg:col-span-5 bg-[#0F1322] border border-[#D9B675]/45 p-4 sm:p-5 space-y-3.5">
+          {/* Right 5 Cols: Relic Inspector (independent scroll) */}
+          <div className="inv-right-col lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#0F1322] border border-white/15 p-3.5 sm:p-4 space-y-3">
             {selectedItem ? (
               (() => {
                 const norm = normalizeRelicItem(selectedItem);

@@ -16,6 +16,7 @@ import {
   WishResultItem,
 } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
+import { ItemIcon } from './ItemIcon';
 import { PixelSprite } from './PixelSprite';
 
 interface SummonViewProps {
@@ -546,7 +547,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
           >
             <span className="text-[11px] sm:text-sm font-bold leading-tight">อธิษฐาน ×1</span>
             <span className="text-[10px] sm:text-[11px] font-mono font-bold text-sky-700 tabular-nums inline-flex items-center gap-1">
-              <Star className="w-3 h-3 text-amber-500" />
+              <ItemIcon id={isMythicBanner && mythicTickets >= 1 ? 'summonTicket' : 'gem'} size={15} />
               <span>{isMythicBanner && mythicTickets >= 1 ? '× 1 ตั๋ว' : '× 160 GEM'}</span>
             </span>
           </button>
@@ -562,8 +563,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-amber-700" />
               <span>อธิษฐาน ×10</span>
             </span>
-            <span className="text-[10px] sm:text-[11px] font-mono font-bold text-amber-900 tabular-nums">
-              {isMythicBanner && mythicTickets >= 10 ? '× 10 ตั๋ว' : '× 1,600 GEM'}
+            <span className="text-[10px] sm:text-[11px] font-mono font-bold text-amber-900 tabular-nums inline-flex items-center gap-1">
+              <ItemIcon id={isMythicBanner && mythicTickets >= 10 ? 'summonTicket' : 'gem'} size={15} />
+              <span>{isMythicBanner && mythicTickets >= 10 ? '× 10 ตั๋ว' : '× 1,600 GEM'}</span>
             </span>
           </button>
         </div>

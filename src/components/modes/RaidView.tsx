@@ -450,7 +450,10 @@ export const RaidView: React.FC<RaidViewProps> = ({
                         }`}
                       >
                         <div>{ms.label}</div>
-                        <div>+{ms.raidCoins} Coin · +{ms.gems} GEM</div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                          <ItemAmount id="raidCoin" amount={ms.raidCoins} prefix="+" size={14} />
+                          <ItemAmount id="gem" amount={ms.gems} prefix="+" size={14} />
+                        </div>
                       </button>
                     );
                   })}

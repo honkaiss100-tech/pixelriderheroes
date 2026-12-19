@@ -11,7 +11,7 @@ import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
 import { BaseBuildingId, PlayerSaveState, Rarity, ResearchTechId } from '../../types/game';
 import { calculateBaseOfflineProduction, createEquipmentByRarity } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
-import { ItemAmount } from '../ItemIcon';
+import { ItemAmount, ItemIcon } from '../ItemIcon';
 
 interface BaseViewProps {
   save: PlayerSaveState;
@@ -303,11 +303,19 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
                 <button
                   disabled={!canAfford}
                   onClick={() => handleUpgradeBuilding(b.id, goldCost, alloyCost)}
-                  className="min-h-[38px] px-3 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                  className="min-h-[38px] px-3 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer inline-flex items-center justify-center gap-1.5 flex-wrap"
                 >
-                  {capped
-                    ? `ต้องอัป Command Center เป็น Lv.${ccLevel + 1} ก่อน`
-                    : `อัปเกรด (${goldCost}G · ${alloyCost} Alloy)`}
+                  {capped ? (
+                    `ต้องอัป Command Center เป็น Lv.${ccLevel + 1} ก่อน`
+                  ) : (
+                    <>
+                      <span>อัปเกรด</span>
+                      <ItemIcon id="gold" size={14} />
+                      <span className="font-mono tabular-nums">{goldCost.toLocaleString()}</span>
+                      <ItemIcon id="gearAlloy" size={14} />
+                      <span className="font-mono tabular-nums">{alloyCost}</span>
+                    </>
+                  )}
                 </button>
               </div>
             );
@@ -338,9 +346,17 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
                 <button
                   disabled={maxed || save.researchData < cost}
                   onClick={() => handleUpgradeResearch(tech.id, cost)}
-                  className="min-h-[38px] px-3 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                  className="min-h-[38px] px-3 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer inline-flex items-center justify-center gap-1.5"
                 >
-                  {maxed ? 'MAX LEVEL' : `วิจัย (${cost} Research Data)`}
+                  {maxed ? (
+                    'MAX LEVEL'
+                  ) : (
+                    <>
+                      <span>วิจัย</span>
+                      <ItemIcon id="researchData" size={15} />
+                      <span className="font-mono tabular-nums">{cost}</span>
+                    </>
+                  )}
                 </button>
               </div>
             );
@@ -365,10 +381,10 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
                     <Wrench className="w-4 h-4 text-amber-300" />
                     <span>{rec.name}</span>
                   </div>
-                  <div className="text-xs font-mono text-slate-300 space-y-0.5 pt-1">
-                    <div>Gold: {rec.goldCost.toLocaleString()}</div>
-                    <div>Gear Alloy: {rec.alloyCost}</div>
-                    <div>Base Energy: {rec.energyCost}</div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-300 pt-1">
+                    <ItemAmount id="gold" amount={rec.goldCost} size={16} />
+                    <ItemAmount id="gearAlloy" amount={rec.alloyCost} size={16} />
+                    <ItemAmount id="baseEnergy" amount={rec.energyCost} size={16} />
                   </div>
                 </div>
                 <button
@@ -404,11 +420,15 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
                     }`}
                   >
                     <div className="font-bold text-white">{m.name}</div>
-                    <div className="font-mono text-[10px] text-emerald-300 mt-1">
-                      {m.durationSec}s · {m.energyCost} Energy
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-emerald-300 mt-1">
+                      <span>{m.durationSec}s</span>
+                      <span className="text-slate-500">·</span>
+                      <ItemAmount id="baseEnergy" amount={m.energyCost} size={14} />
                     </div>
-                    <div className="font-mono text-[10px] text-amber-300">
-                      +{m.rewards.gold}G · +{m.rewards.gems} GEM · +{m.rewards.researchData} Data
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-amber-300 mt-1">
+                      <ItemAmount id="gold" amount={m.rewards.gold} prefix="+" size={13} />
+                      <ItemAmount id="gem" amount={m.rewards.gems} prefix="+" size={13} />
+                      <ItemAmount id="researchData" amount={m.rewards.researchData} prefix="+" size={13} />
                     </div>
                   </button>
                 );

@@ -22,7 +22,7 @@ import { PlayerSaveState, Rarity, RiderFormMode } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { getConflictingTeamHeroId, sanitizeTeamMutualExclusion } from '../../utils/mutekiUnlock';
 import { soundFx } from '../../utils/soundFx';
-import { ItemAmount } from '../ItemIcon';
+import { ItemAmount, ItemIcon } from '../ItemIcon';
 import { ModeBattleConfig, RivalRiderEnemy } from '../ModeBattleModal';
 import { PixelSprite } from '../PixelSprite';
 
@@ -627,9 +627,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             </div>
             <button
               onClick={handleSeasonReset}
-              className="min-h-[38px] px-4 bg-gradient-to-r from-amber-500 to-rose-600 text-white text-xs font-bold pixel-btn cursor-pointer"
+              className="min-h-[38px] px-4 bg-gradient-to-r from-amber-500 to-rose-600 text-white text-xs font-bold pixel-btn cursor-pointer inline-flex items-center gap-1.5"
             >
-              รับรางวัลจบซีซัน {save.arena.seasonNumber} (+{league.seasonGems} GEM)
+              <span>รับรางวัลจบซีซัน {save.arena.seasonNumber}</span>
+              <ItemIcon id="gemCluster" size={16} />
+              <span className="font-mono tabular-nums">+{league.seasonGems}</span>
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
@@ -645,7 +647,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     {current && <Crown className="w-4 h-4 text-amber-300" />}
                   </div>
                   <div className="text-[11px] font-mono mt-1">{lg.minRating}+ PTS</div>
-                  <div className="text-[11px] font-mono text-sky-200 mt-1">Season: +{lg.seasonGems} GEM</div>
+                  <div className="text-[11px] font-mono text-sky-200 mt-1 inline-flex items-center gap-1 tabular-nums">
+                    <span>Season:</span>
+                    <ItemIcon id="gemCluster" size={14} />
+                    <span>+{lg.seasonGems}</span>
+                  </div>
                 </div>
               );
             })}
@@ -671,9 +677,19 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   <button
                     disabled={!owned && save.arenaPoints < cos.cost}
                     onClick={() => handleBuyCosmetic(cos.id, cos.cost)}
-                    className="min-h-[38px] px-3 bg-amber-500 hover:bg-amber-400 text-[#090B14] text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                    className="min-h-[38px] px-3 bg-amber-500 hover:bg-amber-400 text-[#090B14] text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer inline-flex items-center justify-center gap-1.5"
                   >
-                    {equipped ? 'กำลังสวมใส่' : owned ? 'สวมใส่กรอบนี้' : `ปลดล็อก (${cos.cost} Arena Pt)`}
+                    {equipped ? (
+                      'กำลังสวมใส่'
+                    ) : owned ? (
+                      'สวมใส่กรอบนี้'
+                    ) : (
+                      <>
+                        <span>ปลดล็อก</span>
+                        <ItemIcon id="arenaPoint" size={15} />
+                        <span className="font-mono tabular-nums">{cos.cost}</span>
+                      </>
+                    )}
                   </button>
                 </div>
               );
@@ -682,29 +698,37 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="bg-[#0B0E1A] border border-amber-500/40 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-bold text-white">160 Rider Gems</div>
-                <div className="text-xs text-slate-400">แลกด้วย Arena Points</div>
+              <div className="flex items-center gap-3 min-w-0">
+                <ItemIcon id="gemCluster" size={34} />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white">160 Rider Gems</div>
+                  <div className="text-xs text-slate-400">แลกด้วย Arena Points</div>
+                </div>
               </div>
               <button
                 disabled={save.arenaPoints < 180}
                 onClick={() => handleBuyArenaItem('GEMS', 180)}
-                className="min-h-[38px] px-4 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                className="min-h-[38px] px-4 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5 shrink-0"
               >
-                แลก 180 PT
+                <ItemIcon id="arenaPoint" size={15} />
+                <span className="font-mono tabular-nums">180</span>
               </button>
             </div>
             <div className="bg-[#0B0E1A] border border-amber-500/40 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-bold text-white">Gladiator SSR Relic</div>
-                <div className="text-xs text-slate-400">อุปกรณ์ระดับ SSR สำหรับสาย PvP</div>
+              <div className="flex items-center gap-3 min-w-0">
+                <ItemIcon id="relic" size={34} />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white">Gladiator SSR Relic</div>
+                  <div className="text-xs text-slate-400">อุปกรณ์ระดับ SSR สำหรับสาย PvP</div>
+                </div>
               </div>
               <button
                 disabled={save.arenaPoints < 350}
                 onClick={() => handleBuyArenaItem('SSR', 350)}
-                className="min-h-[38px] px-4 bg-amber-500 hover:bg-amber-400 text-[#090B14] text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                className="min-h-[38px] px-4 bg-amber-500 hover:bg-amber-400 text-[#090B14] text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5 shrink-0"
               >
-                แลก 350 PT
+                <ItemIcon id="arenaPoint" size={15} />
+                <span className="font-mono tabular-nums">350</span>
               </button>
             </div>
           </section>
