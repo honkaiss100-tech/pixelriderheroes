@@ -41,6 +41,7 @@ import { BuffCodexPanel } from './BuffCodexPanel';
 import { AttackVfxCodexPanel } from './AttackVfxCodexPanel';
 import { BuffIcon } from './BuffIcon';
 import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
+import { RarityCharacterFrame, RARITY_FRAME_META } from './RarityCharacterFrame';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, resolveRiderBuffProfile } from '../data/buffSystem';
 import { getActiveSkillApCost, getBasicSkillApGain } from '../utils/combatBuffEngine';
 
@@ -169,9 +170,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const effectiveRiderSkills = getEffectiveSkills(activeRider, effectivePreviewForm);
 
   return (
-    <div className="codex-root space-y-4">
+    <div className="codex-root space-y-4 min-w-0 w-full pixelated">
       {/* Header Banner */}
-      <section className="codex-header bg-[#0B0E1A]/95 border border-cyan-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="codex-header bg-[#0B0E1A]/95 pixel-frame border-cyan-500/70 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 min-w-0">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-cyan-300 uppercase">
             PIXEL RIDER ARCHIVE · CHRONICLE ENCYCLOPEDIA
@@ -205,7 +206,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
       </section>
 
       {/* Section Tabs + Search */}
-      <section className="codex-toolbar bg-[#0B0E1A] border border-[#28314D] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <section className="codex-toolbar bg-[#0B0E1A] pixel-frame p-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto">
           {(
             [
@@ -227,10 +228,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                   setSection(t.id);
                   setSearch('');
                 }}
-                className={`codex-tab-btn min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-bold border inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`codex-tab-btn min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-bold pixel-btn inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#D9B675] text-[#090B14] border-[#FDE68A]'
-                    : 'bg-[#12172B] text-slate-300 border-[#28314D] hover:text-white hover:border-cyan-400/50'
+                    ? 'bg-[#D9B675] text-[#090B14]'
+                    : 'bg-[#171E36] text-slate-200 hover:text-white hover:bg-[#212B4D]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -254,10 +255,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
 
       {/* ==================== TAB 1: RIDERS ==================== */}
       {section === 'RIDERS' && (
-        <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 min-w-0">
           {/* Left Rider Roster */}
-          <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-1">
+          <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] pixel-frame p-2.5 sm:p-3 space-y-2.5 min-w-0 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['ALL', 'EVENT', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
                 <button
                   key={r}
@@ -265,7 +266,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                     soundFx.tap();
                     setRiderRarityFilter(r);
                   }}
-                  className={`px-2.5 py-1 text-[11px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-1 text-[11px] font-mono font-bold pixel-btn cursor-pointer whitespace-nowrap ${
                     riderRarityFilter === r
                       ? r === 'EVENT'
                         ? 'bg-pink-500 text-white border-pink-300'
@@ -336,15 +337,20 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                       soundFx.tap();
                       setSelectedRiderId(c.id);
                     }}
-                    className={`w-full p-2.5 border text-left flex items-center gap-3 cursor-pointer transition-colors ${
+                    className={`w-full p-2 sm:p-2.5 border text-left flex items-center gap-2.5 sm:gap-3 cursor-pointer transition-colors min-w-0 ${
                       selected
                         ? 'bg-[#17203A] border-[#D9B675]'
                         : 'bg-[#101424] border-white/10 hover:border-white/25'
                     }`}
                   >
-                    <div className={`shrink-0 p-1 border bg-[#090B14] ${rc.border}`}>
-                      <PixelSprite character={c} mode="BATTLE" anim="IDLE" size={44} />
-                    </div>
+                    <RarityCharacterFrame
+                      rarity={c.rarity}
+                      size="xs"
+                      dimmed={!owned}
+                      className="codex-roster-frame"
+                    >
+                      <PixelSprite character={c} mode="BATTLE" anim="IDLE" size={40} />
+                    </RarityCharacterFrame>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-white truncate flex items-center gap-1.5">
@@ -397,10 +403,17 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           </div>
 
           {/* Right Rider Inspector */}
-          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-[#D9B675]/45 p-4 space-y-4">
-            <div className="flex flex-col sm:flex-row items-center gap-4 bg-[#12172B] border border-white/10 p-3.5">
-              <div className="flex flex-col items-center gap-2 shrink-0">
-                <div className="codex-inspector-sprite w-32 h-32 bg-[#080B14] border border-[#D9B675]/40 flex items-center justify-center relative">
+          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] pixel-frame-gold p-3 sm:p-4 space-y-3 sm:space-y-4 min-w-0 overflow-hidden">
+            <div className="codex-inspector-hero flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-5 bg-[#12172B] pixel-frame p-3 sm:p-4 min-w-0 overflow-hidden">
+              <div className="flex flex-col items-center gap-2.5 shrink-0">
+                <RarityCharacterFrame
+                  rarity={activeRider.rarity}
+                  size="lg"
+                  badgeText={`#${String(activeRider.codexIndex).padStart(2, '0')}`}
+                  cornerTag={activeRiderProg?.unlocked ? `LV ${activeRiderProg.level}` : undefined}
+                  subLabel={activeRider.name}
+                  className="codex-inspector-frame codex-inspector-sprite"
+                >
                   <PixelSprite
                     character={activeRider}
                     mode="BATTLE"
@@ -408,14 +421,11 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                     formMode={effectivePreviewForm}
                     size={104}
                   />
-                  <span className="absolute top-1 left-1.5 text-[9px] font-mono text-amber-300">
-                    #{String(activeRider.codexIndex).padStart(2, '0')}
-                  </span>
-                </div>
+                </RarityCharacterFrame>
 
                 {/* Preview Form & Anim Controls */}
                 {activeRiderForm && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 pt-0.5">
                     {(['BASE', 'FINAL'] as RiderFormMode[]).map((fm) => (
                       <button
                         key={fm}
@@ -423,7 +433,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                           soundFx.tap();
                           setPreviewForm(fm);
                         }}
-                        className={`px-2 py-0.5 text-[10px] font-mono font-bold border cursor-pointer ${
+                        className={`px-2 py-0.5 text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
                           previewForm === fm
                             ? 'bg-amber-400 text-[#090B14] border-amber-200'
                             : 'bg-[#090C16] text-slate-300 border-white/15'
@@ -434,7 +444,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                     ))}
                   </div>
                 )}
-                <div className="flex flex-wrap justify-center gap-1 max-w-[160px]">
+                <div className="flex flex-wrap justify-center gap-1 max-w-[172px]">
                   {(['IDLE', 'RUN', 'ATTACK', 'SLASH', 'DASH', 'SKILL', 'FINISHER'] as AnimState[]).map((a) => (
                     <button
                       key={a}
@@ -442,7 +452,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                         soundFx.tap();
                         setPreviewAnim(a);
                       }}
-                      className={`px-1.5 py-0.5 text-[9px] font-mono border cursor-pointer ${
+                      className={`px-1.5 py-0.5 text-[9px] font-mono border cursor-pointer whitespace-nowrap ${
                         previewAnim === a
                           ? 'bg-cyan-500 text-[#090B14] border-cyan-200 font-bold'
                           : 'bg-[#090C16] text-slate-400 border-white/10'
@@ -454,11 +464,14 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 </div>
               </div>
 
-              <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+              <div className="flex-1 min-w-0 w-full space-y-2 text-center sm:text-left break-words">
                 <div className="text-[11px] font-mono text-amber-300 flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
                   <RoleBadge role={activeRider.role} size="sm" />
-                  <span>
-                    {RARITY_COLORS[activeRider.rarity].label} · {activeRider.element}
+                  <span className="break-words">
+                    <strong className={RARITY_FRAME_META[activeRider.rarity].nameClass}>
+                      {RARITY_FRAME_META[activeRider.rarity].label}
+                    </strong>{' '}
+                    · {activeRider.element}
                     {activeRider.isLimited ? ' · Event Limited' : ''}
                     {activeRiderProg?.unlocked ? ` · OWNED (LV ${activeRiderProg.level})` : ' · LOCKED'}
                   </span>
@@ -474,20 +487,20 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                   )}
                 </div>
                 <h3
-                  className="text-xl font-bold text-white"
+                  className="text-lg sm:text-xl font-bold text-white leading-tight break-words"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {getDisplayRiderName(activeRider, effectivePreviewForm)}
                 </h3>
-                <div className="text-xs text-cyan-200 font-medium">
+                <div className="text-xs text-cyan-200 font-medium break-words">
                   {effectivePreviewForm === 'FINAL' && activeRiderForm
                     ? activeRiderForm.formTitle
                     : activeRider.title}
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-300 leading-relaxed break-words">
                   {effectivePreviewForm === 'FINAL' && activeRiderForm ? activeRiderForm.lore : activeRider.lore}
                 </p>
-                <div className="text-[11px] font-mono text-slate-400">{activeRider.visualNotes}</div>
+                <div className="text-[11px] font-mono text-slate-400 break-words">{activeRider.visualNotes}</div>
               </div>
             </div>
 
@@ -499,9 +512,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 { label: 'BASE DEF', val: activeRider.baseStats.def, color: 'text-sky-300' },
                 { label: 'BASE SPD', val: activeRider.baseStats.spd, color: 'text-amber-300' },
               ].map((st) => (
-                <div key={st.label} className="bg-[#12172B] border border-white/10 p-2">
+                <div key={st.label} className="bg-[#12172B] pixel-frame p-2">
                   <div className="text-[9px] text-slate-400">{st.label}</div>
-                  <div className={`text-sm font-bold ${st.color}`}>{st.val.toLocaleString()}</div>
+                  <div className={`text-sm font-bold ${st.color} drop-shadow-[0_1px_0_#07090F]`}>{st.val.toLocaleString()}</div>
                 </div>
               ))}
             </div>

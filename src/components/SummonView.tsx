@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FastForward, History, ShieldCheck, Sparkles, Star, Ticket, Users, X } from 'lucide-react';
+import { History, ShieldCheck, Sparkles, Ticket, X } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { MYTHIC_EVENT_ASSETS } from '../data/mythicEventData';
 import {
@@ -18,6 +18,7 @@ import {
 import { soundFx } from '../utils/soundFx';
 import { ItemIcon } from './ItemIcon';
 import { PixelSprite } from './PixelSprite';
+import { SummonCutscene, SummonPhase } from './SummonCutscene';
 
 interface SummonViewProps {
   save: PlayerSaveState;
@@ -28,58 +29,12 @@ interface SummonViewProps {
   onGoToTeam?: () => void;
 }
 
-const RARITY_RANK: Record<Rarity, number> = {
-  R: 1,
-  SR: 2,
-  SSR: 3,
-  UR: 4,
-  SECRET: 5,
-};
-
 const STAR_LABEL: Record<Rarity, string> = {
   SECRET: '★★★★★★',
   UR: '★★★★★',
   SSR: '★★★★',
   SR: '★★★★',
   R: '★★★',
-};
-
-const METEOR_THEME: Record<Rarity, { core: string; trail: string; flash: string; text: string; title: string }> = {
-  SECRET: {
-    core: 'bg-gradient-to-br from-fuchsia-200 via-rose-500 to-black border-fuchsia-200 shadow-[0_0_65px_rgba(232,121,249,0.95)]',
-    trail: 'from-fuchsia-300/90 via-rose-500/50 to-transparent',
-    flash: 'bg-fuchsia-400/60',
-    text: 'text-fuchsia-200',
-    title: '✦ SECRET SINGULARITY!',
-  },
-  UR: {
-    core: 'bg-gradient-to-br from-yellow-200 via-amber-400 to-orange-500 border-yellow-100 shadow-[0_0_55px_rgba(251,191,36,0.95)]',
-    trail: 'from-yellow-200/90 via-amber-400/50 to-transparent',
-    flash: 'bg-amber-300/60',
-    text: 'text-amber-300',
-    title: '★★★★★ GOLDEN WISH!',
-  },
-  SSR: {
-    core: 'bg-gradient-to-br from-fuchsia-200 via-purple-500 to-indigo-600 border-purple-200 shadow-[0_0_45px_rgba(192,132,252,0.9)]',
-    trail: 'from-fuchsia-300/90 via-purple-500/45 to-transparent',
-    flash: 'bg-purple-400/50',
-    text: 'text-violet-300',
-    title: '★★★★ PURPLE COMET!',
-  },
-  SR: {
-    core: 'bg-gradient-to-br from-fuchsia-200 via-purple-500 to-indigo-600 border-purple-200 shadow-[0_0_45px_rgba(192,132,252,0.85)]',
-    trail: 'from-fuchsia-300/90 via-purple-500/45 to-transparent',
-    flash: 'bg-purple-400/45',
-    text: 'text-violet-300',
-    title: '★★★★ PURPLE COMET!',
-  },
-  R: {
-    core: 'bg-gradient-to-br from-sky-100 via-sky-400 to-blue-600 border-sky-200 shadow-[0_0_32px_rgba(56,189,248,0.8)]',
-    trail: 'from-sky-200/80 via-blue-400/35 to-transparent',
-    flash: 'bg-sky-300/35',
-    text: 'text-sky-300',
-    title: '★★★ SHOOTING STAR',
-  },
 };
 
 export const SummonView: React.FC<SummonViewProps> = ({
@@ -92,8 +47,8 @@ export const SummonView: React.FC<SummonViewProps> = ({
 }) => {
   const [bannerId, setBannerId] = useState<WishBannerId>(initialBannerId);
   const [lastResults, setLastResults] = useState<WishResultItem[] | null>(null);
-  const [summonPhase, setSummonPhase] = useState<'METEOR' | 'REVEAL' | null>(null);
-  const [revealedCount, setRevealedCount] = useState(0);
+  const [cutscenePhase, setCutscenePhase] = useState<SummonPhase | null>(null);
+  const [lastPullCount, setLastPullCount] = useState<1 | 10>(10);
 
   useEffect(() => {
     setBannerId(initialBannerId);
@@ -128,34 +83,6 @@ export const SummonView: React.FC<SummonViewProps> = ({
   const pity4 = isEventBanner ? save.eventPity4 : save.standardPity4;
   const isSoftPity5 = pity5 >= 74;
 
-  // Phase 1 -> Phase 2 meteor timing
-  useEffect(() => {
-    if (summonPhase !== 'METEOR' || !lastResults) return;
-    const timer = window.setTimeout(() => {
-      const hasHigh = lastResults.some((r) => r.char.rarity === 'SSR' || r.char.rarity === 'UR');
-      soundFx.summon(hasHigh);
-      setRevealedCount(1);
-      setSummonPhase('REVEAL');
-    }, 1080);
-    return () => window.clearTimeout(timer);
-  }, [summonPhase, lastResults]);
-
-  // Sequential card reveal
-  useEffect(() => {
-    if (summonPhase !== 'REVEAL' || !lastResults) return;
-    if (revealedCount >= lastResults.length) return;
-    const timer = window.setTimeout(() => {
-      const item = lastResults[revealedCount];
-      if (item && (item.char.rarity === 'UR' || item.char.rarity === 'SSR')) {
-        soundFx.buff();
-      } else {
-        soundFx.tap();
-      }
-      setRevealedCount((c) => Math.min(lastResults.length, c + 1));
-    }, 145);
-    return () => window.clearTimeout(timer);
-  }, [summonPhase, revealedCount, lastResults]);
-
   const canPull = (count: 1 | 10) => {
     const cost = count === 1 ? 160 : 1600;
     if (isMythicBanner && mythicTickets >= count) return true;
@@ -166,20 +93,10 @@ export const SummonView: React.FC<SummonViewProps> = ({
     if (!canPull(count)) return;
     const pulled = onSummon(count, bannerId);
     if (!pulled) return;
-    soundFx.skill();
+    setLastPullCount(count);
     setLastResults(pulled);
-    setRevealedCount(0);
-    setSummonPhase('METEOR');
+    setCutscenePhase('VORTEX');
   };
-
-  const highestRarity: Rarity = lastResults
-    ? lastResults.reduce<Rarity>(
-        (best, item) => (RARITY_RANK[item.char.rarity] > RARITY_RANK[best] ? item.char.rarity : best),
-        'R'
-      )
-    : 'R';
-
-  const meteorTheme = METEOR_THEME[highestRarity];
 
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -498,7 +415,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
               onExchangeStarglitter();
             }}
             title="Masterless Starglitter: แลก 5 ✦ เป็น 160 Gems"
-            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-65 text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-65 text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
           >
             ร้านค้า · ✦ {save.starglitter} {save.starglitter >= 5 ? '(5✦→160)' : ''}
           </button>
@@ -508,7 +425,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
               soundFx.tap();
               setShowDetailsModal(true);
             }}
-            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
           >
             รายละเอียด &amp; เรทสุ่ม
           </button>
@@ -518,20 +435,19 @@ export const SummonView: React.FC<SummonViewProps> = ({
               soundFx.tap();
               setShowHistoryModal(true);
             }}
-            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] border-2 border-[#C8B899] font-bold text-[11px] sm:text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
           >
             <History className="w-3.5 h-3.5" />
             <span>ประวัติ ({save.summonHistory.length})</span>
           </button>
 
-          {lastResults && summonPhase === null && (
+          {lastResults && cutscenePhase === null && (
             <button
               onClick={() => {
                 soundFx.tap();
-                setRevealedCount(lastResults.length);
-                setSummonPhase('REVEAL');
+                setCutscenePhase('RESULT');
               }}
-              className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#1B2340] hover:bg-[#253056] text-amber-300 border-2 border-amber-400/70 font-bold text-[11px] sm:text-xs cursor-pointer transition-colors"
+              className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#1B2340] hover:bg-[#253056] text-amber-300 font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
             >
               ผลสุ่มล่าสุด ({lastResults.length})
             </button>
@@ -543,7 +459,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
           <button
             disabled={!canPull(1)}
             onClick={() => handleWish(1)}
-            className="summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[116px] sm:min-w-[144px] px-3 sm:px-4 py-1 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] border-2 border-[#D4B475] shadow-[0_4px_14px_rgba(0,0,0,0.45)] flex flex-col items-center justify-center cursor-pointer transition-all"
+            className="summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[116px] sm:min-w-[144px] px-3 sm:px-4 py-1 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] pixel-btn flex flex-col items-center justify-center cursor-pointer"
           >
             <span className="text-[11px] sm:text-sm font-bold leading-tight">อธิษฐาน ×1</span>
             <span className="text-[10px] sm:text-[11px] font-mono font-bold text-sky-700 tabular-nums inline-flex items-center gap-1">
@@ -555,7 +471,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
           <button
             disabled={!canPull(10)}
             onClick={() => handleWish(10)}
-            className={`summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[130px] sm:min-w-[162px] px-3 sm:px-4 py-1 bg-gradient-to-b from-[#FFF6D6] via-[#F6DF9B] to-[#E6C265] hover:brightness-105 disabled:opacity-45 text-[#1F2330] border-2 border-amber-300 shadow-[0_6px_18px_rgba(245,158,11,0.35)] flex flex-col items-center justify-center cursor-pointer transition-all ${
+            className={`summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[130px] sm:min-w-[162px] px-3 sm:px-4 py-1 bg-gradient-to-b from-[#FFF6D6] via-[#F6DF9B] to-[#E6C265] hover:brightness-105 disabled:opacity-45 text-[#1F2330] pixel-btn flex flex-col items-center justify-center cursor-pointer ${
               tutorialStep === 'NEED_SUMMON' ? 'ring-2 ring-yellow-200 animate-pulse' : ''
             }`}
           >
@@ -574,7 +490,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
       {/* DETAILS & DROP RATES MODAL */}
       {showDetailsModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5">
-          <div className="compact-modal-body w-full max-w-2xl bg-[#111626] border-2 border-[#D9B675] p-4 sm:p-6 space-y-3 sm:space-y-4 max-h-[94dvh] overflow-y-auto">
+          <div className="compact-modal-body w-full max-w-2xl bg-[#111626] pixel-frame-gold p-4 sm:p-6 space-y-3 sm:space-y-4 max-h-[94dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-white/15 pb-2.5 sm:pb-3">
               <h2 className="text-sm sm:text-base font-bold text-amber-300 inline-flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4" />
@@ -675,212 +591,26 @@ export const SummonView: React.FC<SummonViewProps> = ({
         </div>
       )}
 
-      {/* GENSHIN SHOOTING STAR WISH MODAL */}
-      {summonPhase && lastResults && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
-          <div className="w-full max-w-4xl bg-[#0B0E1A] pixel-frame-gold overflow-hidden flex flex-col max-h-[94dvh]">
-            <div className="compact-modal-header px-4 sm:px-5 py-3 bg-[#15182E] border-b-2 border-[#090A0F] flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2">
-                <Star className={`w-4 h-4 ${meteorTheme.text}`} />
-                <span
-                  className="text-sm sm:text-base font-bold text-amber-300 tracking-wider"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {summonPhase === 'METEOR' ? 'CELESTIAL WISH' : 'WISH COMPLETE'}
-                </span>
-              </div>
-
-              {summonPhase === 'METEOR' ? (
-                <button
-                  onClick={() => {
-                    soundFx.tap();
-                    setRevealedCount(lastResults.length);
-                    setSummonPhase('REVEAL');
-                  }}
-                  className="min-h-[34px] px-3 bg-[#262C44] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <FastForward className="w-3.5 h-3.5" />
-                  <span>SKIP</span>
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    soundFx.tap();
-                    setSummonPhase(null);
-                  }}
-                  className="min-h-[34px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>ปิด</span>
-                </button>
-              )}
-            </div>
-
-            {/* Phase 1: Genshin Shooting Star Meteor */}
-            {summonPhase === 'METEOR' && (
-              <div className="relative h-52 sm:h-72 md:h-88 overflow-hidden flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,#1D254F_0%,#090C18_70%,#05060C_100%)]">
-                {/* Starfield */}
-                <div className="absolute inset-0 opacity-60 pointer-events-none">
-                  <div className="absolute top-8 left-12 w-1 h-1 bg-white" />
-                  <div className="absolute top-16 right-20 w-1.5 h-1.5 bg-amber-200" />
-                  <div className="absolute top-28 left-1/4 w-1 h-1 bg-sky-200" />
-                  <div className="absolute bottom-20 right-1/3 w-1.5 h-1.5 bg-white" />
-                  <div className="absolute bottom-14 left-24 w-1 h-1 bg-violet-200" />
-                </div>
-
-                {/* Sky Impact Flash */}
-                <div className={`absolute inset-0 pointer-events-none animate-wish-flash ${meteorTheme.flash}`} />
-
-                {/* Shooting Star Meteor */}
-                <div className="relative animate-wish-meteor flex items-center justify-center">
-                  <div
-                    className={`absolute -top-24 -right-24 w-48 h-3 -rotate-45 bg-gradient-to-l ${meteorTheme.trail} blur-[1px]`}
-                  />
-                  <div className={`w-14 h-14 border-4 ${meteorTheme.core} flex items-center justify-center rotate-45`}>
-                    <Sparkles className="w-7 h-7 text-white -rotate-45" />
-                  </div>
-                </div>
-
-                <div
-                  className={`relative z-10 mt-10 text-base sm:text-xl font-bold tracking-widest ${meteorTheme.text}`}
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {meteorTheme.title}
-                </div>
-              </div>
-            )}
-
-            {/* Phase 2: Sequential Reveal */}
-            {summonPhase === 'REVEAL' && (
-              <div className="compact-modal-body flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-5 space-y-2.5 sm:space-y-5">
-                <div
-                  className={`grid gap-2 sm:gap-2.5 ${
-                    lastResults.length === 1
-                      ? 'grid-cols-1 max-w-xs mx-auto'
-                      : 'grid-cols-2 sm:grid-cols-5'
-                  }`}
-                >
-                  {lastResults.map((item, idx) => {
-                    const isRevealed = idx < revealedCount;
-                    const rc = RARITY_COLORS[item.char.rarity];
-                    const isHigh = item.char.rarity === 'UR' || item.char.rarity === 'SSR';
-
-                    if (!isRevealed) {
-                      return (
-                        <div
-                          key={`hidden-${idx}`}
-                          className="min-h-[116px] sm:min-h-[164px] border-2 border-[#313A55] bg-[#141827] flex flex-col items-center justify-center p-2 sm:p-3"
-                        >
-                          <Star className="w-6 h-6 text-slate-500 animate-pulse" />
-                          <span className="text-[10px] font-mono text-slate-500 mt-2">WISHING...</span>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div
-                        key={`reveal-${item.char.id}-${idx}`}
-                        className={`animate-summon-card min-h-[116px] sm:min-h-[164px] p-2 sm:p-3 border-2 ${rc.border} ${
-                          isHigh
-                            ? 'bg-gradient-to-b from-[#241B38] to-[#0D101B] shadow-[0_0_20px_rgba(251,191,36,0.35)]'
-                            : 'bg-[#0D1018]'
-                        } flex flex-col items-center justify-between text-center`}
-                      >
-                        <div className="w-full flex items-center justify-between text-[10px]">
-                          <span className={`font-mono font-bold ${rc.text}`}>{item.char.rarity}</span>
-                          <span
-                            className={`font-mono font-bold ${
-                              item.isNew ? 'text-emerald-300' : 'text-amber-300'
-                            }`}
-                          >
-                            {item.isNew ? 'NEW!' : `+${item.shardsGained}`}
-                          </span>
-                        </div>
-
-                        <div className="my-1">
-                          <PixelSprite
-                            character={item.char}
-                            mode="FULL_BODY"
-                            anim="VICTORY"
-                            size={lastResults.length === 1 ? 114 : 80}
-                            customImageUrl={save.heroes[item.char.id]?.customFullBodyImage}
-                          />
-                        </div>
-
-                        <div className="w-full space-y-0.5">
-                          <div className="text-xs font-bold text-[#F1EDE4] truncate flex items-center justify-center gap-1">
-                            <span>{item.char.name}</span>
-                            {item.char.isLimited && (
-                              <span className="px-1 bg-teal-400/20 border border-teal-400/60 text-teal-200 font-mono text-[9px]">
-                                LTD
-                              </span>
-                            )}
-                          </div>
-                          <div className={`text-[10px] font-mono ${rc.text}`}>
-                            {STAR_LABEL[item.char.rarity]}
-                            {item.starglitterGained ? ` · +${item.starglitterGained}✦` : ''}
-                          </div>
-                          {item.pityOutcome && item.pityOutcome !== 'STANDARD' && item.char.rarity === 'UR' && (
-                            <div
-                              className={`text-[9px] font-mono font-bold ${
-                                item.pityOutcome === 'LOST_50_50' ? 'text-rose-300' : 'text-emerald-300'
-                              }`}
-                            >
-                              {item.pityOutcome === 'GUARANTEED'
-                                ? 'GUARANTEED 5★!'
-                                : item.pityOutcome === 'WON_50_50'
-                                  ? 'WON 50/50!'
-                                  : '50/50 LOST · NEXT GUARANTEED'}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2 border-t border-[#23293D]">
-                  {revealedCount < lastResults.length ? (
-                    <button
-                      onClick={() => {
-                        soundFx.tap();
-                        setRevealedCount(lastResults.length);
-                      }}
-                      className="min-h-[44px] px-5 py-2 bg-[#232A42] text-amber-300 text-xs font-bold pixel-btn cursor-pointer"
-                    >
-                      เปิดทั้งหมด (REVEAL ALL)
-                    </button>
-                  ) : (
-                    <>
-                      {tutorialStep === 'NEED_TEAM' && onGoToTeam && (
-                        <button
-                          onClick={() => {
-                            soundFx.buff();
-                            setSummonPhase(null);
-                            onGoToTeam();
-                          }}
-                          className="min-h-[46px] px-6 py-2 bg-emerald-500 hover:bg-emerald-400 text-[#090A0F] font-bold text-sm pixel-btn inline-flex items-center gap-2 cursor-pointer"
-                        >
-                          <Users className="w-4 h-4" />
-                          <span>ไปจัดทีมต่อสู้ (TEAM STEP 2/2) →</span>
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          soundFx.tap();
-                          setSummonPhase(null);
-                        }}
-                        className="min-h-[46px] px-5 py-2 bg-amber-500 hover:bg-amber-400 text-[#090A0F] font-bold text-sm pixel-btn cursor-pointer"
-                      >
-                        ตกลง
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      {/* NEW 6-STAGE CINEMATIC SUMMON CUTSCENE */}
+      {cutscenePhase && lastResults && (
+        <SummonCutscene
+          results={lastResults}
+          save={save}
+          initialPhase={cutscenePhase}
+          canWishAgain={canPull(lastPullCount)}
+          wishAgainUseTicket={isMythicBanner && mythicTickets >= lastPullCount}
+          wishAgainCostLabel={
+            isMythicBanner && mythicTickets >= lastPullCount
+              ? `×${lastPullCount}`
+              : lastPullCount === 1
+                ? '160'
+                : '1,600'
+          }
+          tutorialStep={tutorialStep}
+          onWishAgain={() => handleWish(lastPullCount)}
+          onGoToTeam={onGoToTeam}
+          onClose={() => setCutscenePhase(null)}
+        />
       )}
     </div>
   );
