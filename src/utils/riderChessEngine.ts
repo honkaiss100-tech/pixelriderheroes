@@ -270,7 +270,7 @@ export function computeTeamCap(
   for (const aug of augments) {
     if (aug.effect.teamCapBonus) cap += aug.effect.teamCapBonus;
   }
-  // Tactician's Crown works whether equipped on board/bench or sitting on item bench (Golden Spatula style)
+  // Sovereign Belt grants +1 max team size whether equipped or in the Gear Vault
   for (const itemId of itemBench) {
     const item = CHESS_ALL_ITEMS_MAP[itemId];
     if (item?.grantTeamCap) cap += item.grantTeamCap;

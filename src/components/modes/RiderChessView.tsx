@@ -6,6 +6,7 @@ import { PlayerSaveState } from '../../types/game';
 import { MUTEKI_ASSETS } from '../../utils/mutekiUnlock';
 import { normalizeSoundSettings, soundFx } from '../../utils/soundFx';
 import { ItemIcon } from '../ItemIcon';
+import { ChessItemPixelIcon, ChessTraitPixelIcon } from './ChessPixelIcons';
 import { RiderChessArena, RiderChessMatchResult } from './RiderChessArena';
 
 interface RiderChessViewProps {
@@ -86,7 +87,7 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
         <div className="relative z-10 space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-amber-300">
             <Crown className="w-4 h-4" />
-            <span>TACTICAL AUTO-BATTLER · GOLDEN SPATULA EDITION</span>
+            <span>TACTICAL AUTO-BATTLER · PIXEL ARENA</span>
           </div>
           <h2
             className="text-xl sm:text-2xl font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
@@ -97,14 +98,14 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
           <p className="text-xs sm:text-sm text-slate-100 leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
             จัดทีมไรเดอร์ {CHESS_UNITS.length} ตัวบนกระดาน 6 เหลี่ยม สะสมหมากซ้ำ 3 ตัวเพื่ออัปเกรด{' '}
             <strong className="text-amber-300">1★ → 2★ → 3★ (ร่าง Final Form!)</strong>{' '}
-            เปิดโบนัส Synergy 9 สาย เก็บดอกเบี้ย +5G เลือก Augment และคราฟต์{' '}
-            <strong className="text-yellow-300">Golden Spatula</strong>!
+            เปิดโบนัส Synergy 9 สาย เก็บดอกเบี้ย +5G ติดตั้งชิปโอเวอร์คล็อก และหลอม{' '}
+            <strong className="text-yellow-300">Driver Key</strong>!
           </p>
         </div>
 
         <button
           onClick={() => {
-            soundFx.ultimate();
+            soundFx.buff();
             setArenaOpen(true);
           }}
           className="relative z-10 min-h-[48px] px-6 py-2.5 bg-gradient-to-r from-[#FDE047] via-[#F59E0B] to-[#D97706] hover:brightness-110 text-[#090B14] font-bold text-sm pixel-btn inline-flex items-center gap-2 cursor-pointer shrink-0 shadow-[0_0_24px_rgba(245,158,11,0.45)] whitespace-nowrap"
@@ -234,7 +235,7 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
         </div>
       </section>
 
-      {/* Traits & Golden Spatula Quick Reference */}
+      {/* Traits & Driver Key Quick Reference */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <section className="bg-[#0B0E1A] border border-[#27314F] p-3.5 space-y-2">
           <h3 className="text-xs font-mono font-bold text-amber-300">
@@ -243,9 +244,12 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {Object.values(CHESS_TRAITS).map((trait) => (
               <div key={trait.id} className="bg-[#11162A] border border-white/10 p-2 space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span style={{ color: trait.accent }}>{trait.name}</span>
-                  <span className="text-[10px] font-mono text-slate-400">{trait.kind}</span>
+                <div className="flex items-center justify-between text-xs font-bold gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <ChessTraitPixelIcon traitId={trait.id} color={trait.accent} size={13} />
+                    <span className="truncate" style={{ color: trait.accent }}>{trait.name}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400 shrink-0">{trait.kind}</span>
                 </div>
                 <p className="text-[10px] text-slate-300 leading-snug">{trait.description}</p>
               </div>
@@ -254,14 +258,16 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
         </section>
 
         <section className="bg-[#0B0E1A] border border-[#27314F] p-3.5 space-y-2">
-          <h3 className="text-xs font-mono font-bold text-yellow-300">
-            🍳 GOLDEN SPATULA SPECIAL CRAFTS
+          <h3 className="text-xs font-mono font-bold text-yellow-300 inline-flex items-center gap-1.5">
+            <ChessItemPixelIcon itemId="driver_key" size={16} />
+            <span>DRIVER KEY SPECIAL FORGES</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {CHESS_COMPLETED_ITEMS.filter((i) => i.isSpatulaCraft).map((item) => (
+            {CHESS_COMPLETED_ITEMS.filter((i) => i.isKeyCraft).map((item) => (
               <div key={item.id} className="bg-amber-950/25 border border-amber-500/40 p-2 space-y-1">
-                <div className="text-xs font-bold text-amber-200">
-                  {item.icon} {item.name}
+                <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                  <ChessItemPixelIcon itemId={item.id} size={16} />
+                  <span className="truncate">{item.thName}</span>
                 </div>
                 <div className="text-[10px] text-slate-300 leading-snug">{item.desc}</div>
               </div>

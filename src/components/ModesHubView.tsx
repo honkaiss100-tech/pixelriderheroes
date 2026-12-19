@@ -127,7 +127,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
       num: '02',
       title: 'Rider Chess',
       thTitle: 'ออโต้แบตเทิล',
-      summary: 'จัดหมากไรเดอร์บนกระดาน 6 เหลี่ยม ผสมดาว 1★→3★ เปิด Synergy และคราฟต์ Golden Spatula',
+      summary: 'จัดหมากไรเดอร์บนกระดาน 6 เหลี่ยม ผสมดาว 1★→3★ เปิด Synergy และหลอม Driver Key',
       rewardItems: ['gem', 'gold', 'coreCrystal', 'chessPoints', 'commanderExp'],
       statusText:
         (save.riderChess?.matchesPlayed || 0) > 0

@@ -116,19 +116,19 @@
   }
 
   .chess-bench-bar {
-    height: 46px !important;
+    height: 40px !important;
   }
 
   .chess-shop-dock {
-    height: 68px !important;
+    height: 62px !important;
   }
 
   .chess-shop-controls {
-    width: 146px !important;
+    width: 120px !important;
   }
 
   .chess-side-panel {
-    width: 132px !important;
+    width: 124px !important;
   }
 }
 

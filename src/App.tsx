@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, BookOpen, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { Backpack, BookOpen, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { isFirestoreOfflineError } from './firebase';
 import { AuthModal } from './components/AuthModal';
@@ -236,6 +236,7 @@ export default function App() {
   const [initialSummonBanner, setInitialSummonBanner] = useState<WishBannerId>('MYTHIC');
   const [activeModeBattle, setActiveModeBattle] = useState<ModeBattleConfig | null>(null);
   const [showMoreModal, setShowMoreModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showMythicEventModal, setShowMythicEventModal] = useState(false);
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   const [showMoreGuide, setShowMoreGuide] = useState(false);
@@ -1639,6 +1640,7 @@ export default function App() {
   const isOverlayOpen =
     activePanel !== 'BATTLE' ||
     showMoreModal ||
+    showSettingsModal ||
     showMythicEventModal ||
     showRedeemModal ||
     showMutekiHenshin ||
@@ -2430,80 +2432,19 @@ export default function App() {
                 <span className="font-mono text-amber-300">REDEEM</span>
               </button>
 
-              <PWAInstallButton variant="menu" />
-
-              <button
-                onClick={() => {
-                  soundFx.tap();
-                  setShowMoreGuide((v) => !v);
-                }}
-                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-slate-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-emerald-300" />
-                  <span>วิธีเล่นเต็มจอบน iPad / iPhone Safari</span>
-                </span>
-                <span className="font-mono text-slate-400">{showMoreGuide ? 'HIDE' : 'VIEW'}</span>
-              </button>
-
-              {showMoreGuide && (
-                <div className="bg-[#0B0D16] border border-[#2A334D] p-3 text-xs text-slate-300 space-y-1 leading-relaxed">
-                  <p>• เปิดผ่าน Safari แล้วกดปุ่ม Share → เลือก <strong className="text-amber-300">Add to Home Screen</strong></p>
-                  <p>• ข้อมูลเซฟเกมจะถูกเก็บในเครื่องอัตโนมัติ (Local Save) เล่นต่อได้ทันทีทุกเมื่อ</p>
-                </div>
-              )}
-
               <button
                 onClick={() => {
                   soundFx.tap();
                   setShowMoreModal(false);
-                  setShowSoundSettings(true);
+                  setShowSettingsModal(true);
                 }}
-                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <SlidersHorizontal className="w-4 h-4 text-[#D8FF00]" />
-                  <span>ตั้งค่าเสียง (Sound Settings · ลด/เพิ่มทุกเสียง)</span>
-                </span>
-                <span className="font-mono text-[#D8FF00]">
-                  {effectiveSoundSettings.masterEnabled
-                    ? `${Math.round(effectiveSoundSettings.masterVolume * 100)}%`
-                    : 'MUTED'}
-                </span>
-              </button>
-
-              <button
-                onClick={() => {
-                  soundFx.tap();
-                  setShowMoreModal(false);
-                  setShowGraphicsSettings(true);
-                }}
-                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-sky-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#1D243B] to-[#242048] hover:brightness-110 text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
-                  <MonitorSmartphone className="w-4 h-4 text-cyan-300 shrink-0" />
-                  <span className="truncate">ตั้งค่ากราฟิก & ความลื่นไหล</span>
+                  <Settings className="w-4 h-4 text-[#D8FF00] shrink-0" />
+                  <span className="truncate">การตั้งค่า</span>
                 </span>
-                <span className="font-mono text-cyan-300 whitespace-nowrap shrink-0 tabular-nums">
-                  {getQualityLabelThai(effectiveGraphicsSettings.quality)} · {effectiveGraphicsSettings.fpsCap} FPS
-                </span>
-              </button>
-
-              <button
-                onClick={() => {
-                  soundFx.tap();
-                  setShowMoreModal(false);
-                  setShowAuthModal(true);
-                }}
-                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-cyan-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#D8FF00]" />
-                  <span>บัญชีผู้บัญชาการ ({authSession.mode === 'FIREBASE' ? authSession.displayName : 'Guest'})</span>
-                </span>
-                <span className="font-mono text-emerald-300">
-                  {authSession.mode === 'FIREBASE' && authSession.emailVerified ? 'CLOUD' : 'ACCOUNT'}
-                </span>
+                <span className="font-mono text-[#D8FF00] shrink-0">SETTINGS</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#252C42]">
@@ -2543,6 +2484,127 @@ export default function App() {
                     ยืนยันเริ่มเกมใหม่!
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SETTINGS MODAL (Consolidated from MORE MENU) */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pl-safe pr-safe">
+          <div className="w-full max-w-md max-h-[94dvh] flex flex-col bg-[#121424] pixel-frame-gold overflow-hidden">
+            <div className="compact-modal-header px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between shrink-0 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Settings className="w-4 h-4 text-[#D8FF00] shrink-0" />
+                <span
+                  className="text-sm font-bold text-amber-300 tracking-wider truncate"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  การตั้งค่า · SETTINGS
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setShowSettingsModal(false);
+                }}
+                className="min-h-[34px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>ปิด</span>
+              </button>
+            </div>
+
+            <div className="compact-modal-body p-4 space-y-2.5 overflow-y-auto">
+              <PWAInstallButton variant="menu" />
+
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setShowMoreGuide((v) => !v);
+                }}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-slate-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Smartphone className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span className="truncate">วิธีเล่นเต็มจอบน iPad / iPhone Safari</span>
+                </span>
+                <span className="font-mono text-slate-400 shrink-0">{showMoreGuide ? 'HIDE' : 'VIEW'}</span>
+              </button>
+
+              {showMoreGuide && (
+                <div className="bg-[#0B0D16] border border-[#2A334D] p-3 text-xs text-slate-300 space-y-1 leading-relaxed">
+                  <p>• เปิดผ่าน Safari แล้วกดปุ่ม Share → เลือก <strong className="text-amber-300">Add to Home Screen</strong></p>
+                  <p>• ข้อมูลเซฟเกมจะถูกเก็บในเครื่องอัตโนมัติ (Local Save) เล่นต่อได้ทันทีทุกเมื่อ</p>
+                </div>
+              )}
+
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setShowSettingsModal(false);
+                  setShowSoundSettings(true);
+                }}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <SlidersHorizontal className="w-4 h-4 text-[#D8FF00] shrink-0" />
+                  <span className="truncate">ตั้งค่าเสียง (Sound Settings · ลด/เพิ่มทุกเสียง)</span>
+                </span>
+                <span className="font-mono text-[#D8FF00] whitespace-nowrap shrink-0 tabular-nums">
+                  {effectiveSoundSettings.masterEnabled
+                    ? `${Math.round(effectiveSoundSettings.masterVolume * 100)}%`
+                    : 'MUTED'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setShowSettingsModal(false);
+                  setShowGraphicsSettings(true);
+                }}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-sky-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <MonitorSmartphone className="w-4 h-4 text-cyan-300 shrink-0" />
+                  <span className="truncate">ตั้งค่ากราฟิก & ความลื่นไหล</span>
+                </span>
+                <span className="font-mono text-cyan-300 whitespace-nowrap shrink-0 tabular-nums">
+                  {getQualityLabelThai(effectiveGraphicsSettings.quality)} · {effectiveGraphicsSettings.fpsCap} FPS
+                </span>
+              </button>
+
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setShowSettingsModal(false);
+                  setShowAuthModal(true);
+                }}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-cyan-200 text-xs font-bold pixel-btn flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Users className="w-4 h-4 text-[#D8FF00] shrink-0" />
+                  <span className="truncate">บัญชีผู้บัญชาการ ({authSession.mode === 'FIREBASE' ? authSession.displayName : 'Guest'})</span>
+                </span>
+                <span className="font-mono text-emerald-300 shrink-0">
+                  {authSession.mode === 'FIREBASE' && authSession.emailVerified ? 'CLOUD' : 'ACCOUNT'}
+                </span>
+              </button>
+
+              <div className="pt-2 border-t border-[#252C42]">
+                <button
+                  onClick={() => {
+                    soundFx.tap();
+                    setShowSettingsModal(false);
+                    setShowMoreModal(true);
+                  }}
+                  className="compact-modal-btn w-full min-h-[42px] px-3 py-2 bg-[#23273A] hover:bg-[#2E344D] text-slate-200 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <MoreHorizontal className="w-3.5 h-3.5 text-sky-300" />
+                  <span>กลับเมนูเพิ่มเติม</span>
+                </button>
               </div>
             </div>
           </div>

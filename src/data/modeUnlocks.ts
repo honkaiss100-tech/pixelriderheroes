@@ -46,9 +46,9 @@ export const MODE_UNLOCKS: ModeUnlockDefinition[] = [
     order: 2,
     requiredLevel: 1,
     title: 'Rider Chess',
-    thTitle: 'ไรเดอร์เชส (TFT / Golden Spatula)',
+    thTitle: 'ไรเดอร์เชส (วางหมากออโต้แบตเทิล)',
     unlockHeadline: 'ปลดล็อกโหมดใหม่: Rider Chess!',
-    unlockSummary: 'ศึกวางหมาก Auto-Battler สไตล์ TFT / Golden Spatula! ซื้อไรเดอร์ ผสมดาว 1★→3★ เปิด Synergy คราฟต์ Golden Spatula และลุยกระดาน 8 ผู้เล่น',
+    unlockSummary: 'ศึกวางหมาก Auto-Battler พิกเซล! ซื้อไรเดอร์ ผสมดาว 1★→3★ เปิด Synergy หลอม Driver Key และลุยกระดาน 8 ผู้เล่น',
     rewardGems: 80,
     tutorialSteps: [
       {
@@ -57,8 +57,8 @@ export const MODE_UNLOCKS: ModeUnlockDefinition[] = [
         highlightHint: 'คลิกตัวละครบนม้านั่งแล้ววางบนกระดานฝั่งเรา (3 แถวล่าง) แนวหน้าวางแถวบนสุดของฝั่งเรา ตัวตีไกลวางแถวหลัง',
       },
       {
-        title: '2/2 · ดอกเบี้ย +5G, Augment และ Golden Spatula',
-        body: 'ทุก 10 Gold ที่เก็บไว้จะได้ดอกเบี้ย +1 Gold/เทิร์น (สูงสุด +5) เลือก Augment เสริมแกร่งในด่าน 2-1, 3-1, 4-1 และรวมชิ้นส่วนไอเทมกับ Golden Spatula เพื่อสร้างตรา Trait หรือ Tactician Crown (+1 จำนวนทีม)!',
+        title: '2/2 · ดอกเบี้ย +5G, ชิปโอเวอร์คล็อก และ Driver Key',
+        body: 'ทุก 10 Gold ที่เก็บไว้จะได้ดอกเบี้ย +1 Gold/รอบ (สูงสุด +5) เลือกชิปโอเวอร์คล็อกเสริมแกร่งในด่าน 2-1, 3-1, 4-1 และรวมชิ้นส่วนอุปกรณ์กับ Driver Key เพื่อหลอมตรา Trait หรือเข็มขัดจอมทัพ (+1 ช่องทีม)!',
         highlightHint: 'กดจบการสอนเพื่อรับ +80 Gems แล้วเปิดกระดาน Rider Chess ได้เลยทันที!',
       },
     ],
