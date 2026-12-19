@@ -11,6 +11,7 @@ import {
 } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
+import { ItemAmount, ItemIcon } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
 
 interface CrisisViewProps {
@@ -71,7 +72,7 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
     const dropped = Math.random() < dropChance ? createEquipmentByRarity(rolledRarity) : null;
 
     const cmdExpGain = Math.round(
-      (tier === 'EXTREME' ? 360 : tier === 'HARD' ? 280 : 220) * (mult > 2 ? 2 : 1)
+      (tier === 'EXTREME' ? 160 : tier === 'HARD' ? 115 : 80) * (mult > 2 ? 1.5 : 1)
     );
 
     onUpdateSave((prev) => {
@@ -131,7 +132,6 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
       backgroundImage: mission.backgroundImage,
       enemies: scaledEnemies,
       startEnergyBonus: mission.category === 'SKILL_TRIAL' ? 30 : 0,
-      stressMult: mission.id === 'crisis-story-2' ? 1.25 : 1,
       heroAtkModPct: mission.id === 'crisis-story-2' ? 10 : 0,
       onCancel: () => {},
       onFinish: ({ outcome }) => {
@@ -149,41 +149,39 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className="bg-[#0B0E1A]/95 border border-orange-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-orange-300 uppercase">
-            MODE 02 · STORY &amp; RESOURCE FARMING OPERATIONS
+          <div className="text-[11px] font-mono text-orange-300/90">
+            01 · ภารกิจเนื้อเรื่องและฟาร์มวัสดุ
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             <Swords className="w-5 h-5 text-orange-400" />
-            <span>RIDER CRISIS · ภารกิจวิกฤต</span>
+            <span>Rider Crisis</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className="bg-[#13182E] border border-white/15 px-2.5 py-1.5">
-            Core: <strong className="text-cyan-300">{save.materials.coreCrystal}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-white/15 px-2.5 py-1.5">
-            Skill Mod: <strong className="text-amber-300">{save.materials.skillModule}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-white/15 px-2.5 py-1.5">
-            Alloy: <strong className="text-emerald-300">{save.materials.gearAlloy}</strong>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
+          <ItemAmount id="coreCrystal" amount={save.materials.coreCrystal} showLabel size={18} />
+          <ItemAmount id="skillModule" amount={save.materials.skillModule} showLabel size={18} />
+          <ItemAmount id="gearAlloy" amount={save.materials.gearAlloy} showLabel size={18} />
         </div>
       </section>
 
       {notice && (
-        <div className="bg-emerald-950/90 border border-emerald-400 px-3.5 py-2 text-xs font-mono text-emerald-200">
+        <div className="bg-emerald-950/85 border border-emerald-500/50 px-3.5 py-2 text-xs font-mono text-emerald-200">
           {notice}
         </div>
       )}
 
       {/* Difficulty & Category Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0B0E1A] p-2 border border-[#28314D]">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <div className="flex flex-wrap gap-1">
           {CATEGORIES.map((c) => {
             const Icon = c.icon;
+            const active = catFilter === c.id;
             return (
               <button
                 key={c.id}
@@ -191,8 +189,10 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
                   soundFx.tap();
                   setCatFilter(c.id);
                 }}
-                className={`min-h-[36px] px-3 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                  catFilter === c.id ? 'bg-[#D9B675] text-[#090B14] font-bold' : 'bg-[#14192E] text-slate-300 hover:text-white'
+                className={`min-h-[34px] px-3 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#D9B675] text-[#090B14] font-bold'
+                    : 'bg-[#12172A] text-slate-300 hover:bg-[#19203A] hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -202,7 +202,7 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
           })}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1 bg-[#0B0E1A] p-1 border border-white/10">
           {(['NORMAL', 'HARD', 'EXTREME'] as DifficultyTier[]).map((d) => (
             <button
               key={d}
@@ -210,8 +210,8 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
                 soundFx.tap();
                 setDifficulty(d);
               }}
-              className={`min-h-[36px] px-3 text-xs font-mono font-bold border cursor-pointer ${
-                difficulty === d ? DIFFICULTY_META[d].badge : 'bg-[#12172A] border-white/10 text-slate-400'
+              className={`min-h-[30px] px-3 text-xs font-mono font-bold transition-colors cursor-pointer ${
+                difficulty === d ? DIFFICULTY_META[d].badge : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               {DIFFICULTY_META[d].label}
@@ -221,59 +221,73 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
       </div>
 
       {/* Mission Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {missions.map((m) => {
           const rec = Math.round(m.recommendedPower * diffMeta.statMult);
           const isCleared = (save.crisis.cleared[m.id] || []).includes(difficulty);
+          const rewardGold = Math.round(m.rewards.gold * diffMeta.rewardMult);
+          const rewardExp = Math.round(m.rewards.exp * diffMeta.rewardMult);
+          const rewardCore = Math.round(m.rewards.coreCrystal * diffMeta.rewardMult);
+          const rewardSkill = Math.round(m.rewards.skillModule * diffMeta.rewardMult);
+          const rewardAlloy = Math.round(m.rewards.gearAlloy * diffMeta.rewardMult);
           return (
-            <div key={m.id} className="bg-[#0B0E1A] border border-[#28314D] overflow-hidden flex flex-col justify-between">
+            <div key={m.id} className="bg-[#0B0E1A] border border-white/12 overflow-hidden flex flex-col justify-between">
               <div>
                 <div className="relative h-24 bg-black border-b border-white/10 overflow-hidden">
                   <img src={m.backgroundImage} alt={m.name} className="w-full h-full object-cover pixelated opacity-80" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E1A] via-[#0B0E1A]/40 to-transparent" />
-                  <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-mono text-orange-300">{m.code} · {m.category}</span>
-                      <h3 className="text-sm font-bold text-white">{m.name}</h3>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E1A] via-[#0B0E1A]/45 to-transparent" />
+                  <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-mono text-orange-300/90">
+                        {m.code} · {m.category}
+                      </span>
+                      <h3 className="text-sm font-bold text-white truncate">{m.name}</h3>
                     </div>
                     {isCleared && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-300 bg-emerald-950/90 border border-emerald-500/60 px-2 py-0.5">
-                        <CheckCircle2 className="w-3 h-3" /> CLEARED
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-300 shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> เคลียร์แล้ว
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="p-3.5 space-y-2">
+                <div className="p-3.5 space-y-2.5">
                   <p className="text-xs text-slate-300 leading-relaxed">{m.description}</p>
                   {m.specialCondition && (
-                    <div className="bg-[#18132E] border border-violet-500/40 px-2.5 py-1.5 text-[11px] text-violet-200">
+                    <div className="text-[11px] text-violet-200/95 bg-violet-950/35 px-2.5 py-1.5 border border-violet-500/25">
                       เงื่อนไขพิเศษ: {m.specialCondition}
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1">
-                    <span className={teamPower >= rec ? 'text-emerald-300' : 'text-rose-300'}>
-                      REC PWR: {rec.toLocaleString()}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1.5 border-t border-white/8">
+                    <span className={`tabular-nums ${teamPower >= rec ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      พลังแนะนำ {rec.toLocaleString()}
                     </span>
-                    <span className="text-amber-300">
-                      +{Math.round(m.rewards.gold * diffMeta.rewardMult)}G · +{Math.round(m.rewards.exp * diffMeta.rewardMult)} EXP
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <ItemAmount id="gold" amount={rewardGold} prefix="+" size={15} />
+                      <ItemAmount id="exp" amount={rewardExp} prefix="+" size={15} />
+                      {rewardCore > 0 && <ItemAmount id="coreCrystal" amount={rewardCore} prefix="+" size={15} />}
+                      {rewardSkill > 0 && <ItemAmount id="skillModule" amount={rewardSkill} prefix="+" size={15} />}
+                      {rewardAlloy > 0 && <ItemAmount id="gearAlloy" amount={rewardAlloy} prefix="+" size={15} />}
+                      {(m.category === 'EQUIPMENT' || m.rewards.equipDropChance >= 0.5) && (
+                        <ItemIcon id="relic" size={16} />
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="p-3 pt-0 flex flex-wrap items-center gap-2">
+              <div className="p-3.5 pt-0 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => handleFight(m)}
-                  className="flex-1 min-h-[40px] px-3 bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white text-xs font-bold pixel-btn cursor-pointer"
+                  className="flex-1 min-h-[40px] px-3 bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white text-xs font-bold cursor-pointer"
                 >
                   {hasTeam ? `เข้าต่อสู้ (${diffMeta.label})` : 'จัดทีมก่อนสู้'}
                 </button>
                 {isCleared && (
                   <button
                     onClick={() => handleRepeatFarm(m)}
-                    className="min-h-[40px] px-3 bg-[#1A2544] hover:bg-[#23325C] border border-cyan-400/50 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] px-3 bg-[#16213B] hover:bg-[#1E2C4E] border border-cyan-400/40 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Repeat className="w-3.5 h-3.5" />
                     <span>Auto Farm ×3</span>

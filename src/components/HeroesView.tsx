@@ -6,7 +6,6 @@ import {
   Film,
   Flame,
   ImagePlus,
-  Layers,
   Lock,
   Play,
   RotateCcw,
@@ -29,7 +28,7 @@ import {
   scoreRelicItem,
 } from '../data/relics';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
-import { AnimState, EquipSlot, EquipmentItem, PlayerSaveState, Rarity, RiderFormMode, SpriteMode } from '../types/game';
+import { AnimState, EquipSlot, EquipmentItem, PlayerSaveState, Rarity, RiderFormMode, RiderRole, SpriteMode } from '../types/game';
 import { computeHeroStats, expNeededForLevel, RARITY_COLORS } from '../utils/gameLogic';
 import { evaluateMutekiUnlock, MUTEKI_ASSETS } from '../utils/mutekiUnlock';
 import { generateSpriteSheetPreview } from '../utils/pixelSpriteRenderer';
@@ -39,6 +38,7 @@ import { OOO_VFX_CATALOG, OooVfxKind } from './OooImpactVfx';
 import { RelicIcon } from './RelicIcon';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 import { BuffIcon } from './BuffIcon';
+import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, resolveRiderBuffProfile } from '../data/buffSystem';
 import { getActiveSkillApCost, getBasicSkillApGain } from '../utils/combatBuffEngine';
 
@@ -104,6 +104,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   const [selectedId, setSelectedId] = useState<string>('PR-001');
   const [activeTab, setActiveTab] = useState<HsrHeroTab>('DETAILS');
   const [rarityFilter, setRarityFilter] = useState<'ALL' | Rarity>('ALL');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | RiderRole>('ALL');
   const [spriteMode, setSpriteMode] = useState<SpriteMode>('BATTLE');
   const [animState, setAnimState] = useState<AnimState>('IDLE');
   const [showSpriteSheet, setShowSpriteSheet] = useState(false);
@@ -122,9 +123,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   }, [focusHeroId, onConsumeFocusHero]);
 
   const filteredChars = useMemo(() => {
-    if (rarityFilter === 'ALL') return CHARACTERS;
-    return CHARACTERS.filter((c) => c.rarity === rarityFilter);
-  }, [rarityFilter]);
+    return CHARACTERS.filter((c) => {
+      if (rarityFilter !== 'ALL' && c.rarity !== rarityFilter) return false;
+      if (roleFilter !== 'ALL' && c.role !== roleFilter) return false;
+      return true;
+    });
+  }, [rarityFilter, roleFilter]);
 
   const selectedChar = CHARACTER_MAP[selectedId] || CHARACTERS[0];
   const progress = save.heroes[selectedChar.id];
@@ -199,8 +203,30 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-mono tabular-nums text-slate-300">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {RIDER_ROLES.map((role) => {
+              const meta = ROLE_META[role];
+              const active = roleFilter === role;
+              return (
+                <button
+                  key={role}
+                  onClick={() => {
+                    soundFx.tap();
+                    setRoleFilter((prev) => (prev === role ? 'ALL' : role));
+                  }}
+                  title={meta.descTh}
+                  className={`min-h-[34px] px-2.5 text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border inline-flex items-center gap-1.5 ${
+                    active
+                      ? meta.activeBtnClass
+                      : 'bg-[#13182B] text-slate-300 border-[#28314D] hover:border-white/40'
+                  }`}
+                >
+                  <RoleIcon role={role} size={15} glow={active} />
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+            <span className="text-xs font-mono tabular-nums text-slate-300 ml-1">
               DATA BANK: <strong className="text-[#D9B675]">{unlockedCount}/{CHARACTERS.length}</strong>
             </span>
           </div>
@@ -234,15 +260,20 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     {p.unlocked ? `L${p.level}` : <Lock className="w-2.5 h-2.5 inline" />}
                   </span>
                 </div>
-                <PixelSprite
-                  character={char}
-                  mode="FULL_BODY"
-                  anim="IDLE"
-                  size={48}
-                  formMode={p.formUnlocked && p.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
-                  customImageUrl={p.customFullBodyImage}
-                  className={!p.unlocked ? 'grayscale contrast-75' : ''}
-                />
+                <div className="relative">
+                  <PixelSprite
+                    character={char}
+                    mode="FULL_BODY"
+                    anim="IDLE"
+                    size={48}
+                    formMode={p.formUnlocked && p.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
+                    customImageUrl={p.customFullBodyImage}
+                    className={!p.unlocked ? 'grayscale contrast-75' : ''}
+                  />
+                  <span className="absolute -bottom-0.5 -right-1.5 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
+                    <RoleIcon role={char.role} size={13} glow={false} />
+                  </span>
+                </div>
                 <div className="text-[10px] font-semibold text-[#F1EDE4] truncate w-full text-center mt-0.5">
                   {char.name}
                 </div>
@@ -295,8 +326,9 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 <div className="text-[10px] font-mono tracking-widest text-[#D9B675] uppercase flex flex-wrap items-center gap-1.5">
                   <span>
                     {selectedChar.codexIndex > 20 ? `RIDER #${selectedChar.codexIndex}` : `HEISEI #${String(selectedChar.codexIndex).padStart(2, '0')}`} ·{' '}
-                    {selectedChar.id} · PATH OF {selectedChar.role.toUpperCase()}
+                    {selectedChar.id}
                   </span>
+                  <RoleBadge role={selectedChar.role} size="sm" />
                   {selectedChar.rarity === 'SECRET' ? (
                     <span className="px-1.5 py-0.5 bg-gradient-to-r from-amber-500/30 to-fuchsia-500/30 border border-amber-300/80 text-amber-200 font-bold text-[9px]">
                       SECRET EXCLUSIVE
@@ -820,12 +852,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             </div>
           )}
 
-          {/* TAB 2: TRACES & CZN TACTICAL CARDS */}
+          {/* TAB 2: TRACES & SKILLS */}
           {activeTab === 'TRACES' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between border-b border-[#252D46] pb-2">
                 <h3 className="text-sm font-bold text-[#FDE68A] tracking-wider uppercase" style={{ fontFamily: 'var(--font-display)' }}>
-                  Traces &amp; Chaos Cards
+                  Traces &amp; Skills
                 </h3>
                 {progress.unlocked && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -855,7 +887,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 )}
               </div>
 
-              {/* 4 CZN Tactical Cards + Unique / Chaos Epiphany Passive */}
+              {/* Combat Skills & Passive */}
               <div className="space-y-2 text-xs">
                 <div className="bg-[#0B0E1A] border-l-4 border-slate-400 p-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -887,33 +919,13 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                             apCost >= 2 ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'bg-[#1B2238] text-emerald-300'
                           }`}
                         >
-                          {apCost} AP ·{' '}
-                          {effectiveSkills.activeSkill.target.includes('TEAM')
-                            ? '-25% Stress'
-                            : `+${effectiveSkills.activeSkill.energyGain ?? 35} EN${
-                                effectiveSkills.activeSkill.stressDelta ? ` · +${effectiveSkills.activeSkill.stressDelta}% Stress` : ''
-                              }`}
+                          {apCost} AP · +{effectiveSkills.activeSkill.energyGain ?? 35} Energy
                         </span>
                       );
                     })()}
                   </div>
                   <p className="mt-1 text-slate-400">{effectiveSkills.activeSkill.description}</p>
                 </div>
-
-                {effectiveSkills.calmSkill && (
-                  <div className="bg-[#0E0C1D] border-l-4 border-violet-400 p-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-violet-300 inline-flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Chaos Calm · {effectiveSkills.calmSkill.name}</span>
-                      </span>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 bg-violet-500/20 text-violet-200 shrink-0">
-                        1 AP · -35% Stress
-                      </span>
-                    </div>
-                    <p className="mt-1 text-slate-300">{effectiveSkills.calmSkill.description}</p>
-                  </div>
-                )}
 
                 <div className="bg-gradient-to-r from-[#23192D] to-[#0B0E1A] border-l-4 border-amber-400 p-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -960,21 +972,6 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     </span>
                   </div>
                 )}
-
-                <div className="bg-[#120F24] border border-violet-500/40 p-2.5 text-[11px] text-violet-200 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-violet-300 shrink-0" />
-                  <span>
-                    {selectedChar.id === 'PR-020M' ? (
-                      <>
-                        <strong>Hyper Epiphany (No Continues!):</strong> เมื่อ Stress แตะ 100% จะเข้าสู่ Hyper Epiphany ทันที 100% (ไร้ Mental Breakdown!)
-                      </>
-                    ) : (
-                      <>
-                        <strong>Chaos Epiphany System:</strong> เมื่อ Stress แตะ 100% มีโอกาส 70% เข้าสู่ Epiphany (+30% ATK &amp; +40 Energy)
-                      </>
-                    )}
-                  </span>
-                </div>
 
                 {/* 6-Category Buff System Loadout */}
                 {(() => {

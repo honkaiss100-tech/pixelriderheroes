@@ -9,6 +9,7 @@ import { FriendsAndProfileModal, FriendsProfileTab } from './components/FriendsA
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
 import { HeroesView } from './components/HeroesView';
 import { InventoryView } from './components/InventoryView';
+import { ItemIcon } from './components/ItemIcon';
 import { LandscapeGuard } from './components/LandscapeGuard';
 import { ModeBattleConfig, ModeBattleModal, RivalRiderEnemy } from './components/ModeBattleModal';
 import { ModesHubView } from './components/ModesHubView';
@@ -18,6 +19,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { OnlineLeaderboardModal } from './components/OnlineLeaderboardModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RedeemCodeModal } from './components/RedeemCodeModal';
+import { RiderGemFarmingModal } from './components/RiderGemFarmingModal';
 import { SceneTransition, SceneTransitionConfig, SceneTransitionVariant } from './components/SceneTransition';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
 import { getRookieRoadmap, GuideTargetPanel, StarterGuideModal } from './components/StarterGuideModal';
@@ -65,6 +67,17 @@ import {
   persistSaveState,
   rollGachaPull,
 } from './utils/gameLogic';
+import {
+  advancePatrolProgress,
+  CAPSULE_EXCHANGE_AMOUNT,
+  CAPSULE_EXCHANGE_DAILY_LIMIT,
+  CAPSULE_EXCHANGE_GEM_COST,
+  executeSingleInstantPatrol,
+  getTodayDateKey,
+  ITEM_ICON_CAPSULE,
+  ITEM_ICON_GEM,
+  normalizePatrolState,
+} from './utils/patrolFarming';
 import {
   completeGoogleRedirectResult,
   getSavedGuestPreference,
@@ -239,6 +252,9 @@ export default function App() {
   const [showFriendsProfileModal, setShowFriendsProfileModal] = useState(false);
   const [friendsProfileTab, setFriendsProfileTab] = useState<FriendsProfileTab>('FRIENDS');
   const [pendingFriendRequestCount, setPendingFriendRequestCount] = useState(0);
+  const [showPatrolModal, setShowPatrolModal] = useState(false);
+  const [patrolNowTs, setPatrolNowTs] = useState(() => Date.now());
+  const offlinePatrolKeyRef = React.useRef<string>('');
   const autoShownWelcomeRef = React.useRef(false);
   const [focusHeroId, setFocusHeroId] = useState<string | null>(null);
   const [sceneTransition, setSceneTransition] = useState<SceneTransitionConfig | null>(null);
@@ -355,10 +371,119 @@ export default function App() {
 
   const commanderProgress = getCommanderProgress(save);
   const commanderLevel = commanderProgress.level;
+  const patrolState = normalizePatrolState(save.patrol, commanderLevel, patrolNowTs);
   const rookieRoadmap = getRookieRoadmap(save);
   const modeTut = save.modeTutorials;
   const isModeAlertOpen = Boolean(modeTut?.activeMode && modeTut.phase === 'ALERT_UNLOCK');
   const isModeGuideLocked = Boolean(modeTut?.activeMode && modeTut.phase === 'GUIDE_INSIDE');
+
+  // Offline patrol catch-up once per account load
+  useEffect(() => {
+    if (screen !== 'GAME') return;
+    if (offlinePatrolKeyRef.current === activeStorageKey) return;
+    offlinePatrolKeyRef.current = activeStorageKey;
+    const now = Date.now();
+    const res = advancePatrolProgress(latestSaveRef.current, commanderLevel, now, {
+      markOfflineReport: true,
+    });
+    if (res.changed) {
+      setSave(res.nextSave);
+      if (res.runsExecuted > 0 && res.report) {
+        setShowPatrolModal(true);
+      }
+    }
+  }, [screen, activeStorageKey, commanderLevel]);
+
+  // Live 1s patrol ticker (capsule regen + completing patrol cycles without forcing full-app re-renders)
+  useEffect(() => {
+    if (screen !== 'GAME') return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const curSave = latestSaveRef.current;
+      const curCmdLv = getCommanderProgress(curSave).level;
+      const tick = advancePatrolProgress(curSave, curCmdLv, now, { markOfflineReport: false });
+      if (tick.changed) {
+        setSave(tick.nextSave);
+        setPatrolNowTs(now);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [screen]);
+
+  const handleSelectPatrolStage = (stageId: string) => {
+    const now = Date.now();
+    setSave((prev) => ({
+      ...prev,
+      patrol: {
+        ...normalizePatrolState(prev.patrol, getCommanderProgress(prev).level, now),
+        selectedStageId: stageId,
+      },
+    }));
+  };
+
+  const handleTogglePatrol = () => {
+    const now = Date.now();
+    setSave((prev) => {
+      const cur = normalizePatrolState(prev.patrol, getCommanderProgress(prev).level, now);
+      if (cur.isPatrolling) {
+        return {
+          ...prev,
+          patrol: { ...cur, isPatrolling: false, patrolStartedAt: null, lastPatrolTickAt: null },
+        };
+      }
+      const hasTeam = prev.teamIds.some((id) => Boolean(id && prev.heroes[id]?.unlocked));
+      if (!hasTeam || cur.energyCapsules <= 0) return prev;
+      return {
+        ...prev,
+        patrol: {
+          ...cur,
+          isPatrolling: true,
+          patrolStartedAt: now,
+          lastPatrolTickAt: now,
+        },
+      };
+    });
+  };
+
+  const handleExchangeCapsules = () => {
+    const now = Date.now();
+    setSave((prev) => {
+      const cur = normalizePatrolState(prev.patrol, getCommanderProgress(prev).level, now);
+      if (prev.gems < CAPSULE_EXCHANGE_GEM_COST) return prev;
+      if (cur.capsuleExchangesToday >= CAPSULE_EXCHANGE_DAILY_LIMIT) return prev;
+      return {
+        ...prev,
+        gems: prev.gems - CAPSULE_EXCHANGE_GEM_COST,
+        patrol: {
+          ...cur,
+          energyCapsules: cur.energyCapsules + CAPSULE_EXCHANGE_AMOUNT,
+          capsuleExchangesToday: cur.capsuleExchangesToday + 1,
+          lastExchangeDate: getTodayDateKey(now),
+        },
+      };
+    });
+  };
+
+  const handleRunSinglePatrol = () => {
+    const now = Date.now();
+    const res = executeSingleInstantPatrol(latestSaveRef.current, commanderLevel, now);
+    if (res.changed) {
+      setSave(res.nextSave);
+      setPatrolNowTs(now);
+    }
+    return res.report;
+  };
+
+  const handleDismissOfflineReport = () => {
+    const now = Date.now();
+    setSave((prev) => ({
+      ...prev,
+      patrol: {
+        ...normalizePatrolState(prev.patrol, getCommanderProgress(prev).level, now),
+        pendingOfflineReport: null,
+      },
+    }));
+  };
 
   useEffect(() => {
     if (screen !== 'GAME' || autoShownWelcomeRef.current) return;
@@ -1186,7 +1311,7 @@ export default function App() {
     droppedItem: EquipmentItem | null;
   }) => {
     const tbExpGain = Math.round(
-      (105 + payload.floorNumber * 20) * (payload.floorNumber % 3 === 0 ? 1.4 : 1)
+      (32 + payload.floorNumber * 6) * (payload.floorNumber % 3 === 0 ? 1.35 : 1)
     );
     setSave((prev) => ({
       ...prev,
@@ -1521,6 +1646,7 @@ export default function App() {
     showGraphicsSettings ||
     showOnlineLeaderboard ||
     showFriendsProfileModal ||
+    showPatrolModal ||
     activeModeBattle !== null ||
     isModeAlertOpen ||
     sceneTransition !== null;
@@ -1772,18 +1898,54 @@ export default function App() {
             <span className="battle-hud-label hidden sm:inline">CHEST</span>
           </button>
 
-          <div className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame px-1.5 md:px-2.5 flex items-center gap-1 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap">
+          <button
+            onClick={() => {
+              soundFx.tap();
+              setShowPatrolModal(true);
+            }}
+            title="ฟาร์มเจมไรเดอร์ (Rider Gem Farming · ลาดตระเวนซ้ำออฟไลน์)"
+            className={`battle-hud-btn relative h-6 md:h-8 bg-[#10263A] hover:bg-[#193A57] pixel-frame pl-1 md:pl-1.5 pr-0.5 md:pr-1 flex items-center gap-1 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap cursor-pointer ${
+              patrolState.isPatrolling ? 'ring-1 ring-emerald-400' : ''
+            }`}
+          >
+            <img
+              src={ITEM_ICON_CAPSULE}
+              alt="Energy Capsule"
+              className={`w-4 h-4 md:w-5 md:h-5 object-contain shrink-0 ${
+                patrolState.isPatrolling ? 'animate-pulse' : ''
+              }`}
+            />
+            <span className="text-emerald-300 font-bold">{patrolState.energyCapsules}</span>
+            <span className="hidden sm:inline text-slate-400 text-[9px] md:text-[10px]">
+              /{patrolState.maxEnergyCapsules}
+            </span>
+            {patrolState.isPatrolling && (
+              <span className="hidden lg:inline px-1 bg-emerald-500/25 border border-emerald-400/70 text-emerald-200 text-[8.5px] font-bold">
+                SYNC {Math.floor(patrolState.syncPct)}%
+              </span>
+            )}
+            <span className="battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-emerald-600 hover:bg-emerald-500 text-white pixel-btn flex items-center justify-center">
+              <Plus className="w-2.5 h-2.5 md:w-3 md:h-3" />
+            </span>
+          </button>
+
+          <div className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame px-1.5 md:px-2 flex items-center gap-1 md:gap-1.5 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap">
+            <ItemIcon id="gold" size={16} />
             <span className="text-amber-300 font-bold">{save.gold.toLocaleString()}</span>
-            <span className="text-slate-400 text-[9px] md:text-[10px]">G</span>
           </div>
 
-          <div className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame pl-1.5 md:pl-2 pr-0.5 md:pr-1 flex items-center gap-1 md:gap-1.5 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap">
+          <div className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame pl-1 md:pl-1.5 pr-0.5 md:pr-1 flex items-center gap-1 md:gap-1.5 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap">
+            <img
+              src={ITEM_ICON_GEM}
+              alt="Rider Gem"
+              className="w-4 h-4 md:w-5 md:h-5 object-contain shrink-0"
+            />
             <span className="text-sky-300 font-bold">{save.gems.toLocaleString()}</span>
-            <span className="text-slate-400 text-[9px] md:text-[10px]">GEM</span>
+            <span className="hidden sm:inline text-slate-400 text-[9px] md:text-[10px]">GEM</span>
             <button
               onClick={() => handleOpenPanel('SUMMON')}
               aria-label="Open Summon"
-              className="battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-emerald-600 hover:bg-emerald-500 text-white pixel-btn flex items-center justify-center cursor-pointer"
+              className="battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-sky-600 hover:bg-sky-500 text-white pixel-btn flex items-center justify-center cursor-pointer"
             >
               <Plus className="w-2.5 h-2.5 md:w-3 md:h-3" />
             </button>
@@ -1826,7 +1988,7 @@ export default function App() {
               onBlur={isInfiniteBtn ? () => setHoverInfiniteBtn(false) : undefined}
               title={
                 isInfiniteBtn
-                  ? `Infinite Mode · ชั้น ${save.infiniteFloor} (Best FL ${save.infiniteBestFloor || 0}) · บอสทุก 3 ชั้น · สุ่ม Chaos Anomaly · แพ้รีเซ็ตชั้น 1`
+                  ? `Infinite Mode · ชั้น ${save.infiniteFloor} (Best FL ${save.infiniteBestFloor || 0}) · บอสทุก 3 ชั้น · แพ้รีเซ็ตชั้น 1`
                   : undefined
               }
               className={`relative p-1 flex flex-col items-center justify-center gap-0.5 shrink-0 pixel-btn battle-nav-btn ${
@@ -1919,9 +2081,6 @@ export default function App() {
               <li>
                 • <strong className="text-rose-300">บอสทุก 3 ชั้น:</strong>{' '}
                 {infiniteBossIn === 0 ? 'ชั้นนี้คือชั้นบอส!' : `อีก ${infiniteBossIn} ชั้นพบบอส`}
-              </li>
-              <li>
-                • <strong className="text-violet-300">Chaos Anomaly:</strong> สุ่มกติกา/บัฟพิเศษประจำชั้น
               </li>
               <li>
                 • <strong className="text-amber-300">รางวัล:</strong> Trailblaze EXP · Hero EXP · Gold · Gems (ไม่ดรอป Relic)
@@ -2042,12 +2201,14 @@ export default function App() {
                       <span className="hidden sm:block w-[1px] h-3.5 bg-white/15" />
                     </>
                   )}
-                  <span className="text-amber-300 font-bold">
-                    {save.gold.toLocaleString()} <span className="text-[9.5px] text-slate-400">G</span>
+                  <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                    <ItemIcon id="gold" size={15} />
+                    {save.gold.toLocaleString()}
                   </span>
                   <span className="w-[1px] h-3.5 bg-white/15" />
-                  <span className="text-sky-300 font-bold">
-                    {save.gems.toLocaleString()} <span className="text-[9.5px] text-slate-400">GEM</span>
+                  <span className="inline-flex items-center gap-1 text-sky-300 font-bold">
+                    <ItemIcon id="gem" size={15} />
+                    {save.gems.toLocaleString()}
                   </span>
                   {activePanel !== 'SUMMON' && !isModeGuideLocked && (
                     <button
@@ -2598,6 +2759,19 @@ export default function App() {
         }}
         onLaunchFriendlyDuel={handleLaunchFriendlyDuel}
         onPendingCountChange={setPendingFriendRequestCount}
+      />
+
+      {/* SEVEN KNIGHTS-INSPIRED RIDER GEM FARMING MODAL */}
+      <RiderGemFarmingModal
+        open={showPatrolModal}
+        save={save}
+        nowTs={patrolNowTs}
+        onClose={() => setShowPatrolModal(false)}
+        onSelectStage={handleSelectPatrolStage}
+        onTogglePatrol={handleTogglePatrol}
+        onExchangeCapsules={handleExchangeCapsules}
+        onRunSinglePatrol={handleRunSinglePatrol}
+        onDismissOfflineReport={handleDismissOfflineReport}
       />
 
       </div>

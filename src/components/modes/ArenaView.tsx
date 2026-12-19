@@ -22,6 +22,7 @@ import { PlayerSaveState, Rarity, RiderFormMode } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { getConflictingTeamHeroId, sanitizeTeamMutualExclusion } from '../../utils/mutekiUnlock';
 import { soundFx } from '../../utils/soundFx';
+import { ItemAmount } from '../ItemIcon';
 import { ModeBattleConfig, RivalRiderEnemy } from '../ModeBattleModal';
 import { PixelSprite } from '../PixelSprite';
 
@@ -181,7 +182,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             arenaPoints: prev.arenaPoints + ptsGain,
             gems: prev.gems + gemGain,
             totalBattlesWon: prev.totalBattlesWon + 1,
-            commanderExp: getEffectiveCommanderExp(prev) + 200,
+            commanderExp: getEffectiveCommanderExp(prev) + 80,
             inventory: relicDrop ? [relicDrop, ...prev.inventory] : prev.inventory,
             arena: {
               ...prev.arena,
@@ -293,28 +294,28 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className={`bg-[#0B0E1A]/95 border-2 ${activeCosmetic.borderClass} p-4 flex flex-wrap items-center justify-between gap-3`}>
+      <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-amber-300 uppercase">
-            MODE 06 · SEASON {save.arena.seasonNumber} PVP ARENA · [{activeCosmetic.badge}]
+          <div className="text-[11px] font-mono text-amber-300/90">
+            06 · สนามประลองซีซัน {save.arena.seasonNumber} · {activeCosmetic.badge}
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             <Trophy className="w-5 h-5 text-amber-400" />
-            <span>RIDER ARENA · สนามประลอง</span>
+            <span>Rider Arena</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className={`px-3 py-1.5 border font-bold ${league.color}`}>
-            {league.league} · {save.arena.rating} PTS
-          </div>
-          <div className="bg-[#13182E] border border-amber-500/40 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">ARENA PT</span>
-            <strong className="text-amber-300">{save.arenaPoints.toLocaleString()}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-white/15 px-3 py-1.5">
-            W/L: <strong className="text-emerald-300">{save.arena.wins}</strong>/{save.arena.losses}
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
+          <span className={`font-bold ${league.color.replace(/bg-\S+|border-\S+/g, '')}`}>
+            {league.league} · {save.arena.rating} pts
+          </span>
+          <ItemAmount id="arenaPoint" amount={save.arenaPoints} showLabel size={18} />
+          <span className="text-slate-400">
+            W/L <strong className="text-emerald-300">{save.arena.wins}</strong>/{save.arena.losses}
+          </span>
         </div>
       </section>
 

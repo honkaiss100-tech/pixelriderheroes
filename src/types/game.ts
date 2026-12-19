@@ -102,10 +102,8 @@ export interface SkillDefinition {
   energyCost?: number;
   apDelta?: number;
   energyGain?: number;
-  stressDelta?: number;
   enemyDefDownPct?: number;
   enemyDefDownTurns?: number;
-  epiphanyBonusDmgPct?: number;
   grantsSelfInvincibleTurns?: number;
   teamAtkBuffPercent?: number;
   teamAtkBuffTurns?: number;
@@ -178,6 +176,8 @@ export interface SkillDefinition {
   idleDropBoost?: boolean;
 }
 
+export type RiderRole = 'DPS' | 'Support' | 'Tank';
+
 export interface CharacterDefinition {
   id: string; // e.g. 'PR-001'
   codexIndex: number; // 1..31
@@ -185,7 +185,7 @@ export interface CharacterDefinition {
   title: string;
   rarity: Rarity;
   element: ElementType;
-  role: 'Vanguard' | 'Striker' | 'Guardian' | 'Arcanist';
+  role: RiderRole;
   isLimited?: boolean;
   secretExclusive?: boolean;
   preferredPositions?: Array<'Vanguard' | 'Center' | 'Rear'>;
@@ -198,12 +198,6 @@ export interface CharacterDefinition {
   basicSkill: SkillDefinition;
   activeSkill: SkillDefinition;
   ultimateSkill: SkillDefinition;
-  calmSkill?: {
-    name: string;
-    description: string;
-    energyBonusThresholdStress?: number;
-    energyBonusAmount?: number;
-  };
   passiveSkill?: {
     name: string;
     description: string;
@@ -279,13 +273,6 @@ export interface StageDefinition {
   backgroundImage: string;
   recommendedPower: number;
   isBossStage: boolean;
-  chaosAnomaly?: {
-    name: string;
-    description: string;
-    stressGainMult?: number;
-    heroSpdBonusPct?: number;
-    heroAtkBonusPct?: number;
-  };
   enemies: EnemyDefinition[];
   rewards: {
     exp: number;
@@ -365,7 +352,6 @@ export interface DimensionBlessing {
   critPct?: number;
   lifestealPct?: number;
   startEnergy?: number;
-  stressResistPct?: number;
 }
 
 export interface DimensionMapNode {
@@ -469,7 +455,7 @@ export type BaseBuildingId =
   | 'energyReactor'
   | 'dispatchCenter';
 
-export type ResearchTechId = 'atkBoost' | 'hpBoost' | 'defBoost' | 'spdBoost' | 'stressResist';
+export type ResearchTechId = 'atkBoost' | 'hpBoost' | 'defBoost' | 'spdBoost';
 
 export interface DispatchAssignment {
   uid: string;
@@ -582,6 +568,39 @@ export interface PlayerSaveState {
   arena: ArenaProgressState;
   mythicEvent?: MythicEventProgressState;
   riderChess?: RiderChessProgressState;
+  patrol?: PatrolFarmingState;
+}
+
+export interface PatrolOfflineReport {
+  runs: number;
+  capsulesUsed: number;
+  syncCompletions: number;
+  gemsGained: number;
+  goldGained: number;
+  expGained: number;
+  tbExpGained: number;
+  coreCrystalGained: number;
+  skillModuleGained: number;
+  gearAlloyGained: number;
+  elapsedSec: number;
+}
+
+export interface PatrolFarmingState {
+  energyCapsules: number;
+  maxEnergyCapsules: number;
+  lastCapsuleRegenAt: number;
+  syncPct: number;
+  syncCompletions: number;
+  selectedStageId: string;
+  isPatrolling: boolean;
+  patrolStartedAt: number | null;
+  lastPatrolTickAt: number | null;
+  totalPatrolRuns: number;
+  totalGemsFarmed: number;
+  totalCapsulesUsed: number;
+  capsuleExchangesToday: number;
+  lastExchangeDate: string;
+  pendingOfflineReport?: PatrolOfflineReport | null;
 }
 
 export interface MythicEventProgressState {

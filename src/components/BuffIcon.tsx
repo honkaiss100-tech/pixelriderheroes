@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, BuffCategoryId, BuffIconId } from '../data/buffSystem';
+import { isRiderRole, RoleIcon } from './RoleBadge';
 
 interface BuffIconProps {
   id: BuffIconId;
@@ -597,12 +598,9 @@ export interface HeroBuffInspectorTarget {
   maxHp: number;
   shieldHp: number;
   energy: number;
-  stress: number;
   atk: number;
   def: number;
   spd: number;
-  epiphanyTurns?: number;
-  breakdownTurns?: number;
   defDebuffPercent?: number;
   defDebuffTurns?: number;
   buffs: ActiveBuffBadgeData[];
@@ -634,8 +632,10 @@ export const HeroBuffDetailModal: React.FC<HeroBuffDetailModalProps> = ({ target
         {/* Header */}
         <div className="px-4 py-3 bg-[#11172A] border-b border-[#D9B675]/40 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[10px] font-mono text-cyan-300 uppercase">
-              COMBAT STATUS &amp; BUFF DETAILS · {target.role || 'RIDER'} {target.element ? `· ${target.element}` : ''}
+            <div className="text-[10px] font-mono text-cyan-300 uppercase flex items-center gap-1.5">
+              <span>COMBAT STATUS &amp; BUFF DETAILS ·</span>
+              {isRiderRole(target.role) && <RoleIcon role={target.role} size={13} glow={false} />}
+              <span>{target.role || 'RIDER'} {target.element ? `· ${target.element}` : ''}</span>
             </div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-bold text-white truncate">{target.name}</h3>
@@ -669,9 +669,9 @@ export const HeroBuffDetailModal: React.FC<HeroBuffDetailModalProps> = ({ target
               </div>
             </div>
             <div className="bg-[#11172A] border border-white/10 px-2.5 py-1.5">
-              <div className="text-[9px] text-slate-400">ENERGY · STRESS</div>
+              <div className="text-[9px] text-slate-400">ENERGY</div>
               <div className="text-amber-300 font-bold">
-                {target.energy}/100 · <span className="text-violet-300">{target.stress}%</span>
+                {target.energy} / 100
               </div>
             </div>
           </div>
@@ -680,12 +680,6 @@ export const HeroBuffDetailModal: React.FC<HeroBuffDetailModalProps> = ({ target
             <span>ATK <strong className="text-white">{target.atk.toLocaleString()}</strong></span>
             <span>DEF <strong className="text-white">{target.def.toLocaleString()}</strong></span>
             <span>SPD <strong className="text-white">{target.spd.toLocaleString()}</strong></span>
-            {(target.epiphanyTurns || 0) > 0 && (
-              <span className="text-violet-300 font-bold">✦ EPIPHANY ({target.epiphanyTurns}T · ATK+30%)</span>
-            )}
-            {(target.breakdownTurns || 0) > 0 && (
-              <span className="text-rose-400 font-bold">⚠ BREAKDOWN ({target.breakdownTurns}T · DEF-15%)</span>
-            )}
             {(target.defDebuffTurns || 0) > 0 && (
               <span className="text-rose-300 font-bold">DEF DOWN -{target.defDebuffPercent}% ({target.defDebuffTurns}T)</span>
             )}

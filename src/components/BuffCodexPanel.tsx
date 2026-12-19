@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Download, Layers, Pause, Play, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
 import { CHARACTERS } from '../data/characters';
+import { RoleIcon } from './RoleBadge';
 import {
   BUFF_CATALOG,
   BUFF_CATEGORIES,
@@ -691,7 +692,7 @@ export const BuffCodexPanel: React.FC<BuffCodexPanelProps> = ({ searchQuery = ''
 
               {matchingRiders.length === 0 ? (
                 <div className="bg-[#111629] border border-white/10 p-2.5 text-[11px] text-slate-400">
-                  เปิดใช้งานได้จาก Relic / Chaos Blessing หรือ Skill Buff ของไรเดอร์สายสนับสนุน
+                  เปิดใช้งานได้จาก Relic / Dimension Blessing หรือ Skill Buff ของไรเดอร์สายสนับสนุน
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-1">
@@ -705,8 +706,9 @@ export const BuffCodexPanel: React.FC<BuffCodexPanelProps> = ({ searchQuery = ''
                       </div>
                       <div className="min-w-0">
                         <div className="text-[10px] font-bold text-white truncate">{rider.name}</div>
-                        <div className="text-[9px] font-mono text-slate-400 truncate">
-                          {rider.role} · {rider.element}
+                        <div className="text-[9px] font-mono text-slate-400 truncate flex items-center gap-1">
+                          <RoleIcon role={rider.role} size={12} glow={false} />
+                          <span>{rider.role} · {rider.element}</span>
                         </div>
                       </div>
                     </div>

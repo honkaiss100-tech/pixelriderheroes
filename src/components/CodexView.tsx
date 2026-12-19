@@ -30,6 +30,7 @@ import {
   Rarity,
   RelicSetDefinition,
   RiderFormMode,
+  RiderRole,
 } from '../types/game';
 import { RARITY_COLORS } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
@@ -39,6 +40,7 @@ import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 import { BuffCodexPanel } from './BuffCodexPanel';
 import { AttackVfxCodexPanel } from './AttackVfxCodexPanel';
 import { BuffIcon } from './BuffIcon';
+import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, resolveRiderBuffProfile } from '../data/buffSystem';
 import { getActiveSkillApCost, getBasicSkillApGain } from '../utils/combatBuffEngine';
 
@@ -52,6 +54,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const [section, setSection] = useState<CodexSection>('RIDERS');
   const [search, setSearch] = useState('');
   const [riderRarityFilter, setRiderRarityFilter] = useState<'ALL' | 'EVENT' | Rarity>('ALL');
+  const [riderRoleFilter, setRiderRoleFilter] = useState<'ALL' | RiderRole>('ALL');
   const [bossTierFilter, setBossTierFilter] = useState<'ALL' | 'FINAL_BOSS' | 'MINI_BOSS'>('ALL');
 
   const [selectedRiderId, setSelectedRiderId] = useState<string>(CHARACTERS[0]?.id || 'PR-001');
@@ -93,6 +96,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
         } else if (riderRarityFilter !== 'ALL' && c.rarity !== riderRarityFilter) {
           return false;
         }
+        if (riderRoleFilter !== 'ALL' && c.role !== riderRoleFilter) return false;
         if (!q) return true;
         const form = getRiderFormDef(c.id);
         return (
@@ -103,7 +107,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           (form?.formName.toLowerCase().includes(q) ?? false)
         );
       }),
-    [riderRarityFilter, q]
+    [riderRarityFilter, riderRoleFilter, q]
   );
 
   const filteredBosses = useMemo(
@@ -281,6 +285,44 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 </button>
               ))}
             </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setRiderRoleFilter('ALL');
+                }}
+                className={`px-2 py-0.5 text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+                  riderRoleFilter === 'ALL'
+                    ? 'bg-[#D9B675] text-[#090B14] border-[#FDE68A]'
+                    : 'bg-[#12172B] text-slate-300 border-white/10 hover:border-white/30'
+                }`}
+              >
+                ALL ROLES
+              </button>
+              {RIDER_ROLES.map((role) => {
+                const meta = ROLE_META[role];
+                const active = riderRoleFilter === role;
+                const count = CHARACTERS.filter((c) => c.role === role).length;
+                return (
+                  <button
+                    key={role}
+                    onClick={() => {
+                      soundFx.tap();
+                      setRiderRoleFilter((prev) => (prev === role ? 'ALL' : role));
+                    }}
+                    title={meta.descTh}
+                    className={`px-2 py-0.5 text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
+                      active
+                        ? meta.activeBtnClass
+                        : 'bg-[#12172B] text-slate-300 border-white/10 hover:border-white/30'
+                    }`}
+                  >
+                    <RoleIcon role={role} size={13} glow={active} />
+                    <span>{meta.label} ({count})</span>
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="max-h-[540px] overflow-y-auto space-y-1.5 pr-1">
               {filteredRiders.map((c) => {
@@ -324,9 +366,12 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                           {c.rarity}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {c.role} · {c.element}
-                        {c.isLimited ? ' · Event Limited' : ''}
+                      <div className="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
+                        <RoleIcon role={c.role} size={14} glow={false} />
+                        <span className="truncate">
+                          {c.role} · {c.element}
+                          {c.isLimited ? ' · Event Limited' : ''}
+                        </span>
                       </div>
                       <div className="text-[10px] font-mono mt-0.5">
                         {owned ? (
@@ -411,8 +456,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
 
               <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
                 <div className="text-[11px] font-mono text-amber-300 flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                  <RoleBadge role={activeRider.role} size="sm" />
                   <span>
-                    {RARITY_COLORS[activeRider.rarity].label} · {activeRider.role} · {activeRider.element}
+                    {RARITY_COLORS[activeRider.rarity].label} · {activeRider.element}
                     {activeRider.isLimited ? ' · Event Limited' : ''}
                     {activeRiderProg?.unlocked ? ` · OWNED (LV ${activeRiderProg.level})` : ' · LOCKED'}
                   </span>
@@ -571,13 +617,6 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                   </div>
                 )}
               </div>
-              {effectiveRiderSkills.calmSkill && (
-                <div className="bg-[#111629] border border-violet-500/45 p-2.5 space-y-1">
-                  <div className="text-[10px] font-mono text-violet-300 font-bold">CALM SKILL</div>
-                  <div className="text-xs font-bold text-white">{effectiveRiderSkills.calmSkill.name}</div>
-                  <p className="text-[11px] text-slate-300">{effectiveRiderSkills.calmSkill.description}</p>
-                </div>
-              )}
               {activeRider.eidolonNotes && activeRider.eidolonNotes.length > 0 && (
                 <div className="bg-[#111629] border border-white/10 p-2.5 space-y-1">
                   <div className="text-[10px] font-mono text-amber-300 font-bold">AWAKENING / EIDOLONS</div>

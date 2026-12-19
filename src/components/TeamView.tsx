@@ -8,6 +8,7 @@ import { getConflictingTeamHeroId } from '../utils/mutekiUnlock';
 import { soundFx } from '../utils/soundFx';
 import { getActiveSkillApCost } from '../utils/combatBuffEngine';
 import { PixelSprite } from './PixelSprite';
+import { RoleBadge, RoleIcon } from './RoleBadge';
 
 interface TeamViewProps {
   save: PlayerSaveState;
@@ -18,7 +19,7 @@ interface TeamViewProps {
 const SLOT_LABELS = [
   { code: '01', name: 'VANGUARD', desc: 'แนวหน้า · รับแรงปะทะ & เปิดคอมโบ' },
   { code: '02', name: 'CENTER', desc: 'แกนกลาง · สร้างจังหวะการ์ดสกิล' },
-  { code: '03', name: 'REAR', desc: 'แนวหลัง · ซัพพอร์ต & ลด Stress' },
+  { code: '03', name: 'REAR', desc: 'แนวหลัง · ซัพพอร์ต & ฟื้นฟูทีม' },
 ];
 
 export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartBattle }) => {
@@ -33,7 +34,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
     .map((id) => (id ? CHARACTER_MAP[id] : null))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
-  const hasStressRelief = activeChars.some(
+  const hasTeamSupport = activeChars.some(
     (c) => c.activeSkill.target === 'TEAM_HEAL' || c.activeSkill.target === 'TEAM_DEF_BUFF'
   );
 
@@ -90,7 +91,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-[#232B45] pb-2 sm:pb-3">
           <div>
             <div className="text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
-              ASTRAL EXPRESS SQUAD · CHAOS DECK {activeCount}/3
+              ASTRAL EXPRESS SQUAD · AP DECK {activeCount}/3
             </div>
             <h1 className="text-base sm:text-xl font-bold text-[#F1EDE4]" style={{ fontFamily: 'var(--font-display)' }}>
               PARTY FORMATION
@@ -216,8 +217,9 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono text-sky-300 truncate">
-                          {char.rarity} · Lv.{prog.level} · {char.element}
+                        <div className="text-[11px] font-mono text-sky-300 flex items-center gap-1.5 flex-wrap">
+                          <RoleBadge role={char.role} size="xs" />
+                          <span className="truncate">{char.rarity} · Lv.{prog.level} · {char.element}</span>
                         </div>
                         {char.preferredPositions?.length && (
                           <div className="text-[9px] font-mono text-teal-300 truncate">
@@ -233,7 +235,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                       </div>
                     </div>
 
-                    {/* CZN Cards contributed by this Rider */}
+                    {/* Active & Ultimate skills contributed by this Rider */}
                     <div className="bg-[#080B14] border border-[#242C46] p-2 text-[10px] font-mono space-y-0.5">
                       <div className="flex items-center justify-between text-sky-300 truncate">
                         <span>[{getActiveSkillApCost(effSkills.activeSkill)} AP] {fd ? fd.enhancedSkillName : effSkills.activeSkill.name}</span>
@@ -272,16 +274,16 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
           })}
         </div>
 
-        {/* CZN Tactical Deck & Synergy Bar */}
-        <div className="bg-[#121024] border border-violet-500/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-violet-200">
-            <Layers className="w-4 h-4 text-violet-300 shrink-0" />
+        {/* Rider AP Deck & Synergy Bar */}
+        <div className="bg-[#121024] border border-cyan-500/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-cyan-200">
+            <Layers className="w-4 h-4 text-cyan-300 shrink-0" />
             <span>
-              <strong>Chaos Zero Protocol:</strong> 3 AP ต่อเทิร์น · การ์ดสกิล ({activeCount * 2} ใบในเด็ค) ·{' '}
-              {hasStressRelief ? (
-                <span className="text-emerald-300 font-semibold">มีสายลด Stress/Heal พร้อม</span>
+              <strong>Rider AP System:</strong> เริ่มต้น 3 AP (สูงสุด 5 AP) · สกิลในทีม ({activeCount * 2} สกิล) ·{' '}
+              {hasTeamSupport ? (
+                <span className="text-emerald-300 font-semibold">มีสายฮีล/กางโล่พร้อม</span>
               ) : (
-                <span className="text-amber-300">สายบุกเน้น Epiphany Burst</span>
+                <span className="text-amber-300">สายบุกเน้นคอมโบดาเมจ</span>
               )}
             </span>
           </div>
@@ -348,7 +350,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                     )}
                   </div>
 
-                  <span className="team-roster-sprite inline-flex">
+                  <span className="team-roster-sprite inline-flex relative">
                     <PixelSprite
                       character={char}
                       mode="FULL_BODY"
@@ -357,6 +359,9 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                       formMode={prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
                       customImageUrl={prog.customFullBodyImage}
                     />
+                    <span className="absolute -bottom-0.5 -right-1 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
+                      <RoleIcon role={char.role} size={15} glow={false} />
+                    </span>
                   </span>
 
                   <div className="w-full text-center mt-1">
@@ -364,7 +369,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                       {getDisplayRiderName(char, prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE')}
                     </div>
                     <div className="text-[10px] font-mono tabular-nums text-slate-400">
-                      PWR {stats.power.toLocaleString()}
+                      {char.role} · {stats.power.toLocaleString()}
                     </div>
                   </div>
                 </button>

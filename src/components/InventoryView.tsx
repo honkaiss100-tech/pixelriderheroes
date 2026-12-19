@@ -141,7 +141,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         return RARITY_ORDER[nb.rarity] - RARITY_ORDER[na.rarity];
       }
       if (sortMode === 'SCORE') {
-        return scoreRelicItem(nb, 'Striker') - scoreRelicItem(na, 'Striker');
+        return scoreRelicItem(nb, 'DPS') - scoreRelicItem(na, 'DPS');
       }
       const rDiff = RARITY_ORDER[nb.rarity] - RARITY_ORDER[na.rarity];
       if (rDiff !== 0) return rDiff;
@@ -913,7 +913,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 const step1Cost = getRelicUpgradeCost(norm);
                 const milestoneCost = getRelicMultiUpgradeCost(norm, nextMilestone);
                 const maxCost = getRelicMultiUpgradeCost(norm, 15);
-                const relicScore = scoreRelicItem(norm, 'Striker');
+                const relicScore = scoreRelicItem(norm, 'DPS');
                 const salvage = getRelicSalvageRewards(norm);
 
                 const canAfford1 =

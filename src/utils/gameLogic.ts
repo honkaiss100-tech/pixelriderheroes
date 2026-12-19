@@ -12,6 +12,7 @@ import { getRecommendedGraphicsSettings, normalizeGraphicsSettings } from './gra
 import { getInfiniteStageBackdropUrl } from './infinityStageBackdrop';
 import { sanitizeTeamMutualExclusion } from './mutekiUnlock';
 import { DEFAULT_SOUND_SETTINGS, normalizeSoundSettings } from './soundFx';
+import { createInitialPatrolState, normalizePatrolState } from './patrolFarming';
 import {
   BaseProgressState,
   CharacterDefinition,
@@ -29,7 +30,8 @@ import {
 
 export function commanderExpNeededForLevel(level: number): number {
   const lv = Math.max(1, Math.floor(level));
-  return Math.round(200 + (lv - 1) * 140 + Math.pow(Math.max(0, lv - 1), 1.65) * 45);
+  // Seven Knights-paced curve: slower, more rewarding Commander progression
+  return Math.round(450 + (lv - 1) * 280 + Math.pow(Math.max(0, lv - 1), 1.95) * 85);
 }
 
 export function getTotalCommanderExpForLevel(targetLevel: number): number {
@@ -44,12 +46,12 @@ export function getEffectiveCommanderExp(
   saveOrWins: number | Pick<PlayerSaveState, 'commanderExp' | 'totalBattlesWon'>
 ): number {
   if (typeof saveOrWins === 'number') {
-    return Math.max(0, saveOrWins * 140);
+    return Math.max(0, saveOrWins * 65);
   }
   if (typeof saveOrWins.commanderExp === 'number' && !Number.isNaN(saveOrWins.commanderExp)) {
     return Math.max(0, saveOrWins.commanderExp);
   }
-  return Math.max(0, (saveOrWins.totalBattlesWon || 0) * 140);
+  return Math.max(0, (saveOrWins.totalBattlesWon || 0) * 65);
 }
 
 export function getCommanderProgress(
@@ -264,6 +266,7 @@ export function createInitialSaveState(): PlayerSaveState {
     graphicsSettings: getRecommendedGraphicsSettings(),
     totalBattlesWon: 0,
     commanderExp: 0,
+    patrol: createInitialPatrolState(now),
     infiniteFloor: 1,
     infiniteBestFloor: 0,
     redeemedCodes: [],
@@ -311,7 +314,6 @@ export function createInitialSaveState(): PlayerSaveState {
         hpBoost: 0,
         defBoost: 0,
         spdBoost: 0,
-        stressResist: 0,
       },
       dispatches: [],
       lastCollectAt: now - 1000 * 60 * 3,
@@ -426,7 +428,7 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
       commanderExp:
         typeof parsed.commanderExp === 'number'
           ? Math.max(0, parsed.commanderExp)
-          : (parsed.totalBattlesWon || 0) * 140,
+          : (parsed.totalBattlesWon || 0) * 65,
       infiniteFloor: Math.max(1, parsed.infiniteFloor ?? 1),
       infiniteBestFloor: Math.max(0, parsed.infiniteBestFloor ?? parsed.clearedStages?.length ?? 0),
       redeemedCodes: Array.isArray(parsed.redeemedCodes) ? parsed.redeemedCodes : [],
@@ -463,7 +465,12 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         ...initial.base,
         ...(parsed.base || {}),
         buildings: { ...initial.base.buildings, ...(parsed.base?.buildings || {}) },
-        research: { ...initial.base.research, ...(parsed.base?.research || {}) },
+        research: {
+          atkBoost: parsed.base?.research?.atkBoost ?? initial.base.research.atkBoost,
+          hpBoost: parsed.base?.research?.hpBoost ?? initial.base.research.hpBoost,
+          defBoost: parsed.base?.research?.defBoost ?? initial.base.research.defBoost,
+          spdBoost: parsed.base?.research?.spdBoost ?? initial.base.research.spdBoost,
+        },
         dispatches: Array.isArray(parsed.base?.dispatches)
           ? parsed.base.dispatches.map((d) => ({
               ...d,
@@ -514,6 +521,16 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
           ? parsed.profile.showcaseCharIds.filter((id): id is string => Boolean(id && CHARACTER_MAP[id])).slice(0, 3)
           : cleanTeamIds.filter((id): id is string => Boolean(id)).slice(0, 3),
       },
+      patrol: normalizePatrolState(
+        parsed.patrol,
+        getCommanderLevel({
+          commanderExp:
+            typeof parsed.commanderExp === 'number'
+              ? Math.max(0, parsed.commanderExp)
+              : (parsed.totalBattlesWon || 0) * 65,
+          totalBattlesWon: parsed.totalBattlesWon || 0,
+        })
+      ),
     };
   } catch {
     return initial;
@@ -547,7 +564,8 @@ export function persistSaveState(state: PlayerSaveState, storageKey: string = SA
 
 export function expNeededForLevel(level: number): number {
   const lv = Math.max(1, level);
-  return Math.round(160 * Math.pow(1.145, lv - 1) + (lv - 1) * 90);
+  // Balanced progression: hero leveling feels earned via Patrol Farming
+  return Math.round(240 * Math.pow(1.165, lv - 1) + (lv - 1) * 140);
 }
 
 export function getResearchBonusPct(
@@ -656,11 +674,11 @@ export function calculateBaseOfflineProduction(base: BaseProgressState) {
 }
 
 export function calculateIdleRewards(lastClaimAt: number, clearedCount: number) {
-  const elapsedSec = Math.max(0, Math.min(60 * 60 * 12, Math.floor((Date.now() - lastClaimAt) / 1000)));
+  const elapsedSec = Math.max(0, Math.min(60 * 60 * 8, Math.floor((Date.now() - lastClaimAt) / 1000)));
   const minutes = elapsedSec / 60;
-  const tierBonus = 1 + clearedCount * 0.25;
-  const gold = Math.max(15, Math.floor(minutes * 28 * tierBonus));
-  const exp = Math.max(10, Math.floor(minutes * 18 * tierBonus));
+  const tierBonus = 1 + clearedCount * 0.15;
+  const gold = Math.max(10, Math.floor(minutes * 14 * tierBonus));
+  const exp = Math.max(6, Math.floor(minutes * 9 * tierBonus));
   return { elapsedSec, gold, exp };
 }
 

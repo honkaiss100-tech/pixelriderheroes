@@ -702,13 +702,13 @@ export const MutekiHenshinCutscene: React.FC<MutekiHenshinCutsceneProps> = ({
                     <span>ความสามารถตัวละคร Hyper Muteki (SECRET)</span>
                   </div>
                   <p className="text-slate-200 leading-relaxed">
-                    • <strong>No Continues!:</strong> อมตะ INVINCIBLE (0 DMG!) เมื่อเปิดเกม และต้านทาน Breakdown 100%
+                    • <strong>No Continues!:</strong> อมตะ INVINCIBLE (0 DMG!) เมื่อเปิดเกม และ CRIT Rate +15%
                   </p>
                   <p className="text-slate-200 leading-relaxed">
-                    • <strong>Key Slasher · Invincible:</strong> โจมตีหมู่ 285% + เพิ่ม ATK ทีม + เข้าสถานะอมตะ 0 DMG!
+                    • <strong>Golden Shine (2 AP):</strong> โจมตีหมู่ 220% ATK มอบ Debuff Immunity และ Rider Aegis 2 เทิร์น
                   </p>
                   <p className="text-slate-200 leading-relaxed">
-                    • <strong>Hyper Critical Sparking!:</strong> ไม้ตายสีรุ้ง 460% ATK พร้อมแอนิเมชันเฉพาะตัว!
+                    • <strong>Hyper Critical Sparking:</strong> ไม้ตายสีรุ้ง 480% ATK (ไม่สน DEF) ล้างดีบัฟทั้งหมดของทีมทันที!
                   </p>
                 </div>
 

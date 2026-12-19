@@ -18,6 +18,7 @@ import {
 import { DifficultyTier, EnemyDefinition, EquipmentItem, PlayerSaveState, Rarity, RaidBossDefinition } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
+import { ItemAmount, ItemIcon, ItemIconId } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
 import { PixelSprite } from '../PixelSprite';
 
@@ -133,7 +134,6 @@ export const RaidView: React.FC<RaidViewProps> = ({
       enemies: [enemyBoss],
       maxWaves: 12,
       isRaid: true,
-      stressMult: boss.schedule === 'WEEKLY' ? 1.35 : 1.1,
       onCancel: () => {},
       onFinish: ({ outcome, damageDealt, turnsUsed }) => {
         const speedBonus = outcome === 'VICTORY' ? Math.max(500, (13 - turnsUsed) * 450) : 0;
@@ -162,7 +162,7 @@ export const RaidView: React.FC<RaidViewProps> = ({
 
         const gainedRelics = [secretDrop, dropItem].filter((x): x is EquipmentItem => Boolean(x));
 
-        const cmdExpGain = outcome === 'VICTORY' ? Math.round(300 * diffMeta.rewardMult) : 90;
+        const cmdExpGain = outcome === 'VICTORY' ? Math.round(135 * diffMeta.rewardMult) : 35;
 
         onUpdateSave((prev) => ({
           ...prev,
@@ -271,26 +271,25 @@ export const RaidView: React.FC<RaidViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className="bg-[#0B0E1A]/95 border border-rose-500/50 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-rose-300 uppercase">
-            MODE 03 · TOTAL ASSAULT EVOLTO BOSS RAID
+          <div className="text-[11px] font-mono text-rose-300/90">
+            07 · ศึกบอส Evolto และ World Boss ออนไลน์
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             <Skull className="w-5 h-5 text-rose-400" />
-            <span>RIDER RAID · ศึกบอส</span>
+            <span>Rider Raid</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className="bg-[#13182E] border border-rose-500/40 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">RAID COIN</span>
-            <strong className="text-rose-300">{save.raidCoins.toLocaleString()}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-white/15 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">TOTAL DMG</span>
-            <strong className="text-amber-300">{save.raid.totalDamageDealt.toLocaleString()}</strong>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
+          <ItemAmount id="raidCoin" amount={save.raidCoins} showLabel size={18} />
+          <span className="text-slate-400">
+            Total DMG <strong className="text-amber-300">{save.raid.totalDamageDealt.toLocaleString()}</strong>
+          </span>
         </div>
       </section>
 
@@ -552,25 +551,28 @@ export const RaidView: React.FC<RaidViewProps> = ({
       {subTab === 'SHOP' && (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { id: 'SSR' as const, title: 'Raid SSR Relic', desc: 'อุปกรณ์ระดับสูงจากศึกบอส', cost: 240 },
-            { id: 'UR' as const, title: 'Raid UR Sovereign Gear', desc: 'อุปกรณ์ระดับสูงสุด UR สำหรับ Rider ตัวหลัก', cost: 580 },
-            { id: 'CRYSTAL' as const, title: 'Core Crystal ×12', desc: 'ผลึกแกนกลางสำหรับอัปเกรด', cost: 160 },
-            { id: 'SKILL' as const, title: 'Skill Module ×12', desc: 'โมดูลเสริมพลังสกิล Rider', cost: 160 },
+            { id: 'SSR' as const, icon: 'relic' as ItemIconId, title: 'Raid SSR Relic', desc: 'อุปกรณ์ระดับสูงจากศึกบอส', cost: 240 },
+            { id: 'UR' as const, icon: 'relic' as ItemIconId, title: 'Raid UR Sovereign Gear', desc: 'อุปกรณ์ระดับสูงสุด UR สำหรับ Rider ตัวหลัก', cost: 580 },
+            { id: 'CRYSTAL' as const, icon: 'coreCrystal' as ItemIconId, title: 'Core Crystal ×12', desc: 'ผลึกแกนกลางสำหรับอัปเกรด', cost: 160 },
+            { id: 'SKILL' as const, icon: 'skillModule' as ItemIconId, title: 'Skill Module ×12', desc: 'โมดูลเสริมพลังสกิล Rider', cost: 160 },
           ].map((it) => (
-            <div key={it.id} className="bg-[#0B0E1A] border border-rose-500/40 p-4 flex flex-col justify-between gap-3">
-              <div>
-                <div className="text-sm font-bold text-white inline-flex items-center gap-1.5">
-                  <Crown className="w-4 h-4 text-amber-300" />
-                  <span>{it.title}</span>
+            <div key={it.id} className="bg-[#0B0E1A] border border-white/12 p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-2.5">
+                <div className="w-11 h-11 bg-[#141A30] border border-white/10 flex items-center justify-center">
+                  <ItemIcon id={it.icon} size={32} />
                 </div>
-                <p className="text-xs text-slate-400 mt-1">{it.desc}</p>
+                <div>
+                  <div className="text-sm font-bold text-white">{it.title}</div>
+                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">{it.desc}</p>
+                </div>
               </div>
               <button
                 disabled={save.raidCoins < it.cost}
                 onClick={() => handleBuyRaidShop(it.id, it.cost)}
-                className="min-h-[40px] px-3 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                className="min-h-[40px] px-3 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
-                แลก {it.cost} Raid Coins
+                <ItemIcon id="raidCoin" size={16} />
+                <span className="tabular-nums">แลก {it.cost}</span>
               </button>
             </div>
           ))}

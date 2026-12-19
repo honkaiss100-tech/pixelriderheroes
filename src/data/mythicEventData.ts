@@ -320,7 +320,7 @@ export const MYTHIC_SHOP_ITEMS: MythicShopItem[] = [
     charId: 'PR-M02',
     costTokens: 2500,
     maxPurchases: 1,
-    description: 'ปลดล็อกตัวละคร UR สาย Striker ธาตุ Fire ทันที!',
+    description: 'ปลดล็อกตัวละคร UR สาย Tank ธาตุ Fire ทันที!',
     iconType: 'UR_HERO',
   },
   {
@@ -330,7 +330,7 @@ export const MYTHIC_SHOP_ITEMS: MythicShopItem[] = [
     charId: 'PR-M01',
     costTokens: 1500,
     maxPurchases: 1,
-    description: 'ปลดล็อกตัวละคร SSR สาย Striker นักรบเงาความเร็วสูง ธาตุ Shadow ทันที!',
+    description: 'ปลดล็อกตัวละคร SSR สาย Support นักรบเงาความเร็วสูง ธาตุ Shadow ทันที!',
     iconType: 'SSR_HERO',
   },
   {

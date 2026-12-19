@@ -245,7 +245,6 @@ export interface TeamAuraSummary {
   critPct: number;
   critDmgPct: number;
   regenPct: number;
-  stressCalmPct: number;
   auraIds: BuffIconId[];
 }
 
@@ -260,7 +259,6 @@ export function computeTeamAuraSummary(
   let critPct = 0;
   let critDmgPct = 0;
   let regenPct = 0;
-  let stressCalmPct = 0;
 
   aliveHeroes.forEach((h) => {
     if (!h.charDef) return;
@@ -280,7 +278,6 @@ export function computeTeamAuraSummary(
       critDmgPct += 15;
     } else if (aura === 'RECOVERY_AURA') {
       regenPct += 4;
-      stressCalmPct += 4;
     }
   });
 
@@ -292,7 +289,6 @@ export function computeTeamAuraSummary(
     critPct,
     critDmgPct,
     regenPct,
-    stressCalmPct,
     auraIds: Array.from(seen),
   };
 }
@@ -474,7 +470,7 @@ export function buildUnitActiveBuffBadges(params: {
   if (params.immunityTurns > 0) {
     badges.push({
       id: 'DEBUFF_IMMUNITY',
-      valueText: 'กันดีบัฟลด DEF & ลด Stress ที่ได้รับ 55%',
+      valueText: 'กันดีบัฟลด DEF และสถานะผิดปกติทั้งหมด',
       turnsText: `${params.immunityTurns} เทิร์น`,
       compactCount: String(params.immunityTurns),
       sourceLabel: 'Cleanse / Immunity',

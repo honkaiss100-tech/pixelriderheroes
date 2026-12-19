@@ -30,6 +30,7 @@ import {
 import { DimensionBlessing, DimensionMapNode, EquipmentItem, PlayerSaveState, Rarity } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
+import { ItemAmount, ItemIcon, ItemIconId } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
 
 interface DimensionViewProps {
@@ -156,7 +157,7 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
         const diffMeta = DIMENSION_DIFFICULTIES[Math.max(0, curRun.difficulty - 1)];
         const totalCoins = diffMeta.coinReward + extraCoins;
         const totalRunScore = nextScore + curRun.difficulty * 650;
-        const bossCmdExp = 280 + curRun.difficulty * 60;
+        const bossCmdExp = 120 + curRun.difficulty * 28;
         return {
           ...prev,
           dimensionCoins: prev.dimensionCoins + totalCoins,
@@ -185,9 +186,9 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
       const isBattleNode = node?.type === 'COMBAT' || node?.type === 'ELITE';
       const nodeCmdExp =
         node?.type === 'ELITE'
-          ? 220 + curRun.difficulty * 25
+          ? 85 + curRun.difficulty * 12
           : node?.type === 'COMBAT'
-            ? 160 + curRun.difficulty * 20
+            ? 55 + curRun.difficulty * 10
             : 0;
 
       return {
@@ -339,26 +340,25 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <section className="bg-[#0B0E1A]/95 border border-violet-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-violet-300 uppercase">
-            MODE 01 · SIMULATED UNIVERSE EXPEDITION
+          <div className="text-[11px] font-mono text-violet-300/90">
+            05 · สำรวจมิติและเลือกเส้นทาง
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             <Compass className="w-5 h-5 text-violet-300" />
-            <span>RIDER DIMENSION · สำรวจมิติ</span>
+            <span>Rider Dimension</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className="bg-[#13182E] border border-violet-500/40 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">DIM COIN</span>
-            <strong className="text-violet-300">{save.dimensionCoins.toLocaleString()}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-white/15 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">WEEKLY PTS</span>
-            <strong className="text-amber-300">{save.dimension.weeklyScore.toLocaleString()}</strong>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
+          <ItemAmount id="dimensionCoin" amount={save.dimensionCoins} showLabel size={18} />
+          <span className="text-slate-400">
+            Weekly <strong className="text-amber-300">{save.dimension.weeklyScore.toLocaleString()}</strong>
+          </span>
         </div>
       </section>
 
@@ -649,22 +649,28 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
       {activeSubTab === 'SHOP' && (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { id: 'RELIC_SR' as const, title: 'Dimension SR Relic', desc: 'สุ่มอุปกรณ์ระดับ SR เพื่อเสริมพลัง Rider', cost: 120 },
-            { id: 'RELIC_SSR' as const, title: 'Dimension SSR Relic', desc: 'สุ่มอุปกรณ์ระดับ SSR หายาก', cost: 320 },
-            { id: 'CRYSTAL' as const, title: 'Core Crystal ×10', desc: 'วัตถุดิบหายากสำหรับพัฒนา Rider & Base', cost: 150 },
-            { id: 'GEMS' as const, title: '160 Rider Gems', desc: 'เพชรสำหรับสุ่มกาชาใน Summon', cost: 220 },
+            { id: 'RELIC_SR' as const, icon: 'relic' as ItemIconId, title: 'Dimension SR Relic', desc: 'สุ่มอุปกรณ์ระดับ SR เพื่อเสริมพลัง Rider', cost: 120 },
+            { id: 'RELIC_SSR' as const, icon: 'relic' as ItemIconId, title: 'Dimension SSR Relic', desc: 'สุ่มอุปกรณ์ระดับ SSR หายาก', cost: 320 },
+            { id: 'CRYSTAL' as const, icon: 'coreCrystal' as ItemIconId, title: 'Core Crystal ×10', desc: 'วัตถุดิบหายากสำหรับพัฒนา Rider & Base', cost: 150 },
+            { id: 'GEMS' as const, icon: 'gemCluster' as ItemIconId, title: '160 Rider Gems', desc: 'เพชรสำหรับสุ่มกาชาใน Summon', cost: 220 },
           ].map((item) => (
-            <div key={item.id} className="bg-[#0B0E1A] border border-violet-500/40 p-4 flex flex-col justify-between gap-3">
-              <div>
-                <div className="text-sm font-bold text-white">{item.title}</div>
-                <p className="text-xs text-slate-400 mt-1">{item.desc}</p>
+            <div key={item.id} className="bg-[#0B0E1A] border border-white/12 p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-2.5">
+                <div className="w-11 h-11 bg-[#141A30] border border-white/10 flex items-center justify-center">
+                  <ItemIcon id={item.icon} size={32} />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-white">{item.title}</div>
+                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.desc}</p>
+                </div>
               </div>
               <button
                 disabled={save.dimensionCoins < item.cost}
                 onClick={() => handleBuyDimensionItem(item.id, item.cost)}
-                className="min-h-[40px] px-3 bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer"
+                className="min-h-[40px] px-3 bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
-                แลก {item.cost} Dim Coins
+                <ItemIcon id="dimensionCoin" size={16} />
+                <span className="tabular-nums">แลก {item.cost}</span>
               </button>
             </div>
           ))}

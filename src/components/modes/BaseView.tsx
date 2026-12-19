@@ -11,6 +11,7 @@ import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
 import { BaseBuildingId, PlayerSaveState, Rarity, ResearchTechId } from '../../types/game';
 import { calculateBaseOfflineProduction, createEquipmentByRarity } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
+import { ItemAmount } from '../ItemIcon';
 
 interface BaseViewProps {
   save: PlayerSaveState;
@@ -209,30 +210,27 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
 
   return (
     <div className="space-y-4">
-      <section className="bg-[#0B0E1A]/95 border border-emerald-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-emerald-300 uppercase">
-            MODE 05 · IDLE MANAGEMENT &amp; RESEARCH HQ
+          <div className="text-[11px] font-mono text-emerald-300/90">
+            03 · จัดการฐานและวิจัยเทคโนโลยี
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             <Home className="w-5 h-5 text-emerald-400" />
-            <span>RIDER BASE · ฐานบัญชาการ</span>
+            <span>Rider Base</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className="bg-[#13182E] border border-sky-500/40 px-2.5 py-1.5">
-            RESEARCH: <strong className="text-sky-300">{save.researchData}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-emerald-500/40 px-2.5 py-1.5">
-            ENERGY: <strong className="text-emerald-300">{save.baseEnergy}</strong>
-          </div>
-          <div className="bg-[#13182E] border border-amber-500/40 px-2.5 py-1.5">
-            ALLOY: <strong className="text-amber-300">{save.materials.gearAlloy}</strong>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-mono">
+          <ItemAmount id="researchData" amount={save.researchData} showLabel size={18} />
+          <ItemAmount id="baseEnergy" amount={save.baseEnergy} showLabel size={18} />
+          <ItemAmount id="gearAlloy" amount={save.materials.gearAlloy} showLabel size={18} />
           <button
             onClick={handleCollectAll}
-            className="min-h-[36px] px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[36px] px-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <PackageCheck className="w-4 h-4" />
             <span>เก็บผลผลิตออฟไลน์</span>
@@ -241,17 +239,21 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
       </section>
 
       {notice && (
-        <div className="bg-emerald-950/90 border border-emerald-400 px-3.5 py-2 text-xs font-mono text-emerald-200">
+        <div className="bg-emerald-950/85 border border-emerald-500/50 px-3.5 py-2 text-xs font-mono text-emerald-200">
           {notice}
         </div>
       )}
 
       {/* Offline Accumulation Preview */}
-      <div className="bg-[#101628] border border-white/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <span className="text-slate-300">ผลผลิตสะสมรอเก็บ (Max {prod.maxHours}h):</span>
-        <span className="text-emerald-300 tabular-nums">
-          +{prod.gold} Gold · +{prod.exp} EXP · +{prod.researchData} Research · +{prod.energy} Energy · +{prod.gearAlloy} Alloy
-        </span>
+      <div className="bg-[#0B0E1A] border border-white/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <span className="text-slate-400">ผลผลิตสะสมรอเก็บ (สูงสุด {prod.maxHours} ชม.)</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <ItemAmount id="gold" amount={prod.gold} prefix="+" size={15} />
+          <ItemAmount id="exp" amount={prod.exp} prefix="+" size={15} />
+          <ItemAmount id="researchData" amount={prod.researchData} prefix="+" size={15} />
+          <ItemAmount id="baseEnergy" amount={prod.energy} prefix="+" size={15} />
+          <ItemAmount id="gearAlloy" amount={prod.gearAlloy} prefix="+" size={15} />
+        </div>
       </div>
 
       {/* Sub Tabs */}

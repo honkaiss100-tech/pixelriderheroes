@@ -27,6 +27,7 @@ import {
   RelicSetId,
   RelicStatKey,
   RelicStatRoll,
+  RiderRole,
 } from '../types/game';
 
 export const SECRET_RAID_DROP_RATE = 0.00002; // 0.002% Raid Boss exclusive drop chance
@@ -933,7 +934,7 @@ export function normalizeRelicItem(item: EquipmentItem): EquipmentItem {
 
 export function scoreRelicItem(
   rawItem: EquipmentItem,
-  role: 'Vanguard' | 'Striker' | 'Guardian' | 'Arcanist' = 'Striker'
+  role: RiderRole = 'DPS'
 ): number {
   const item = normalizeRelicItem(rawItem);
   const rarityWeight: Record<Rarity, number> = {
@@ -947,25 +948,26 @@ export function scoreRelicItem(
 
   const weightStat = (roll: RelicStatRoll, isMain: boolean) => {
     const mult = isMain ? 1.6 : 1.0;
-    const isDps = role === 'Striker' || role === 'Vanguard';
-    const isTank = role === 'Guardian';
+    const isDps = role === 'DPS';
+    const isTank = role === 'Tank';
+    const isSupport = role === 'Support';
     switch (roll.key) {
       case 'CRIT_RATE':
         return roll.value * (isDps ? 8 : 4.5) * mult;
       case 'CRIT_DMG':
         return roll.value * (isDps ? 4.5 : 2.5) * mult;
       case 'SPD':
-        return roll.value * 7.5 * mult;
+        return roll.value * (isSupport ? 8.8 : 7.5) * mult;
       case 'ATK_PCT':
         return roll.value * (isDps ? 5.5 : 3.5) * mult;
       case 'HP_PCT':
-        return roll.value * (isTank || role === 'Arcanist' ? 5.2 : 2.4) * mult;
+        return roll.value * (isTank || isSupport ? 5.2 : 2.4) * mult;
       case 'DEF_PCT':
         return roll.value * (isTank ? 5.2 : 2.0) * mult;
       case 'ATK':
         return roll.value * (isDps ? 0.9 : 0.45) * mult;
       case 'HP':
-        return roll.value * (isTank || role === 'Arcanist' ? 0.16 : 0.08) * mult;
+        return roll.value * (isTank || isSupport ? 0.16 : 0.08) * mult;
       case 'DEF':
         return roll.value * (isTank ? 0.95 : 0.35) * mult;
       default:
@@ -982,7 +984,7 @@ export function scoreRelicItem(
 
 export function autoPickBestRelicsForHero(
   charId: string,
-  role: 'Vanguard' | 'Striker' | 'Guardian' | 'Arcanist',
+  role: RiderRole,
   inventory: EquipmentItem[]
 ): EquipmentItem[] {
   const slots: EquipSlot[] = ['helm', 'weapon', 'armor', 'relic'];

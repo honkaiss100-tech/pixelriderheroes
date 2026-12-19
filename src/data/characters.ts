@@ -18,7 +18,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Kuuga',
     rarity: 'UR',
     element: 'Fire',
-    role: 'Vanguard',
+    role: 'DPS',
     baseStats: { ...RARITY_BASE_STATS.UR },
     basicSkill: {
       name: 'Mighty Kick',
@@ -65,7 +65,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Agito',
     rarity: 'UR',
     element: 'Light',
-    role: 'Arcanist',
+    role: 'DPS',
     baseStats: { ...RARITY_BASE_STATS.UR },
     basicSkill: {
       name: 'Cross Slash',
@@ -118,7 +118,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Ryuki',
     rarity: 'R',
     element: 'Fire',
-    role: 'Vanguard',
+    role: 'Tank',
     baseStats: { ...RARITY_BASE_STATS.R },
     basicSkill: {
       name: 'Drag Claw',
@@ -170,7 +170,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Faiz',
     rarity: 'SR',
     element: 'Lightning',
-    role: 'Striker',
+    role: 'DPS',
     baseStats: { ...RARITY_BASE_STATS.SR },
     basicSkill: {
       name: 'Photon Buster',
@@ -223,7 +223,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Blade',
     rarity: 'SSR',
     element: 'Light',
-    role: 'Guardian',
+    role: 'DPS',
     baseStats: { ...RARITY_BASE_STATS.SSR },
     basicSkill: {
       name: 'Blay Slash',
@@ -276,7 +276,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Hibiki',
     rarity: 'SSR',
     element: 'Shadow',
-    role: 'Striker',
+    role: 'Tank',
     baseStats: { ...RARITY_BASE_STATS.SSR },
     basicSkill: {
       name: 'Taiko Beat',
@@ -327,7 +327,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Kabuto',
     rarity: 'SR',
     element: 'Wind',
-    role: 'Striker',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.SR },
     basicSkill: {
       name: 'Kunai Strike',
@@ -381,7 +381,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Den-O',
     rarity: 'SR',
     element: 'Wind',
-    role: 'Striker',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.SR },
     basicSkill: {
       name: 'DenGasher Slash',
@@ -432,7 +432,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Kiva',
     rarity: 'SSR',
     element: 'Shadow',
-    role: 'Striker',
+    role: 'DPS',
     baseStats: { ...RARITY_BASE_STATS.SSR },
     basicSkill: {
       name: 'Garulu Bite',
@@ -484,7 +484,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Decade',
     rarity: 'SR',
     element: 'Wind',
-    role: 'Striker',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.SR },
     basicSkill: {
       name: 'Ride Slasher',
@@ -540,7 +540,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider W',
     rarity: 'R',
     element: 'Earth',
-    role: 'Guardian',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.R },
     basicSkill: {
       name: 'Cyclone Jab',
@@ -591,7 +591,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider OOO',
     rarity: 'SSR',
     element: 'Earth',
-    role: 'Arcanist',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.SSR },
     basicSkill: {
       name: 'Tora Claw',
@@ -646,7 +646,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Fourze',
     rarity: 'SR',
     element: 'Water',
-    role: 'Guardian',
+    role: 'Tank',
     baseStats: { ...RARITY_BASE_STATS.SR },
     basicSkill: {
       name: 'Rocket Punch',
@@ -700,7 +700,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Wizard',
     rarity: 'R',
     element: 'Steel',
-    role: 'Guardian',
+    role: 'Tank',
     baseStats: { ...RARITY_BASE_STATS.R },
     basicSkill: {
       name: 'Ring Bolt',
@@ -751,7 +751,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Gaim',
     rarity: 'SR',
     element: 'Steel',
-    role: 'Vanguard',
+    role: 'Tank',
     baseStats: { ...RARITY_BASE_STATS.SR },
     basicSkill: {
       name: 'Daidaimaru',
@@ -807,7 +807,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Drive',
     rarity: 'SSR',
     element: 'Fire',
-    role: 'Vanguard',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.SSR },
     basicSkill: {
       name: 'Shift Speed',
@@ -859,7 +859,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Ghost',
     rarity: 'R',
     element: 'Fire',
-    role: 'Striker',
+    role: 'Tank',
     baseStats: { ...RARITY_BASE_STATS.R },
     basicSkill: {
       name: 'Ore Slash',
@@ -912,7 +912,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Ex-Aid',
     rarity: 'R',
     element: 'Shadow',
-    role: 'Striker',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.R },
     basicSkill: {
       name: 'Breaker Swing',
@@ -967,7 +967,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Build',
     rarity: 'R',
     element: 'Water',
-    role: 'Arcanist',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.R },
     basicSkill: {
       name: 'Rabbit Jab',
@@ -1025,7 +1025,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Zi-O',
     rarity: 'UR',
     element: 'Shadow',
-    role: 'Striker',
+    role: 'Support',
     baseStats: { ...RARITY_BASE_STATS.UR },
     basicSkill: {
       name: 'Time Break',
@@ -1081,7 +1081,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Zeztz · Physicam Impact',
     rarity: 'SSR',
     element: 'Physical',
-    role: 'Vanguard',
+    role: 'Tank',
     preferredPositions: ['Vanguard', 'Center'],
     baseStats: { hp: 1680, atk: 215, def: 120, spd: 132 },
     basicSkill: {
@@ -1104,13 +1104,6 @@ export const CHARACTERS: CharacterDefinition[] = [
       enemyAtkDownPct: 15,
       enemyDebuffTurns: 2,
     },
-    calmSkill: {
-      name: 'Lucid Anchor',
-      description:
-        'ใช้ 1 AP | ลด Stress ตัวเอง -35% และเพิ่ม DEF +25% นาน 2 เทิร์น หากใช้ขณะ Stress ≥ 50% ได้รับ Energy เพิ่ม +8',
-      energyBonusThresholdStress: 50,
-      energyBonusAmount: 8,
-    },
     ultimateSkill: {
       name: 'Phantom Eclipse',
       description: 'โจมตีหมู่ 320% ATK ทำให้ศัตรูติดสถานะสับสน/ใบ้ 1 เทิร์น',
@@ -1122,14 +1115,14 @@ export const CHARACTERS: CharacterDefinition[] = [
     },
     passiveSkill: {
       name: 'Dream Scout',
-      description: 'เมื่อ Stress ≥ 50% ได้รับ CRIT Rate +10% · เริ่มต้นทุก Wave ได้รับ +10 Energy ทันที',
+      description: 'ได้รับ CRIT Rate +10% · เริ่มต้นทุก Wave ได้รับ +10 Energy ทันที',
     },
     eidolonNotes: [
-      'E1 · Capsem Calibration: Impact Vanish Strike เพิ่มตัวคูณสกิล & ลดโอกาสพลาด DEF Shred',
-      'E2 · Lucid Threshold: ลดภาระ Stress จากการใช้ Impact Vanish Strike ลง (-2% Stress ต่อขั้น Trace)',
-      'E3 · Stealth Stride: Over-Vanish Dream Kick +2 Lv. & เพิ่มพลังทะลวงเกราะศัตรู',
-      'E4 · Mind Anchor Resonance: Lucid Anchor เพิ่มโบนัส Energy และยืนระยะแนวหน้า Vanguard',
-      'E5 · Dreamweaver Apex: เสริมดาเมจโบนัสขณะติด Epiphany บน Ultimate ให้รุนแรงยิ่งขึ้น',
+      'E1 · Capsem Calibration: Lucid Strike เพิ่มตัวคูณสกิลและพลังทะลวงเกราะศัตรู',
+      'E2 · Lucid Veil: เสริมความทนทานของเกราะ Cyber Bubble จาก Dream Veil',
+      'E3 · Stealth Stride: Phantom Eclipse +2 Lv. & ขยายระยะเวลาสถานะสับสน/ใบ้',
+      'E4 · Dream Resonance: เริ่มต้นการต่อสู้ด้วย Energy เพิ่มขึ้นและยืนระยะแนวหน้า Vanguard',
+      'E5 · Dreamweaver Apex: เสริมความรุนแรงคริติคอลและดาเมจหมู่ของ Phantom Eclipse',
     ],
     lore: 'สายลับในโลกความฝันผู้ใช้แคปเซ็ม (Capsem) และสติฝันรู้ตัว (Lucid Dream) ประจำแนวหน้าเพื่อเจาะเกราะศัตรูและเร่งจังหวะ AP',
     visualNotes: 'Red / Black / Mint-Teal Agent · Diagonal Capsem Chest Strap · Center Driver · Twin Black Antennae',
@@ -1153,7 +1146,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider RID (ริดโดะ)',
     rarity: 'SSR',
     element: 'Shadow',
-    role: 'Striker',
+    role: 'Support',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.SSR, hp: 1580, atk: 238, def: 108, spd: 144 },
     basicSkill: {
@@ -1207,7 +1200,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Mao (Cristal Beast)',
     rarity: 'UR',
     element: 'Fire',
-    role: 'Striker',
+    role: 'Tank',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.UR },
     basicSkill: {
@@ -1263,7 +1256,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Zero-One (Rising Hopper)',
     rarity: 'UR',
     element: 'Lightning',
-    role: 'Striker',
+    role: 'Support',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.UR, spd: 148 },
     basicSkill: {
@@ -1316,7 +1309,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Saber (Brave Dragon)',
     rarity: 'SSR',
     element: 'Fire',
-    role: 'Vanguard',
+    role: 'DPS',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.SSR, atk: 224 },
     basicSkill: {
@@ -1369,7 +1362,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Revi (Rex Genome)',
     rarity: 'SSR',
     element: 'Physical',
-    role: 'Vanguard',
+    role: 'Tank',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.SSR, hp: 1800 },
     basicSkill: {
@@ -1421,7 +1414,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Geats (MagnumBoost)',
     rarity: 'UR',
     element: 'Fire',
-    role: 'Striker',
+    role: 'Support',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.UR, atk: 282 },
     basicSkill: {
@@ -1475,7 +1468,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Gotchard (Steamhopper)',
     rarity: 'SR',
     element: 'Wind',
-    role: 'Arcanist',
+    role: 'Tank',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.SR, spd: 118 },
     basicSkill: {
@@ -1532,7 +1525,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Gavv (PoppinGummy)',
     rarity: 'SSR',
     element: 'Earth',
-    role: 'Guardian',
+    role: 'Tank',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.SSR, hp: 1860, def: 136 },
     basicSkill: {
@@ -1587,7 +1580,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider My-th (ไมธ์)',
     rarity: 'UR',
     element: 'Light',
-    role: 'Striker',
+    role: 'Tank',
     isLimited: true,
     baseStats: { ...RARITY_BASE_STATS.UR, spd: 146 },
     basicSkill: {
@@ -1642,7 +1635,7 @@ export const CHARACTERS: CharacterDefinition[] = [
     title: 'Kamen Rider Ex-Aid · Hyper Muteki Gamer',
     rarity: 'SECRET',
     element: 'Light',
-    role: 'Striker',
+    role: 'DPS',
     isLimited: true,
     secretExclusive: true,
     preferredPositions: ['Center', 'Vanguard'],
@@ -1654,7 +1647,6 @@ export const CHARACTERS: CharacterDefinition[] = [
       target: 'SINGLE_ENEMY',
       apDelta: 1,
       energyGain: 35,
-      stressDelta: 2,
     },
     activeSkill: {
       name: 'Golden Shine',
@@ -1663,7 +1655,6 @@ export const CHARACTERS: CharacterDefinition[] = [
       target: 'ALL_ENEMIES',
       apDelta: -2,
       energyGain: 38,
-      stressDelta: 4,
       teamImmunityTurns: 2,
       teamShieldPct: 35,
       teamDmgCutPct: 20,
@@ -1679,16 +1670,10 @@ export const CHARACTERS: CharacterDefinition[] = [
       ignoreDefPct: 100,
       cleanseTeamDebuffs: 'ALL',
     },
-    calmSkill: {
-      name: 'Hyper Critical Prep',
-      description: 'ชาร์จพลังงานดาวทองคำ ลด Stress 35%, เพิ่ม DEF +25% (2T) และเพิ่ม Energy +20 (หาก Stress ≥ 50 รับ +15 Energy)',
-      energyBonusThresholdStress: 50,
-      energyBonusAmount: 15,
-    },
     passiveSkill: {
       name: 'No Continues! (Golden Invincibility)',
       description:
-        'อมตะไร้เทียมทานเหนือ Pause: เริ่มต่อสู้พร้อมสถานะ INVINCIBLE (0 DMG!) นาน 1 เทิร์น & 50 Energy, CRIT Rate +15% และต้านทาน Breakdown 100% (Stress เต็มเข้าสู่ Hyper Epiphany ทันที)',
+        'อมตะไร้เทียมทานเหนือ Pause: เริ่มต่อสู้พร้อมสถานะ INVINCIBLE (0 DMG!) นาน 1 เทิร์น & 50 Energy และ CRIT Rate +15%',
     },
     eidolonNotes: [
       'E1: เพิ่มพลังสถิติพื้นฐาน +8% ALL และเสริมแกร่งเกราะดาวทอง',
@@ -1909,12 +1894,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.kuugaRuins,
     recommendedPower: 950,
     isBossStage: false,
-    chaosAnomaly: {
-      name: 'Linto Awakening',
-      description: 'SPD ทีม +10% และอัตราเพิ่ม Stress ลดลง 20%',
-      stressGainMult: 0.8,
-      heroSpdBonusPct: 10,
-    },
     enemies: [
       {
         id: 'e-shocker-1',
@@ -1956,12 +1935,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.ryukiMirror,
     recommendedPower: 1850,
     isBossStage: false,
-    chaosAnomaly: {
-      name: 'Mirror Reflection',
-      description: 'พลังโจมตีทีม +8% · สะสม Stress +15%',
-      stressGainMult: 1.15,
-      heroAtkBonusPct: 8,
-    },
     enemies: [
       {
         id: 'e-shocker-2',
@@ -2003,12 +1976,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.kabutoCrater,
     recommendedPower: 3100,
     isBossStage: true,
-    chaosAnomaly: {
-      name: 'Clock Up Meteor',
-      description: 'SPD ทีม +12% · บอสเร่งความกดดัน Stress +20%',
-      stressGainMult: 1.2,
-      heroSpdBonusPct: 12,
-    },
     enemies: [
       {
         id: 'e-worm-3',
@@ -2050,13 +2017,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.fuutoCity,
     recommendedPower: 4500,
     isBossStage: false,
-    chaosAnomaly: {
-      name: 'Cyclone Gale',
-      description: 'ATK +10% & SPD +8% ให้ทั้งทีมจากสายลมฟูโตะ',
-      stressGainMult: 1.1,
-      heroAtkBonusPct: 10,
-      heroSpdBonusPct: 8,
-    },
     enemies: [
       {
         id: 'e-dopant-4',
@@ -2098,12 +2058,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.helheimForest,
     recommendedPower: 6100,
     isBossStage: false,
-    chaosAnomaly: {
-      name: 'Helheim Overgrowth',
-      description: 'ATK +12% ให้ทั้งทีม · หมอกพิษเพิ่ม Stress +20%',
-      stressGainMult: 1.2,
-      heroAtkBonusPct: 12,
-    },
     enemies: [
       {
         id: 'e-jyamato-5',
@@ -2145,12 +2099,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.exaidGame,
     recommendedPower: 7800,
     isBossStage: true,
-    chaosAnomaly: {
-      name: 'Mighty Action Fever',
-      description: 'พลังโจมตีทีม +15% · บอสไวรัสเร่ง Stress +25%',
-      stressGainMult: 1.25,
-      heroAtkBonusPct: 15,
-    },
     enemies: [
       {
         id: 'e-deadman-6',
@@ -2192,13 +2140,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.buildPandora,
     recommendedPower: 9600,
     isBossStage: false,
-    chaosAnomaly: {
-      name: 'Nebula Gas Surge',
-      description: 'ATK +14% & SPD +10% ให้ทั้งทีม · แรงต้าน Stress +25%',
-      stressGainMult: 1.25,
-      heroAtkBonusPct: 14,
-      heroSpdBonusPct: 10,
-    },
     enemies: [
       {
         id: 'e-smash-7',
@@ -2240,12 +2181,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.zioClock,
     recommendedPower: 11800,
     isBossStage: false,
-    chaosAnomaly: {
-      name: 'Chrono Distortion',
-      description: 'SPD ทีม +14% · คลื่นเวลาเร่ง Stress +25%',
-      stressGainMult: 1.25,
-      heroSpdBonusPct: 14,
-    },
     enemies: [
       {
         id: 'e-dark-kiva-8',
@@ -2287,12 +2222,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.zeroOneArk,
     recommendedPower: 14200,
     isBossStage: true,
-    chaosAnomaly: {
-      name: 'Singularity Malice',
-      description: 'ATK +16% ให้ทั้งทีม · ข้อมูลอาร์คเพิ่ม Stress +30%',
-      stressGainMult: 1.3,
-      heroAtkBonusPct: 16,
-    },
     enemies: [
       {
         id: 'e-horobi-9',
@@ -2334,13 +2263,6 @@ export const STAGES: StageDefinition[] = [
     backgroundImage: STAGE_BACKGROUNDS.geatsDgp,
     recommendedPower: 16800,
     isBossStage: true,
-    chaosAnomaly: {
-      name: 'Grand Prix Finale',
-      description: 'ATK +18% & SPD +12% ให้ทั้งทีม · ศึกราชันย์ระดับสูงสุด',
-      stressGainMult: 1.3,
-      heroAtkBonusPct: 18,
-      heroSpdBonusPct: 12,
-    },
     enemies: [
       {
         id: 'e-storious-10',

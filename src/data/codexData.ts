@@ -60,7 +60,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     description:
       'จอมมารแห่งปี 2068 ผู้ครอบครองพลังของมาสค์ไรเดอร์ทุกยุคสมัยไว้ในเข็มขัดทองคำ Ohma Zi-O Driver มีพลังทำลายล้างและความเร็วระดับราชันย์',
     defeatTip:
-      'ระวังสกิลหมู่ความเสียหายสูง จัดทีมที่มี Rider สาย Guardian หรือ Relic เพิ่ม HP% / DEF% และเร่งปิดเกมก่อนเทิร์นท้ายๆ',
+      'ระวังสกิลหมู่ความเสียหายสูง จัดทีมที่มี Rider สาย Tank หรือ Relic เพิ่ม HP% / DEF% และเร่งปิดเกมก่อนเทิร์นท้ายๆ',
     sampleHp: 46000,
     sampleAtk: 420,
     sampleDef: 215,
@@ -126,7 +126,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     description:
       'ปัญญาประดิษฐ์แห่งความมุ่งร้ายที่คำนวณอนาคตความพินาศของมนุษยชาติ ด้วยท่า All Extinction ที่สร้างความเสียหายต่อเนื่องมหาศาล',
     defeatTip:
-      'Ark-Zero เพิ่มค่า Stress และกดดันทีมอย่างหนัก ใช้ Calm Skill หรือท่า Team Heal เพื่อรักษาความเสถียรของทีม',
+      'Ark-Zero โจมตีหมู่ด้วยพลังรุนแรง ใช้สกิลกางโล่, Defensive Ward หรือ Team Heal เพื่อรักษาพลังชีวิตของทีม',
     sampleHp: 40000,
     sampleAtk: 385,
     sampleDef: 200,
@@ -148,7 +148,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     description:
       'พระเจ้าแห่งโลกเกม ดัน คุโรโตะ ในร่าง Zombie Gamer Level X ที่มาพร้อมความอึดระดับอมตะและพิษ Bugster ไวรัส',
     defeatTip:
-      'เน้นโจมตีเดี่ยวด้วย Striker CRIT DMG สูง เพื่อทลายเกราะซอมบี้ก่อนจะถูก Debuff สะสม',
+      'เน้นโจมตีเดี่ยวด้วย DPS CRIT DMG สูง เพื่อทลายเกราะซอมบี้ก่อนจะถูก Debuff สะสม',
     sampleHp: 35000,
     sampleAtk: 355,
     sampleDef: 190,
@@ -258,7 +258,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     description:
       'นักปราชญ์เมกิโดผู้ครอบครองหนังสือต้องห้าม Grimoire แปรเปลี่ยนบทกวีแห่งความมืดเป็นคำสาปทำลายศัตรูทุกตัว',
     defeatTip:
-      'พก Rider สาย Arcanist สำหรับฮีลแก้ดาเมจหมู่ และเร่งบัฟ CRIT Rate ปิดบัญชีก่อนจบเทิร์นที่ 5',
+      'พก Rider สาย Support สำหรับฮีลแก้ดาเมจหมู่ และเร่งบัฟ CRIT Rate ปิดบัญชีก่อนจบเทิร์นที่ 5',
     sampleHp: 24500,
     sampleAtk: 315,
     sampleDef: 155,
@@ -386,7 +386,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     appearances: ['Infinite Mode', 'Rider Crisis (ST-01)', 'Rider Dimension', 'Rider Tower'],
     description:
       'อมนุษย์นักล่าแห่งเผ่ากูรอนกิที่ดำเนินเกมสังหาร Gegeru ด้วยพละกำลังกายและเขี้ยวเล็บดุร้าย',
-    defeatTip: 'พลังโจมตีกายภาพสูง แนะนำให้ใช้สาย Vanguard หรือ Guardian รับมือ',
+    defeatTip: 'พลังโจมตีกายภาพสูง แนะนำให้ใช้สาย Tank รับมือ',
     sampleHp: 4800,
     sampleAtk: 142,
     sampleDef: 64,
@@ -449,7 +449,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     appearances: ['Infinite Mode', 'Rider Crisis (TR-01)', 'Rider Dimension', 'Rider Tower'],
     description:
       'สัตว์ประหลาดแห่งเมืองฟูโตะที่กลายร่างจากพลังของ Gaia Memory สามารถปล่อยคลื่นพลังงาน Memory Pulse',
-    defeatTip: 'สร้างความเสียหายต่อเนื่องด้วยสาย Striker เพื่อทำลายการสะสม Memory',
+    defeatTip: 'สร้างความเสียหายต่อเนื่องด้วยสาย DPS เพื่อทำลายการสะสม Memory',
     sampleHp: 5000,
     sampleAtk: 145,
     sampleDef: 72,

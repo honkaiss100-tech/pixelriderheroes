@@ -541,7 +541,7 @@ export const RiderChessArena: React.FC<RiderChessArenaProps> = ({
           gems: placement === 1 ? 320 : placement <= 4 ? 140 + placementMult * 22 : 60 + placementMult * 12,
           gold: 600 + placementMult * 350,
           coreCrystal: placement <= 2 ? 8 : placement <= 4 ? 5 : 2,
-          commanderExp: 180 + placementMult * 75,
+          commanderExp: 80 + placementMult * 32,
           chessPoints: placement === 1 ? 150 : placement <= 4 ? 60 + placementMult * 15 : 20,
         },
       };

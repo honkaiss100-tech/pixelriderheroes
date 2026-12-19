@@ -128,9 +128,9 @@ export const BUFF_CATEGORIES: BuffCategoryMeta[] = [
     order: 5,
     titleEn: 'CLEANSE / IMMUNITY',
     titleTh: 'ล้างและกันสถานะผิดปกติ',
-    subtitleTh: 'ลบล้างดีบัฟลดเกราะ/Breakdown และป้องกันไม่ให้ติดสถานะผิดปกติหรือความเครียดพุ่งในช่วงเวลาหนึ่ง',
+    subtitleTh: 'ลบล้างดีบัฟลดเกราะ/เผาไหม้/ใบ้ และป้องกันไม่ให้ติดสถานะผิดปกติในช่วงเวลาหนึ่ง',
     triggerRule: 'Cleanse ทำงานทันทีเมื่อร่าย ส่วน Immunity ป้องกันตลอดจำนวนเทิร์น',
-    stackRule: 'ลด Stress ฉับพลันและบล็อกดีบัฟลด DEF / Breakdown',
+    stackRule: 'ล้างดีบัฟทันทีและบล็อกดีบัฟลด DEF / Burn / Silence',
     accentHex: '#A855F7',
     borderClass: 'border-violet-400/55',
     textClass: 'text-violet-300',
@@ -292,8 +292,8 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     classicName: 'Healing Aura',
     thLabel: 'ออร่าฟื้นฟูรอบตัว',
     shortTag: 'HEAL+',
-    mechanicDesc: 'ปล่อยคลื่นฟื้นฟูอ่อนๆ ช่วยสมานแผลและคลายความเครียดให้ทีมทุกเทิร์น',
-    combatEffect: 'All Allies: ฟื้นฟู HP 4% & Stress -4% ต่อเทิร์น',
+    mechanicDesc: 'ปล่อยคลื่นฟื้นฟูอ่อนๆ ช่วยสมานแผลให้เพื่อนร่วมทีมทุกเทิร์น',
+    combatEffect: 'All Allies: ฟื้นฟู HP 4% ต่อเทิร์น',
     accentHex: '#4ADE80',
     secondaryHex: '#FACC15',
   },
@@ -364,8 +364,8 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     classicName: 'Mana Flow',
     thLabel: 'ฟื้นฟูสมบูรณ์แบบ',
     shortTag: 'FULL',
-    mechanicDesc: 'คลื่นพลังงานจากเข็มขัดฟื้นทั้ง HP และเกจ Energy พร้อมคลาย Stress',
-    combatEffect: '+8% HP, +12 Energy & -8% Stress ต่อเทิร์น',
+    mechanicDesc: 'คลื่นพลังงานจากเข็มขัดฟื้นทั้ง HP และเกจ Energy พร้อมกันทุกเทิร์น',
+    combatEffect: '+8% HP & +12 Energy ต่อเทิร์น',
     accentHex: '#2DD4BF',
     secondaryHex: '#38BDF8',
   },
@@ -422,8 +422,8 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     classicName: 'Bubble Shield',
     thLabel: 'ฟองบาเรียไซเบอร์',
     shortTag: 'BUBL',
-    mechanicDesc: 'เกราะฟองพลังงานที่ช่วยดูดซับดาเมจและลด Stress ที่สะสม',
-    combatEffect: 'ดูดซับดาเมจ 20% Max HP & Stress Gain -25%',
+    mechanicDesc: 'เกราะฟองพลังงานที่ช่วยดูดซับดาเมจและลดความแม่นยำศัตรู',
+    combatEffect: 'ดูดซับดาเมจ 20% Max HP & ลดดาเมจศัตรู',
     accentHex: '#38BDF8',
     secondaryHex: '#2DD4BF',
   },
@@ -452,8 +452,8 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     classicName: 'Cleanse',
     thLabel: 'ชำระล้างและรีเซ็ตสถานะ',
     shortTag: 'CLNS',
-    mechanicDesc: 'ระเบิดแสงบริสุทธิ์ลบล้างดีบัฟลด DEF, Breakdown และ Stress ทันที',
-    combatEffect: 'ล้าง Debuff ทั้งหมด + ลด Stress -25%',
+    mechanicDesc: 'ระเบิดแสงบริสุทธิ์ลบล้างดีบัฟลด DEF, เผาไหม้ และสถานะผิดปกติทันที',
+    combatEffect: 'ล้าง Debuff ทั้งหมดทันที',
     accentHex: '#FDE047',
     secondaryHex: '#A855F7',
   },
@@ -466,8 +466,8 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     classicName: 'Debuff Immunity',
     thLabel: 'เจตจำนงต้านทานสถานะ',
     shortTag: 'IMMUN',
-    mechanicDesc: 'ล็อกเกราะป้องกันไม่ให้ติดดีบัฟลดพลังหรือสถานะมึนงงชั่วคราว',
-    combatEffect: 'กันดีบัฟและ Breakdown 100% (2 เทิร์น)',
+    mechanicDesc: 'ล็อกเกราะป้องกันไม่ให้ติดดีบัฟลดพลังหรือสถานะผิดปกติชั่วคราว',
+    combatEffect: 'กันดีบัฟและสถานะผิดปกติ 100% (2 เทิร์น)',
     accentHex: '#F59E0B',
     secondaryHex: '#38BDF8',
   },
@@ -481,7 +481,7 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     thLabel: 'รักษาและปลดโซ่ตรวน',
     shortTag: 'CURE',
     mechanicDesc: 'ทำลายโซ่ดีบัฟที่พันธนาการตัวละคร พร้อมฟื้นฟู HP เล็กน้อย',
-    combatEffect: 'ปลดดีบัฟลด DEF/Breakdown + Heal 8%',
+    combatEffect: 'ปลดดีบัฟลด DEF/Burn/Silence + Heal 8%',
     accentHex: '#4ADE80',
     secondaryHex: '#22D3EE',
   },
@@ -494,8 +494,8 @@ export const BUFF_CATALOG: BuffDefinition[] = [
     classicName: 'Spell Immunity',
     thLabel: 'ไฟร์วอลล์กันเวท/แฮ็ก',
     shortTag: 'WARD',
-    mechanicDesc: 'เกราะกันการแทรกแซงระบบและการโจมตีสถานะจากบอส Chaos',
-    combatEffect: 'กัน Status/Stress Anomaly 50% (2 เทิร์น)',
+    mechanicDesc: 'เกราะกันการแทรกแซงระบบและการโจมตีสถานะผิดปกติจากบอส',
+    combatEffect: 'กันดีบัฟและสถานะเวท/แฮ็ก (2 เทิร์น)',
     accentHex: '#C084FC',
     secondaryHex: '#FACC15',
   },
@@ -827,18 +827,15 @@ export function resolveRiderBuffProfile(
   // Fallback for any custom/future Rider
   let aura: BuffIconId = 'RIDER_FIELD';
   let passive: BuffIconId = 'TACTICAL_MASTERY';
-  if (char.role === 'Guardian') {
+  if (char.role === 'Tank') {
     aura = 'DEFENSIVE_WARD';
     passive = 'IRON_BODY';
-  } else if (char.role === 'Striker') {
+  } else if (char.role === 'DPS') {
     aura = char.element === 'Fire' ? 'BLAZE_AURA' : 'ACCEL_AURA';
     passive = 'RIDER_COUNTER';
-  } else if (char.role === 'Arcanist') {
+  } else {
     aura = char.activeSkill.target === 'TEAM_HEAL' ? 'RECOVERY_AURA' : 'RIDER_FIELD';
     passive = 'TACTICAL_MASTERY';
-  } else {
-    aura = char.element === 'Fire' ? 'BLAZE_AURA' : 'RIDER_FIELD';
-    passive = 'RIDER_COUNTER';
   }
   return {
     aura,

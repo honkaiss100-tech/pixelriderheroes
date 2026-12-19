@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
-  Brain,
   FastForward,
   HelpCircle,
   Infinity as InfinityIcon,
@@ -39,6 +38,7 @@ import { BattleResultSummary, SquadBattleReport, StageResultsScreen } from './St
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 import { PixelExplosionEffect, UltimateTargetEnemy } from './CutsceneEffects';
 import { BattleBuffStrip, HeroBuffDetailModal, HeroBuffInspectorTarget } from './BuffIcon';
+import { RoleIcon } from './RoleBadge';
 import { UnitBuffVfxOverlay } from './PixelBuffVfx';
 import { ArenaAttackTravelVfx, UnitAttackPhaseVfx } from './PixelAttackVfx';
 import { getRookieRoadmap } from './StarterGuideModal';
@@ -93,9 +93,6 @@ interface BattleUnit extends UnitBuffTrackers {
   critRatePct?: number;
   critDmgPct?: number;
   energy: number;
-  stress: number;
-  epiphanyTurns: number;
-  breakdownTurns: number;
   skillCooldown: number;
   defBuffPercent: number;
   defBuffTurns: number;
@@ -295,6 +292,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const battleStartMsRef = useRef<number>(Date.now());
   const autoNextEnabledRef = useRef(autoNextEnabled);
   const latestSaveRef = useRef(save);
+  const onBattleVictoryRef = useRef(onBattleVictory);
+  const onInfiniteDefeatRef = useRef(onInfiniteDefeat);
+  const onTransitionToStageRef = useRef(onTransitionToStage);
   const ultAudioUsedInStageRef = useRef(false);
   const oooHitCountRef = useRef<Record<string, number>>({});
 
@@ -305,6 +305,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   speedRef.current = speedMult;
   autoNextEnabledRef.current = autoNextEnabled;
   latestSaveRef.current = save;
+  onBattleVictoryRef.current = onBattleVictory;
+  onInfiniteDefeatRef.current = onInfiniteDefeat;
+  onTransitionToStageRef.current = onTransitionToStage;
 
   const updateTeamAp = useCallback((nextVal: number) => {
     const clamped = Math.max(0, Math.min(MAX_TEAM_AP, nextVal));
@@ -429,40 +432,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
     []
   );
 
-  const resolveStressThreshold = useCallback(
-    (unit: BattleUnit): BattleUnit => {
-      if (unit.side !== 'HERO' || unit.hp <= 0 || unit.stress < 100) return unit;
-      const isMuteki = unit.charDef?.id === 'PR-020M';
-      const isEpiphany = isMuteki ? true : Math.random() < 0.7;
-      spawnVfx(unit.uid, 'VOID');
-      if (isEpiphany) {
-        soundFx.buff('sfx');
-        spawnPopup(
-          unit.uid,
-          isMuteki ? 'HYPER EPIPHANY! ATK+30%' : 'EPIPHANY! ATK+30%',
-          'buff'
-        );
-        pushLog(`✦ ${unit.name} บรรลุ NIGHTMARE EPIPHANY! (ATK +30% 2T, +40 Energy)`);
-        return {
-          ...unit,
-          stress: 20,
-          epiphanyTurns: 2,
-          breakdownTurns: 0,
-          energy: Math.min(100, unit.energy + 40),
-        };
-      }
-      spawnPopup(unit.uid, 'BREAKDOWN!', 'damage');
-      pushLog(`⚠ ${unit.name} เกิด MENTAL BREAKDOWN! (DEF -15% 1T)`);
-      return {
-        ...unit,
-        stress: 30,
-        epiphanyTurns: 0,
-        breakdownTurns: 1,
-      };
-    },
-    [pushLog, spawnPopup, spawnVfx]
-  );
-
   const prepKey = useMemo(() => {
     const teamDigest = save.teamIds
       .map((id) => {
@@ -481,8 +450,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const buildInitialUnits = useCallback(
     (targetStage: StageDefinition): BattleUnit[] => {
       const currentSave = latestSaveRef.current;
-      const atkBonusPct = targetStage.chaosAnomaly?.heroAtkBonusPct ?? 0;
-      const spdBonusPct = targetStage.chaosAnomaly?.heroSpdBonusPct ?? 0;
       const heroes: BattleUnit[] = [];
       currentSave.teamIds.forEach((charId, idx) => {
         if (!charId) return;
@@ -504,18 +471,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
           customImageUrl: prog.customBattleImage,
           maxHp: stats.hp,
           hp: stats.hp,
-          atk: Math.round(stats.atk * (1 + atkBonusPct / 100)),
+          atk: stats.atk,
           def: Math.round(stats.def * ironDefMult),
-          spd: Math.round(stats.spd * (1 + spdBonusPct / 100)),
+          spd: stats.spd,
           critRatePct: (stats.critRatePct ?? 15) + masteryCritAdd,
           critDmgPct: stats.critDmgPct,
           energy: Math.min(
             100,
             (char.id === 'PR-L01' || isMuteki ? 50 : 40) + (stats.startEnergyBonus || 0)
           ),
-          stress: 0,
-          epiphanyTurns: 0,
-          breakdownTurns: 0,
           skillCooldown: 0,
           defBuffPercent: 0,
           defBuffTurns: 0,
@@ -540,9 +504,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
         def: e.def,
         spd: e.spd,
         energy: 0,
-        stress: 0,
-        epiphanyTurns: 0,
-        breakdownTurns: 0,
         skillCooldown: 1,
         defBuffPercent: 0,
         defBuffTurns: 0,
@@ -605,7 +566,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           name: h.name,
           charDef: h.charDef,
           formMode: h.formMode,
-          level: h.charDef ? save.heroes[h.charDef.id]?.level || 1 : 1,
+          level: h.charDef ? latestSaveRef.current.heroes[h.charDef.id]?.level || 1 : 1,
           customImageUrl: h.customImageUrl,
           hp: h.hp,
           maxHp: h.maxHp,
@@ -622,7 +583,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         currentHeroes.reduce((s, h) => s + h.hp, 0) /
         Math.max(1, currentHeroes.reduce((s, h) => s + h.maxHp, 0));
 
-      const bestFloorAfter = Math.max(save.infiniteBestFloor || 0, playingFloor);
+      const bestFloorAfter = Math.max(latestSaveRef.current.infiniteBestFloor || 0, playingFloor);
 
       if (outcome === 'VICTORY') {
         soundFx.victory();
@@ -648,7 +609,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         const finalGold = Math.round(stage.rewards.gold * (1 + bonusDropPct / 100));
 
         setBattleState('VICTORY');
-        onBattleVictory({
+        onBattleVictoryRef.current({
           stageId: stage.id,
           floorNumber: playingFloor,
           exp: stage.rewards.exp,
@@ -662,7 +623,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           }`
         );
 
-        if (autoNextEnabledRef.current && onTransitionToStage) {
+        const transitionFn = onTransitionToStageRef.current;
+        if (autoNextEnabledRef.current && transitionFn) {
           setAdvancingWave(true);
           setWaveClearBanner(
             `FLOOR ${playingFloor} CLEAR! +${stage.rewards.exp} EXP · +${finalGold} GOLD`
@@ -676,7 +638,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           waveAdvanceTimerRef.current = window.setTimeout(() => {
             waveAdvanceTimerRef.current = null;
             setWaveClearBanner(null);
-            onTransitionToStage(`FLOOR ${targetFloor} · ${district} · ${targetStage.name}`, () => {
+            transitionFn(`FLOOR ${targetFloor} · ${district} · ${targetStage.name}`, () => {
               setAdvancingWave(false);
               setPlayingFloor(targetFloor);
             });
@@ -720,11 +682,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
         });
         setBattleState('DEFEAT');
         setAutoAdvanceSec(autoNextEnabledRef.current ? 5 : null);
-        onInfiniteDefeat(playingFloor);
+        onInfiniteDefeatRef.current(playingFloor);
         pushLog(`สิ้นสุด Infinite Mode ที่ Floor ${playingFloor} · กำลังกลับไปเริ่มใหม่ที่ Floor 1`);
       }
     },
-    [onBattleVictory, onInfiniteDefeat, onTransitionToStage, playingFloor, pushLog, save.heroes, save.infiniteBestFloor, stage]
+    [playingFloor, pushLog, stage]
   );
 
   const executeHeroAction = useCallback(
@@ -754,8 +716,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
         spawnPopup(actor.uid, 'SILENCED', 'damage');
       }
       if (actionType === 'ACTIVE' && teamApRef.current < activeApCost) {
-        actionType = 'BASIC';
-      } else if (actionType === 'GUARD' && teamApRef.current < 1) {
         actionType = 'BASIC';
       }
 
@@ -799,31 +759,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
         actor.regenTurns -= 1;
         if (actor.regenTurns === 0) actor.regenPct = 0;
       }
-      if (teamAuras.stressCalmPct > 0) {
-        actor.stress = Math.max(0, actor.stress - teamAuras.stressCalmPct);
-      }
-
       if (actionType === 'GUARD') {
-        updateTeamAp(teamApRef.current - 1);
+        updateTeamAp(teamApRef.current + 1);
         setUnitAnim(actor.uid, 'SKILL', 560);
         soundFx.buff('sfx');
-        const prevStress = actor.stress;
-        const threshold = effSkills.calmSkill?.energyBonusThresholdStress;
-        const bonusEnergy =
-          threshold !== undefined && prevStress >= threshold ? (effSkills.calmSkill?.energyBonusAmount ?? 8) : 0;
-        const gainedEnergy = 20 + bonusEnergy;
-        const calmLabel = effSkills.calmSkill?.name || 'Chaos Calm';
-
         const guardShield = Math.round(actor.maxHp * 0.14);
-        actor.stress = Math.max(0, actor.stress - 35);
-        actor.energy = Math.min(100, actor.energy + gainedEnergy);
+        actor.energy = Math.min(100, actor.energy + 20);
         actor.defBuffPercent = Math.max(actor.defBuffPercent, 25);
         actor.defBuffTurns = Math.max(actor.defBuffTurns, 2);
         actor.shieldHp = Math.max(actor.shieldHp, guardShield);
         actor.maxShieldHp = Math.max(actor.maxShieldHp, guardShield);
         if (actor.skillCooldown > 0) actor.skillCooldown -= 1;
-        if (actor.epiphanyTurns > 0) actor.epiphanyTurns -= 1;
-        if (actor.breakdownTurns > 0) actor.breakdownTurns -= 1;
         if (actor.invincibleTurns > 0) actor.invincibleTurns -= 1;
         if (actor.immunityTurns > 0) actor.immunityTurns -= 1;
         if (actor.defDebuffTurns > 0) {
@@ -836,12 +782,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
         unitsRef.current = currentUnits;
         setUnits([...currentUnits]);
         spawnVfx(actor.uid, 'SHIELD');
-        spawnPopup(
-          actor.uid,
-          bonusEnergy > 0 ? `SHLD+${guardShield} · +${bonusEnergy} EN` : `SHLD+${guardShield} · DEF+25%`,
-          'buff'
-        );
-        pushLog(`${actor.name} ใช้ ${calmLabel} (-35% Stress, Shield +${guardShield}, DEF +25%)`);
+        spawnPopup(actor.uid, `SHLD+${guardShield} · +1 AP`, 'buff');
+        pushLog(`${actor.name} Guard (Shield +${guardShield}, DEF +25%, +1 AP)`);
 
         timerRef.current = window.setTimeout(() => {
           if (unitsRef.current.some((u) => u.side === 'ENEMY' && u.hp > 0)) {
@@ -868,18 +810,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const formUltMult =
         formDef && actionType === 'ULTIMATE' ? 1 + formDef.enhancedUltimateMultBonus : 1;
 
-      const epiphanyAtkPct = actor.epiphanyTurns > 0 ? 30 : 0;
       const atkDebuffPct = actor.atkDebuffTurns > 0 ? actor.atkDebuffPct : 0;
       const effectiveAtk = Math.round(
-        actor.atk * Math.max(0.4, 1 + (actor.atkBuffPercent + epiphanyAtkPct + teamAuras.atkPct - atkDebuffPct) / 100)
+        actor.atk * Math.max(0.4, 1 + (actor.atkBuffPercent + teamAuras.atkPct - atkDebuffPct) / 100)
       );
       const skillScale = 1 + ((save.heroes[charDef.id]?.skillLevel || 1) - 1) * 0.05;
-      const epiphanyUltBonusMult =
-        actionType === 'ULTIMATE' && actor.epiphanyTurns > 0 && skill.epiphanyBonusDmgPct
-          ? 1 + skill.epiphanyBonusDmgPct / 100
-          : 1;
       const passiveCritBonus =
-        (charDef.id === 'PR-L01' && actor.stress >= 50 ? 0.1 : 0) +
+        (charDef.id === 'PR-L01' ? 0.1 : 0) +
         (charDef.id === 'PR-020M' ? 0.15 : 0) +
         (actor.critBuffTurns > 0 ? actor.critBuffPct / 100 : 0) +
         teamAuras.critPct / 100 +
@@ -1009,11 +946,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
         actor.skillCooldown -= 1;
       }
 
-      const stressMult = stage.chaosAnomaly?.stressGainMult ?? 1;
-      const baseStress = skill.stressDelta ?? (actionType === 'ULTIMATE' ? 7 : actionType === 'ACTIVE' ? 5 : 2);
-      const addedStress = Math.round(baseStress * stressMult);
-      actor.stress = Math.min(100, actor.stress + addedStress);
-
       if (actor.defBuffTurns > 0) {
         actor.defBuffTurns -= 1;
         if (actor.defBuffTurns === 0) actor.defBuffPercent = 0;
@@ -1030,8 +962,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
         actor.critBuffTurns -= 1;
         if (actor.critBuffTurns === 0) actor.critBuffPct = 0;
       }
-      if (actor.epiphanyTurns > 0) actor.epiphanyTurns -= 1;
-      if (actor.breakdownTurns > 0) actor.breakdownTurns -= 1;
       if (actor.invincibleTurns > 0) actor.invincibleTurns -= 1;
       if (actor.immunityTurns > 0) actor.immunityTurns -= 1;
       if (actor.defDebuffTurns > 0) {
@@ -1039,11 +969,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
         if (actor.defDebuffTurns === 0) actor.defDebuffPercent = 0;
       }
       actor = decayExtendedTrackers(actor);
-
-      if (actor.immunityTurns > 0 && actor.stress >= 100) {
-        actor.stress = 85;
-      }
-      actor = resolveStressThreshold(actor);
       currentUnits[actorIdx] = actor;
 
       const vfxKind = getElementVfxKind(charDef.element, false);
@@ -1061,13 +986,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
           if (isSupportTarget && skill.explicitEffectsOnly) {
             soundFx.buff('sfx');
-            if (skill.target.includes('TEAM')) {
-              latest = latest.map((u) =>
-                u.side === 'HERO' && u.hp > 0
-                  ? { ...u, stress: Math.max(0, u.stress - 25) }
-                  : u
-              );
-            }
             spawnVfx(actor.uid, 'SHIELD');
             pushLog(`${actor.name} ใช้ ${displaySkillName}`);
           } else if (skill.target === 'TEAM_DEF_BUFF' || skill.target === 'SELF_SHIELD') {
@@ -1085,7 +1003,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   shieldHp: Math.max(latest[i].shieldHp, shieldAmt),
                   maxShieldHp: Math.max(latest[i].maxShieldHp, shieldAmt),
                   immunityTurns: Math.max(latest[i].immunityTurns, skill.target === 'TEAM_DEF_BUFF' ? 2 : 1),
-                  stress: Math.max(0, latest[i].stress - 20),
                 };
                 spawnVfx(latest[i].uid, 'SHIELD');
                 spawnPopup(latest[i].uid, `SHLD +${shieldAmt} · IMMUN`, 'buff');
@@ -1127,10 +1044,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 latest[i] = {
                   ...latest[i],
                   hp: nextHp,
-                  stress: Math.max(0, latest[i].stress - 25),
                   defDebuffPercent: 0,
                   defDebuffTurns: 0,
-                  breakdownTurns: 0,
                   regenPct: Math.max(latest[i].regenPct, 8),
                   regenTurns: Math.max(latest[i].regenTurns, 2),
                   ...(skill.buffPercent
@@ -1183,7 +1098,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 effectiveAtk *
                 totalMult *
                 skillScale *
-                epiphanyUltBonusMult *
                 cond.mult *
                 elMult *
                 (isCrit ? actorCritMult : 1);
@@ -1273,7 +1187,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   effectiveAtk *
                   totalMult *
                   skillScale *
-                  epiphanyUltBonusMult *
                   cond.mult *
                   elMult *
                   (isCrit ? actorCritMult : 1);
@@ -1334,9 +1247,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 pushLog(
                   `${actor.name} ใช้ ${displaySkillName} ใส่ ${target.name} (-${combined.toLocaleString()}${
                     elMult > 1 ? ' · WEAKNESS!' : ''
-                  }${deb.tags.length > 0 ? `, ${deb.tags.join(', ')}` : ''}${
-                    epiphanyUltBonusMult > 1 ? ' · EPIPHANY BURST!' : ''
-                  })`
+                  }${deb.tags.length > 0 ? `, ${deb.tags.join(', ')}` : ''})`
                 );
               }
             }
@@ -1374,9 +1285,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
             isUltimate: actionType === 'ULTIMATE',
           });
           latest = util.units;
-          if (skill.cleanseTeamDebuffs) {
-            latest = latest.map((u) => (u.side === 'HERO' && u.hp > 0 ? { ...u, breakdownTurns: 0 } : u));
-          }
           const utilHealed = latest
             .filter((u) => u.side === 'HERO')
             .reduce((s, u) => s + Math.max(0, u.hp - (heroHpBefore.get(u.uid) ?? u.hp)), 0);
@@ -1496,7 +1404,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         );
       }
     },
-    [finishBattle, pushLog, resolveStressThreshold, save.heroes, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnBattleExplosion, spawnPopup, spawnVfx, stage.chaosAnomaly?.stressGainMult, triggerArenaImpact, triggerCutIn, updateTeamAp]
+    [finishBattle, pushLog, save.heroes, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnBattleExplosion, spawnPopup, spawnVfx, triggerArenaImpact, triggerCutIn, updateTeamAp]
   );
 
   const executeEnemyTurn = useCallback(
@@ -1599,10 +1507,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
             spawnPopup(heroTarget.uid, 'INVINCIBLE! 0 DMG', 'buff');
             pushLog(`★ ${actor.name} โจมตี ${heroTarget.name} ไม่เข้า! (MUTEKI 0 DMG)`);
           } else {
-            const breakdownPenalty = heroTarget.breakdownTurns > 0 ? 15 : 0;
             const effDef =
               heroTarget.def *
-              Math.max(0.4, 1 + (heroTarget.defBuffPercent + teamAuras.defPct - breakdownPenalty) / 100);
+              Math.max(0.4, 1 + (heroTarget.defBuffPercent + teamAuras.defPct) / 100);
             const passiveDmgCut =
               (targetProfile?.passive === 'IRON_BODY' ? 0.12 : 0) +
               teamAuras.dmgReductionPct / 100 +
@@ -1616,10 +1523,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
             const shieldResult = applyShieldDamageAbsorption(heroTarget.shieldHp, dmg);
             const gaugeGuardBonusEn = heroTarget.gaugeGuard && shieldResult.absorbed > 0 ? 10 : 0;
             let nextHp = Math.max(0, heroTarget.hp - shieldResult.remainingDmg);
-            const immunityStressFactor = heroTarget.immunityTurns > 0 ? 0.45 : 1;
-            const stressGain = Math.round(
-              (useSkill ? 15 : 10) * (stage.chaosAnomaly?.stressGainMult ?? 1) * immunityStressFactor
-            );
 
             let updatedHero: BattleUnit = {
               ...heroTarget,
@@ -1627,7 +1530,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
               shieldHp: shieldResult.nextShieldHp,
               gaugeGuard: shieldResult.nextShieldHp > 0 ? heroTarget.gaugeGuard : false,
               energy: Math.min(100, heroTarget.energy + (shieldResult.absorbed > 0 ? 22 : 15) + gaugeGuardBonusEn),
-              stress: Math.min(100, heroTarget.stress + stressGain),
               anim: 'DAMAGE',
             };
 
@@ -1649,7 +1551,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   : `-${shieldResult.remainingDmg}`,
                 'damage'
               );
-              pushLog(`${actor.name} โจมตี ${heroTarget.name} (-${shieldResult.remainingDmg}, Stress +${stressGain}%)`);
+              pushLog(`${actor.name} โจมตี ${heroTarget.name} (-${shieldResult.remainingDmg})`);
             }
 
             // Extra Life buff (Ghost Ultimate)
@@ -1678,19 +1580,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 reviveUsed: true,
                 immunityTurns: Math.max(updatedHero.immunityTurns, 1),
                 energy: Math.min(100, updatedHero.energy + 30),
-                stress: Math.max(0, updatedHero.stress - 30),
               };
               soundFx.buff('sfx');
               spawnVfx(heroTarget.uid, 'SHIELD');
               spawnPopup(heroTarget.uid, `AUTO-REVIVE +${reviveHp}!`, 'heal');
               pushLog(`★ PASSIVE: ${heroTarget.name} คืนชีพอัตโนมัติ (+${reviveHp} HP & +30 EN)!`);
-            }
-
-            if (nextHp > 0 && updatedHero.stress >= 100 && updatedHero.immunityTurns <= 0) {
-              updatedHero = resolveStressThreshold(updatedHero);
-            } else if (nextHp > 0 && updatedHero.immunityTurns > 0 && updatedHero.stress >= 100) {
-              updatedHero.stress = 80;
-              spawnPopup(heroTarget.uid, 'IMMUNITY GUARD!', 'buff');
             }
 
             const aIdx = latest.findIndex((u) => u.uid === actor.uid);
@@ -1763,13 +1657,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
         }
       }, Math.round(840 / speedRef.current));
     },
-    [finishBattle, pushLog, resolveStressThreshold, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnPopup, spawnVfx, stage.chaosAnomaly?.stressGainMult, triggerArenaImpact]
+    [finishBattle, pushLog, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnPopup, spawnVfx, triggerArenaImpact]
   );
 
   const chooseAutoAction = useCallback((hero: BattleUnit): HeroActionType => {
     if (hero.silenceTurns > 0) return 'BASIC';
     if (hero.energy >= 100) return 'ULTIMATE';
-    if (hero.stress >= 82 && teamApRef.current >= 1) return 'GUARD';
     const activeCost = hero.charDef
       ? getActiveSkillApCost(getEffectiveSkills(hero.charDef, hero.formMode || 'BASE').activeSkill)
       : 1;
@@ -1931,11 +1824,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       setWaveClearBanner(null);
       setResultSummary(null);
       setAutoAdvanceSec(null);
-      setLogs([
-        `เริ่ม Infinite Mode · ${targetStage.name}${
-          targetStage.chaosAnomaly ? ` · [${targetStage.chaosAnomaly.name}]` : ''
-        }`,
-      ]);
+      setLogs([`เริ่ม Infinite Mode · ${targetStage.name}`]);
       setBattleState('FIGHTING');
       battleStateRef.current = 'FIGHTING';
 
@@ -1956,13 +1845,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     }
   }, [advancingWave, playingFloor, resultSummary, save.infiniteFloor]);
 
+  const startStageBattleRef = useRef(startStageBattle);
+  startStageBattleRef.current = startStageBattle;
+
   useEffect(() => {
-    startStageBattle(stage);
+    startStageBattleRef.current(stage);
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
       if (waveAdvanceTimerRef.current) window.clearTimeout(waveAdvanceTimerRef.current);
     };
-  }, [stage, startStageBattle]);
+  }, [stage, prepKey]);
 
   // Infinite Mode auto-advance on Floor Clear or auto-restart Floor 1 on Defeat
   useEffect(() => {
@@ -2038,8 +1930,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
   useEffect(() => {
     if (battleStateRef.current !== 'FIGHTING') return;
     let changed = false;
-    const atkBonusPct = stage.chaosAnomaly?.heroAtkBonusPct ?? 0;
-    const spdBonusPct = stage.chaosAnomaly?.heroSpdBonusPct ?? 0;
     const nextUnits = unitsRef.current.map((u) => {
       if (u.side !== 'HERO' || !u.charDef) return u;
       const prog = save.heroes[u.charDef.id];
@@ -2056,9 +1946,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
         formMode: desiredForm,
         maxHp: stats.hp,
         hp: nextHp,
-        atk: Math.round(stats.atk * (1 + atkBonusPct / 100)),
+        atk: stats.atk,
         def: stats.def,
-        spd: Math.round(stats.spd * (1 + spdBonusPct / 100)),
+        spd: stats.spd,
         critRatePct: stats.critRatePct,
         critDmgPct: stats.critDmgPct,
       };
@@ -2067,7 +1957,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       unitsRef.current = nextUnits;
       setUnits(nextUnits);
     }
-  }, [save.heroes, save.inventory, save.base?.research, stage.chaosAnomaly?.heroAtkBonusPct, stage.chaosAnomaly?.heroSpdBonusPct]);
+  }, [save.heroes, save.inventory, save.base?.research]);
 
   const handleToggleBattleForm = (heroUid: string) => {
     const actor = unitsRef.current.find((u) => u.uid === heroUid);
@@ -2077,8 +1967,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (!prog?.formUnlocked || !formDef) return;
 
     const nextMode: RiderFormMode = actor.formMode === 'FINAL' ? 'BASE' : 'FINAL';
-    const atkBonusPct = stage.chaosAnomaly?.heroAtkBonusPct ?? 0;
-    const spdBonusPct = stage.chaosAnomaly?.heroSpdBonusPct ?? 0;
     const stats = computeHeroStats(
       actor.charDef,
       { ...prog, activeForm: nextMode },
@@ -2103,9 +1991,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
             formMode: nextMode,
             maxHp: stats.hp,
             hp: nextHp,
-            atk: Math.round(stats.atk * (1 + atkBonusPct / 100)),
+            atk: stats.atk,
             def: stats.def,
-            spd: Math.round(stats.spd * (1 + spdBonusPct / 100)),
+            spd: stats.spd,
             critRatePct: stats.critRatePct,
             critDmgPct: stats.critDmgPct,
             invincibleTurns:
@@ -2294,11 +2182,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   </span>
                 );
               })()}
-              {stage.chaosAnomaly && (
-                <span className="battle-stage-chaos hidden sm:inline text-violet-300 truncate max-w-[140px]" title={stage.chaosAnomaly.description}>
-                  ✦ {stage.chaosAnomaly.name}
-                </span>
-              )}
             </div>
           </div>
 
@@ -2808,7 +2691,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         </div>
         )}
 
-      {/* CZN TACTICAL CARD HAND (Floating over top of Combat Floor when AUTO is OFF) */}
+      {/* TACTICAL CARD HAND (Floating over top of Combat Floor when AUTO is OFF) */}
       {battleState === 'FIGHTING' && waitingHero && !autoBattle && waitingHero.charDef && (() => {
         const waitingFormDef = getRiderFormDef(waitingHero.charDef.id);
         const canHenshin = Boolean(waitingFormDef && save.heroes[waitingHero.charDef.id]?.formUnlocked);
@@ -2847,9 +2730,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
             <div className="flex items-center gap-3 text-[10px] sm:text-[11px] font-mono tabular-nums">
               <span className="text-cyan-300">AP {teamAp}/{MAX_TEAM_AP}</span>
               <span className="text-sky-300">Energy {waitingHero.energy}/100</span>
-              <span className={waitingHero.stress >= 75 ? 'text-rose-400 font-bold' : 'text-violet-300'}>
-                Stress {waitingHero.stress}%
-              </span>
             </div>
           </div>
 
@@ -2904,31 +2784,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         : activeSkillLabel}
                 </div>
                 <div className="text-[9px] sm:text-[10px] font-mono text-sky-200/80 truncate">
-                  +{waitingSkills.activeSkill.energyGain ?? 35} Energy
-                  {waitingSkills.activeSkill.stressDelta
-                    ? ` · +${waitingSkills.activeSkill.stressDelta}% Stress`
-                    : ' · Skill'}
+                  +{waitingSkills.activeSkill.energyGain ?? 35} Energy · Skill
                 </div>
               </div>
             </button>
 
-            {/* Card 3: Chaos Calm (-1 AP, -35% Stress) */}
+            {/* Card 3: Guard (+1 AP, Shield +14%, DEF +25%) */}
             <button
-              disabled={teamAp < 1}
               onClick={() => handleManualAction('GUARD')}
-              className="battle-tactical-card group bg-[#1D1536] hover:bg-[#2A1D4D] disabled:opacity-40 border border-violet-500/70 hover:border-violet-300 p-2 text-left transition-all cursor-pointer flex flex-col justify-between min-h-[68px]"
+              className="battle-tactical-card group bg-[#12202A] hover:bg-[#192F3E] border border-emerald-500/70 hover:border-emerald-300 p-2 text-left transition-all cursor-pointer flex flex-col justify-between min-h-[68px]"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-violet-500/25 text-violet-200 border border-violet-400/50">
-                  1 AP
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">
+                  +1 AP
                 </span>
-                <Brain className="w-3.5 h-3.5 text-violet-300" />
+                <Shield className="w-3.5 h-3.5 text-emerald-300" />
               </div>
               <div className="mt-0.5 sm:mt-1">
-                <div className="text-[10.5px] sm:text-xs font-bold text-violet-100 truncate">
-                  {waitingSkills.calmSkill?.name || 'Chaos Calm'}
+                <div className="text-[10.5px] sm:text-xs font-bold text-emerald-100 truncate">
+                  Guard
                 </div>
-                <div className="text-[9px] sm:text-[10px] font-mono text-violet-300 truncate">-35% Stress · DEF+25%</div>
+                <div className="text-[9px] sm:text-[10px] font-mono text-emerald-300 truncate">Shield +14% · DEF+25%</div>
               </div>
             </button>
 
@@ -3020,11 +2896,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 }}
                 title="กดเพื่อดูรายละเอียดบัฟและสถานะของตัวละคร"
                 className={`battle-party-card bg-[#111526]/95 border cursor-pointer transition-colors hover:border-cyan-400/75 ${
-                  hero.epiphanyTurns > 0
-                    ? 'border-violet-400 shadow-[0_0_12px_rgba(167,139,250,0.45)]'
-                    : isTurn
-                      ? 'border-[#FDE68A] shadow-[0_0_10px_rgba(253,230,138,0.4)]'
-                      : 'border-[#2E3859]'
+                  isTurn
+                    ? 'border-[#FDE68A] shadow-[0_0_10px_rgba(253,230,138,0.4)]'
+                    : 'border-[#2E3859]'
                 } p-1.5 sm:p-2 flex items-center gap-1.5 sm:gap-2`}
               >
                 <div className="hidden lg:flex shrink-0 w-12 h-14 bg-[#090C16] border border-white/10 items-center justify-center overflow-hidden">
@@ -3040,21 +2914,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
                 <div className="battle-party-card-inner min-w-0 flex-1 space-y-0.5 sm:space-y-1">
                   <div className="battle-party-card-header flex items-center justify-between gap-1 text-[9.5px] sm:text-[11px]">
-                    <span className="font-bold text-[#F1EDE4] truncate uppercase">{hero.name}</span>
+                    <span className="font-bold text-[#F1EDE4] truncate uppercase inline-flex items-center gap-1 min-w-0">
+                      {hero.charDef && <RoleIcon role={hero.charDef.role} size={13} glow={false} />}
+                      <span className="truncate">{hero.name}</span>
+                    </span>
                     <div className="flex items-center gap-1 shrink-0">
                       {hero.invincibleTurns > 0 && (
                         <span className="px-1 bg-amber-400 text-[#090A0F] text-[8px] sm:text-[9px] font-mono font-black">
                           MUTEKI
-                        </span>
-                      )}
-                      {hero.epiphanyTurns > 0 && (
-                        <span className="px-1 bg-violet-600/80 text-white text-[8px] sm:text-[9px] font-mono font-bold">
-                          EPIPH
-                        </span>
-                      )}
-                      {hero.breakdownTurns > 0 && (
-                        <span className="px-1 bg-rose-600/80 text-white text-[8px] sm:text-[9px] font-mono font-bold">
-                          BRK
                         </span>
                       )}
                       <span className="font-mono text-[#D9B675]">LV{prog?.level || 1}</span>
@@ -3062,10 +2929,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   </div>
                   <div className="hidden lg:flex items-center justify-between text-[9px] font-mono text-slate-300">
                     <span>
-                      {hero.charDef?.rarity} · {hero.charDef?.element}
+                      {hero.charDef?.role} · {hero.charDef?.rarity} · {hero.charDef?.element}
                     </span>
-                    <span className={hero.stress >= 75 ? 'text-rose-400 font-bold' : 'text-violet-300'}>
-                      STR {hero.stress}%
+                    <span className={hero.energy >= 100 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
+                      EN {hero.energy}/100
                     </span>
                   </div>
                   <div className="battle-party-card-hp relative h-2.5 sm:h-3.5 bg-[#080A12] border border-white/15 overflow-hidden">
@@ -3086,28 +2953,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       {hero.shieldHp > 0 ? ` (+${hero.shieldHp})` : ''}
                     </span>
                   </div>
-                  {/* Energy + Chaos Stress Mini Gauges */}
-                  <div className="grid grid-cols-2 gap-1">
-                    <div className="battle-party-card-mini h-1 sm:h-1.5 bg-[#080A12] border border-white/10 overflow-hidden" title="Ego Energy">
-                      <div
-                        className={`h-full transition-all duration-200 ${
-                          hero.energy >= 100 ? 'bg-amber-400' : 'bg-sky-400'
-                        }`}
-                        style={{ width: `${hero.energy}%` }}
-                      />
-                    </div>
-                    <div className="battle-party-card-mini h-1 sm:h-1.5 bg-[#080A12] border border-white/10 overflow-hidden" title="Chaos Stress">
-                      <div
-                        className={`h-full transition-all duration-200 ${
-                          hero.stress >= 80
-                            ? 'bg-rose-500'
-                            : hero.stress >= 45
-                              ? 'bg-fuchsia-500'
-                              : 'bg-violet-500'
-                        }`}
-                        style={{ width: `${hero.stress}%` }}
-                      />
-                    </div>
+                  {/* Energy Gauge */}
+                  <div className="battle-party-card-mini h-1 sm:h-1.5 bg-[#080A12] border border-white/10 overflow-hidden" title="Ultimate Energy">
+                    <div
+                      className={`h-full transition-all duration-200 ${
+                        hero.energy >= 100 ? 'bg-amber-400' : 'bg-sky-400'
+                      }`}
+                      style={{ width: `${hero.energy}%` }}
+                    />
                   </div>
                   {/* HSR-Style Compact Buff Icon Row */}
                   <div>
@@ -3241,12 +3094,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
           maxHp: inspectedUnit.maxHp,
           shieldHp: inspectedUnit.shieldHp,
           energy: inspectedUnit.energy,
-          stress: inspectedUnit.stress,
           atk: inspectedUnit.atk,
           def: inspectedUnit.def,
           spd: inspectedUnit.spd,
-          epiphanyTurns: inspectedUnit.epiphanyTurns,
-          breakdownTurns: inspectedUnit.breakdownTurns,
           defDebuffPercent: inspectedUnit.defDebuffPercent,
           defDebuffTurns: inspectedUnit.defDebuffTurns,
           focusBuffId: inspectBuffTarget.focusBuffId,

@@ -21,12 +21,6 @@ export interface RiderFormDefinition {
   basicSkillOverride?: SkillDefinition;
   activeSkillOverride?: SkillDefinition;
   ultimateSkillOverride?: SkillDefinition;
-  calmSkillOverride?: {
-    name: string;
-    description: string;
-    energyBonusThresholdStress?: number;
-    energyBonusAmount?: number;
-  };
   passiveSkillOverride?: {
     name: string;
     description: string;
@@ -448,7 +442,6 @@ export function getEffectiveSkills(
     basicSkill: form?.basicSkillOverride || char.basicSkill,
     activeSkill: form?.activeSkillOverride || char.activeSkill,
     ultimateSkill: form?.ultimateSkillOverride || char.ultimateSkill,
-    calmSkill: form?.calmSkillOverride || char.calmSkill,
     passiveSkill: form?.passiveSkillOverride || char.passiveSkill,
   };
 }

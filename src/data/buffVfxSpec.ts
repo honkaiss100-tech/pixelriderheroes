@@ -360,7 +360,6 @@ export interface UnitVisualBuffInput {
   immunityTurns: number;
   invincibleTurns: number;
   reviveUsed?: boolean;
-  epiphanyTurns?: number;
   dmgCutTurns?: number;
   reflectTurns?: number;
   tauntTurns?: number;
@@ -433,7 +432,7 @@ export function resolveUnitVisualBuffs(input: UnitVisualBuffInput): ResolvedUnit
   if ((input.tauntTurns ?? 0) > 0) {
     pushUnique('DEFENSIVE_WARD');
   }
-  if ((input.epiphanyTurns ?? 0) > 0 || (input.stackCount ?? 0) > 0) {
+  if ((input.stackCount ?? 0) > 0) {
     pushUnique('RIDER_POWER_UP');
   }
   if (input.atkBuffTurns > 0) {

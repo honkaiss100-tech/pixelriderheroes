@@ -11,6 +11,7 @@ import {
 import { EquipmentItem, PlayerSaveState, Rarity } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
+import { ItemAmount, ItemIcon, ItemIconId } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
 import { PixelSprite } from '../PixelSprite';
 
@@ -84,7 +85,6 @@ export const TowerView: React.FC<TowerViewProps> = ({
       backgroundImage: floorInfo.backgroundImage,
       enemies: floorInfo.enemies,
       startEnergyBonus: !floorInfo.isBossFloor && f % 5 === 0 ? 25 : 0,
-      stressMult: !floorInfo.isBossFloor && f % 4 === 0 ? 1.2 : 1,
       heroAtkModPct: !floorInfo.isBossFloor && f % 3 === 0 ? 15 : 0,
       heroDefModPct: !floorInfo.isBossFloor && f % 3 === 0 ? -10 : 0,
       onCancel: () => {},
@@ -103,7 +103,7 @@ export const TowerView: React.FC<TowerViewProps> = ({
             drop = createEquipmentByRarity(floorRarity);
           }
 
-          const cmdExpGain = 240 + f * 8;
+          const cmdExpGain = 90 + f * 4;
           onUpdateSave((prev) => ({
             ...prev,
             towerMedals: prev.towerMedals + medalGain,
@@ -194,26 +194,26 @@ export const TowerView: React.FC<TowerViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <section className="bg-[#0B0E1A]/95 border border-cyan-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-cyan-300 uppercase">
-            MODE 04 · 100-FLOOR ENDURANCE ASCENT
+          <div className="text-[11px] font-mono text-cyan-300/90">
+            04 · หอคอยไรเดอร์ 100 ชั้น
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             <Building2 className="w-5 h-5 text-cyan-300" />
-            <span>RIDER TOWER · หอคอยไรเดอร์ (100 ชั้น)</span>
+            <span>Rider Tower</span>
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-          <div className="bg-[#13182E] border border-cyan-500/40 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">FLOOR</span>
-            <strong className="text-cyan-300">{save.tower.highestFloor}/100</strong>
-          </div>
-          <div className="bg-[#13182E] border border-amber-500/40 px-3 py-1.5">
-            <span className="text-slate-400 mr-1.5">MEDALS</span>
-            <strong className="text-amber-300">{save.towerMedals.toLocaleString()}</strong>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
+          <span className="text-slate-300">
+            ชั้นสูงสุด <strong className="text-cyan-300">{save.tower.highestFloor}/100</strong>
+          </span>
+          <ItemAmount id="towerMedal" amount={save.towerMedals} showLabel size={18} />
+          <ItemAmount id="formCatalyst" amount={save.materials.formCatalyst || 0} showLabel size={18} />
         </div>
       </section>
 
@@ -458,41 +458,45 @@ export const TowerView: React.FC<TowerViewProps> = ({
             {[
               {
                 id: 'CATALYST' as const,
+                icon: 'formCatalyst' as ItemIconId,
                 title: 'Hyper Form Catalyst ×1',
-                desc: '[EXCLUSIVE] ปลดล็อกระบบเปลี่ยนร่างขั้นสุดยอด (Final Form) ให้ Kamen Rider 1 คน',
+                desc: 'ปลดล็อกร่างขั้นสุดยอด (Final Form) ให้ Kamen Rider 1 คน',
                 cost: 220,
                 highlight: true,
               },
-              { id: 'GEMS' as const, title: '160 Rider Gems', desc: 'เพชรสุ่มกาชาตัวละคร', cost: 120, highlight: false },
-              { id: 'SSR' as const, title: 'Tower SSR Relic', desc: 'อุปกรณ์ SSR ประจำหอคอย', cost: 280, highlight: false },
-              { id: 'CRYSTAL' as const, title: 'Core Crystal ×10', desc: 'ผลึกอัปเกรดระดับสูง', cost: 110, highlight: false },
-              { id: 'SKILL' as const, title: 'Skill Module ×10', desc: 'โมดูลอัปเกรดสกิล', cost: 110, highlight: false },
+              { id: 'GEMS' as const, icon: 'gemCluster' as ItemIconId, title: '160 Rider Gems', desc: 'เพชรสุ่มกาชาตัวละคร', cost: 120, highlight: false },
+              { id: 'SSR' as const, icon: 'relic' as ItemIconId, title: 'Tower SSR Relic', desc: 'อุปกรณ์ SSR ประจำหอคอย', cost: 280, highlight: false },
+              { id: 'CRYSTAL' as const, icon: 'coreCrystal' as ItemIconId, title: 'Core Crystal ×10', desc: 'ผลึกอัปเกรดระดับสูง', cost: 110, highlight: false },
+              { id: 'SKILL' as const, icon: 'skillModule' as ItemIconId, title: 'Skill Module ×10', desc: 'โมดูลอัปเกรดสกิล', cost: 110, highlight: false },
             ].map((it) => (
               <div
                 key={it.id}
                 className={`p-4 flex flex-col justify-between gap-3 border ${
                   it.highlight
-                    ? 'bg-gradient-to-b from-amber-950/50 to-[#0B0E1A] border-amber-400/70'
-                    : 'bg-[#0B0E1A] border-cyan-500/40'
+                    ? 'bg-gradient-to-b from-amber-950/45 to-[#0B0E1A] border-amber-400/60'
+                    : 'bg-[#0B0E1A] border-white/12'
                 }`}
               >
-                <div>
-                  <div className="text-sm font-bold text-white inline-flex items-center gap-1.5">
-                    {it.highlight ? <Sparkles className="w-4 h-4 text-amber-300" /> : <Award className="w-4 h-4 text-amber-300" />}
-                    <span>{it.title}</span>
+                <div className="space-y-2.5">
+                  <div className="w-11 h-11 bg-[#141A30] border border-white/10 flex items-center justify-center">
+                    <ItemIcon id={it.icon} size={32} />
                   </div>
-                  <p className="text-xs text-slate-400 mt-1">{it.desc}</p>
+                  <div>
+                    <div className="text-sm font-bold text-white">{it.title}</div>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">{it.desc}</p>
+                  </div>
                 </div>
                 <button
                   disabled={save.towerMedals < it.cost}
                   onClick={() => handleBuyTowerShop(it.id, it.cost)}
-                  className={`min-h-[40px] px-3 text-xs font-bold pixel-btn disabled:opacity-40 cursor-pointer ${
+                  className={`min-h-[40px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer ${
                     it.highlight
                       ? 'bg-amber-500 hover:bg-amber-400 text-[#090B14]'
                       : 'bg-cyan-600 hover:bg-cyan-500 text-white'
                   }`}
                 >
-                  แลก {it.cost} Tower Medals
+                  <ItemIcon id="towerMedal" size={16} />
+                  <span className="tabular-nums">แลก {it.cost}</span>
                 </button>
               </div>
             ))}

@@ -1892,10 +1892,6 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     gap: 0.35rem !important;
   }
 
-  .battle-stage-chaos {
-    display: none !important;
-  }
-
   .battle-ctrl-btn {
     min-height: 20px !important;
     min-width: 0 !important;

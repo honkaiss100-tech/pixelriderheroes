@@ -5,6 +5,7 @@ import { STAGE_BACKGROUNDS } from '../../data/stageBackgrounds';
 import { PlayerSaveState } from '../../types/game';
 import { MUTEKI_ASSETS } from '../../utils/mutekiUnlock';
 import { normalizeSoundSettings, soundFx } from '../../utils/soundFx';
+import { ItemIcon } from '../ItemIcon';
 import { RiderChessArena, RiderChessMatchResult } from './RiderChessArena';
 
 interface RiderChessViewProps {
@@ -135,10 +136,10 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
             {stats.threeStarMerges}
           </div>
         </div>
-        <div className="bg-[#0B0E1A] border border-[#2A3555] p-3">
+        <div className="bg-[#0B0E1A] border border-white/12 p-3">
           <div className="text-[10px] font-mono text-slate-400">CHESS POINTS</div>
-          <div className="text-lg font-mono font-bold text-sky-300 tabular-nums mt-0.5 flex items-center gap-1.5">
-            <Users className="w-4 h-4" />
+          <div className="text-lg font-mono font-bold text-yellow-300 tabular-nums mt-0.5 flex items-center gap-1.5">
+            <ItemIcon id="chessPoints" size={20} />
             {stats.chessPoints.toLocaleString()}
           </div>
         </div>

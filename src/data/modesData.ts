@@ -48,9 +48,8 @@ export const DIMENSION_BLESSINGS: DimensionBlessing[] = [
     id: 'dim-life-2',
     name: 'Phantom Drain Core',
     rarity: 'SR',
-    description: 'ดูดเลือด 15% จากดาเมจที่ทำได้ และลด Stress ที่ได้รับ 20%',
+    description: 'ดูดเลือด 15% จากดาเมจที่ทำได้ตลอดการสำรวจ',
     lifestealPct: 15,
-    stressResistPct: 20,
   },
   {
     id: 'dim-energy-2',
@@ -326,7 +325,7 @@ export const CRISIS_MISSIONS: CrisisMissionDefinition[] = [
     name: 'Shadow of Evolto · Pandora',
     description: 'ด่านเนื้อเรื่องบทที่ 2 — เผชิญหน้า Evolto (Cobra Form) ณ หอคอยแพนโดร่า (Build)',
     backgroundImage: STAGE_BACKGROUNDS.buildPandora,
-    specialCondition: 'แรงกดดันเนบิวลา: Stress เพิ่มขึ้น +25% · ทีมฮีโร่ ATK +10%',
+    specialCondition: 'แรงกดดันเนบิวลา: ทีมฮีโร่ ATK +10%',
     recommendedPower: 4200,
     enemies: [
       {
@@ -552,8 +551,8 @@ export const RAID_BOSSES: RaidBossDefinition[] = [
     spriteId: 'kamen-rider-ark-zero',
     name: 'Kamen Rider Ark-Zero',
     subtitle: 'Weekly Total Assault · Ark Satellite',
-    mechanicTitle: 'Malice Stress Surge',
-    mechanicDesc: 'ข้อมูลมืดเร่ง Stress ของ Rider +35% และคำนวณจุดอ่อนเพื่อโจมตีหมู่รุนแรง',
+    mechanicTitle: 'Malice Overdrive',
+    mechanicDesc: 'ข้อมูลมืดคำนวณจุดอ่อนและเร่งพลังโจมตีหมู่ใส่นักรบทั้งทีมอย่างรุนแรง',
     backgroundImage: STAGE_BACKGROUNDS.zeroOneArk,
     element: 'Shadow',
     baseHp: 14500,
@@ -677,7 +676,7 @@ export function getTowerFloorInfo(floor: number): TowerFloorInfo {
   } else if (f % 5 === 0) {
     specialCondition = 'Energy Overcharge: ทีมฮีโร่เริ่มด้วย Energy +25';
   } else if (f % 4 === 0) {
-    specialCondition = 'Gravity Field: ศัตรู SPD +12% · อัตราเพิ่ม Stress +20%';
+    specialCondition = 'Gravity Field: ศัตรู SPD +12%';
   } else if (f % 3 === 0) {
     specialCondition = 'Hyper Strike: ทีมฮีโร่ ATK +15% แต่ DEF -10%';
   }
@@ -851,7 +850,6 @@ export const RESEARCH_TECHS: ResearchTechConfig[] = [
   { id: 'hpBoost', name: 'Nano Armor Vitality', description: 'เพิ่ม Max HP ถาวรให้ Rider ทุกตัว', perLevelPct: 5, maxLevel: 10, baseCostData: 40 },
   { id: 'defBoost', name: 'Reinforced Plating', description: 'เพิ่ม DEF ถาวรให้ Rider ทุกตัว', perLevelPct: 5, maxLevel: 10, baseCostData: 35 },
   { id: 'spdBoost', name: 'Chrono Accelerator', description: 'เพิ่ม SPD ถาวรให้ Rider ทุกตัว', perLevelPct: 3, maxLevel: 10, baseCostData: 50 },
-  { id: 'stressResist', name: 'Neural Calm Stabilizer', description: 'ลดการสะสม Stress ในการต่อสู้', perLevelPct: 4, maxLevel: 10, baseCostData: 45 },
 ];
 
 export interface DispatchMissionTemplate {

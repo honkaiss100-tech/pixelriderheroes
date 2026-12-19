@@ -11,13 +11,14 @@ import {
   PlayerSaveState,
   RiderFormMode,
 } from '../types/game';
-import { computeHeroStats, getResearchBonusPct } from '../utils/gameLogic';
+import { computeHeroStats } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
 import { ArenaBeamFx, ArenaBeamFxProps, PixelImpactVfx, PixelSprite, VfxKind } from './PixelSprite';
 import { resolveOooAttackAnim, resolveOooOnHitVfxKind } from './OooImpactVfx';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 import { PixelExplosionEffect, UltimateTargetEnemy } from './CutsceneEffects';
 import { BattleBuffStrip, HeroBuffDetailModal, HeroBuffInspectorTarget } from './BuffIcon';
+import { RoleIcon } from './RoleBadge';
 import { UnitBuffVfxOverlay } from './PixelBuffVfx';
 import { ArenaAttackTravelVfx, UnitAttackPhaseVfx } from './PixelAttackVfx';
 import { BuffIconId, resolveRiderBuffProfile } from '../data/buffSystem';
@@ -72,7 +73,6 @@ export interface ModeBattleConfig {
   blessings?: DimensionBlessing[];
   initialHpRatio?: number;
   startEnergyBonus?: number;
-  stressMult?: number;
   heroAtkModPct?: number;
   heroDefModPct?: number;
   maxWaves?: number; // max rounds for Raid (e.g. 12)
@@ -103,8 +103,6 @@ interface CombatUnit extends UnitBuffTrackers {
   critRatePct?: number;
   critDmgPct?: number;
   energy: number;
-  stress: number;
-  epiphanyTurns: number;
   skillCooldown: number;
   defBuffPct: number;
   defBuffTurns: number;
@@ -239,7 +237,6 @@ export const ModeBattleModal: React.FC<{
       critPct: list.reduce((s, b) => s + (b.critPct || 0), 0),
       lifestealPct: list.reduce((s, b) => s + (b.lifestealPct || 0), 0),
       startEnergy: list.reduce((s, b) => s + (b.startEnergy || 0), 0),
-      stressResistPct: list.reduce((s, b) => s + (b.stressResistPct || 0), 0),
     };
   }, [config.blessings]);
 
@@ -401,8 +398,6 @@ export const ModeBattleModal: React.FC<{
           100,
           (isMuteki ? Math.max(initEnergy, 50) : initEnergy) + (st.startEnergyBonus || 0)
         ),
-        stress: 0,
-        epiphanyTurns: 0,
         skillCooldown: 0,
         defBuffPct: 0,
         defBuffTurns: 0,
@@ -432,8 +427,6 @@ export const ModeBattleModal: React.FC<{
           def: rv.def,
           spd: rv.spd,
           energy: 35,
-          stress: 0,
-          epiphanyTurns: 0,
           skillCooldown: 0,
           defBuffPct: 0,
           defBuffTurns: 0,
@@ -459,8 +452,6 @@ export const ModeBattleModal: React.FC<{
           def: en.def,
           spd: en.spd,
           energy: 0,
-          stress: 0,
-          epiphanyTurns: 0,
           skillCooldown: 0,
           defBuffPct: 0,
           defBuffTurns: 0,
@@ -564,7 +555,7 @@ export const ModeBattleModal: React.FC<{
       const atkDebuffPct = actor.atkDebuffTurns > 0 ? actor.atkDebuffPct : 0;
       const atkBonus = Math.max(
         0.4,
-        1 + (actor.atkBuffPct + teamAuras.atkPct + (actor.epiphanyTurns > 0 ? 30 : 0) - atkDebuffPct) / 100
+        1 + (actor.atkBuffPct + teamAuras.atkPct - atkDebuffPct) / 100
       );
       const effAtk = actor.atk * atkBonus;
 
@@ -620,12 +611,10 @@ export const ModeBattleModal: React.FC<{
             100,
             nextUnits[idx].energy + 25 + (nextUnits[idx].energyRegenTurns > 0 ? nextUnits[idx].energyRegenAmt : 0)
           ),
-          stress: Math.max(0, nextUnits[idx].stress - 22 - teamAuras.stressCalmPct),
           defBuffPct: Math.max(nextUnits[idx].defBuffPct, 25),
           defBuffTurns: 2,
           shieldHp: Math.max(nextUnits[idx].shieldHp, guardShield),
           maxShieldHp: Math.max(nextUnits[idx].maxShieldHp, guardShield),
-          epiphanyTurns: Math.max(0, nextUnits[idx].epiphanyTurns - 1),
           atkBuffTurns: Math.max(0, nextUnits[idx].atkBuffTurns - 1),
           spdBuffTurns: Math.max(0, nextUnits[idx].spdBuffTurns - 1),
           critBuffTurns: Math.max(0, nextUnits[idx].critBuffTurns - 1),
@@ -648,7 +637,7 @@ export const ModeBattleModal: React.FC<{
         setUnitAnim(actor.uid, 'SKILL', Math.round(520 / spdScale));
         spawnPopup(actor.uid, `SHLD+${guardShield} · +1 AP`, 'buff');
         spawnVfx(actor.uid, 'SHIELD');
-        pushLog(`🛡 ${actor.name} Guard (Shield +${guardShield}, +1 AP, ลด Stress)`);
+        pushLog(`🛡 ${actor.name} Guard (Shield +${guardShield}, DEF +25%, +1 AP)`);
 
         timerRef.current = window.setTimeout(() => {
           if (outcomeRef.current !== 'FIGHTING') return;
@@ -683,8 +672,6 @@ export const ModeBattleModal: React.FC<{
 
       let decayed = {
         ...preUnits[idx],
-        stress: Math.max(0, preUnits[idx].stress - teamAuras.stressCalmPct),
-        epiphanyTurns: Math.max(0, preUnits[idx].epiphanyTurns - 1),
         atkBuffTurns: Math.max(0, preUnits[idx].atkBuffTurns - 1),
         defBuffTurns: Math.max(0, preUnits[idx].defBuffTurns - 1),
         spdBuffTurns: Math.max(0, preUnits[idx].spdBuffTurns - 1),
@@ -818,7 +805,6 @@ export const ModeBattleModal: React.FC<{
                 hp: Math.min(u.maxHp, u.hp + healAmt),
                 defDebuffPct: 0,
                 defDebuffTurns: 0,
-                stress: Math.max(0, u.stress - 20),
                 regenPct: Math.max(u.regenPct, 8),
                 regenTurns: Math.max(u.regenTurns, 2),
               };
@@ -892,10 +878,6 @@ export const ModeBattleModal: React.FC<{
               if (isCrit) anyCrit = true;
               const targetEl = t.enemyDef?.element || t.charDef?.element;
               const elMult = getModeElementalAdvantage(char.element, targetEl);
-              const epiphanyBonusMult =
-                resolvedAction === 'ULTIMATE' && actor.epiphanyTurns > 0 && skill.epiphanyBonusDmgPct
-                  ? 1 + skill.epiphanyBonusDmgPct / 100
-                  : 1;
               const cond = computeConditionalDamageMult({
                 actor,
                 target: nextUnits[tIdx],
@@ -913,7 +895,6 @@ export const ModeBattleModal: React.FC<{
                 effAtk *
                 totalMult *
                 skillScale *
-                epiphanyBonusMult *
                 cond.mult *
                 elMult *
                 (isCrit ? critMult : 1) *
@@ -1167,10 +1148,6 @@ export const ModeBattleModal: React.FC<{
       const targets = isAoe ? aliveHeroes : [singlePool[Math.floor(Math.random() * singlePool.length)]];
       const mult = useSpecial ? actor.enemyDef?.skillMultiplier || 1.45 : 1.0;
 
-      const baseStressResist = getResearchBonusPct(save.base?.research, 'stressResist');
-      const totalStressResist = Math.min(70, baseStressResist + blessingTotals.stressResistPct);
-      const stressGain = Math.round(12 * (config.stressMult ?? 1) * (1 - totalStressResist / 100));
-
       soundFx.hit();
       const nextUnits = all.map((u, i) => (i === idx ? { ...actor } : { ...u }));
       nextUnits[idx].anim = useSpecial ? 'SKILL' : 'ATTACK';
@@ -1232,18 +1209,7 @@ export const ModeBattleModal: React.FC<{
         );
         const shieldRes = applyShieldDamageAbsorption(heroTarget.shieldHp, rawDmg);
         const gaugeGuardBonusEn = heroTarget.gaugeGuard && shieldRes.absorbed > 0 ? 10 : 0;
-        const immuneStressMult = heroTarget.immunityTurns > 0 ? 0.45 : 1;
         let nextHp = Math.max(0, heroTarget.hp - shieldRes.remainingDmg);
-        let nextStress = Math.min(100, heroTarget.stress + Math.round(stressGain * immuneStressMult));
-        let epiphany = heroTarget.epiphanyTurns;
-        if (nextStress >= 100 && heroTarget.immunityTurns <= 0) {
-          nextStress = 20;
-          epiphany = 2;
-          const isMutekiTarget = t.charDef?.id === 'PR-020M';
-          spawnPopup(t.uid, isMutekiTarget ? 'HYPER EPIPHANY!' : 'EPIPHANY!', 'buff');
-        } else if (nextStress >= 100 && heroTarget.immunityTurns > 0) {
-          nextStress = 80;
-        }
 
         let extraLifeLeft = heroTarget.extraLife;
         if (nextHp === 0 && extraLifeLeft) {
@@ -1266,8 +1232,6 @@ export const ModeBattleModal: React.FC<{
           gaugeGuard: shieldRes.nextShieldHp > 0 ? heroTarget.gaugeGuard : false,
           extraLife: extraLifeLeft,
           reviveUsed: revived,
-          stress: nextStress,
-          epiphanyTurns: epiphany,
           energy: Math.min(100, heroTarget.energy + (shieldRes.absorbed > 0 ? 18 : 10) + gaugeGuardBonusEn),
           anim: 'DAMAGE',
         };
@@ -1344,9 +1308,6 @@ export const ModeBattleModal: React.FC<{
       }, Math.round(460 / speedRef.current));
     },
     [
-      save.base?.research,
-      blessingTotals.stressResistPct,
-      config.stressMult,
       finishBattle,
       pushLog,
       spawnPopup,
@@ -1451,9 +1412,13 @@ export const ModeBattleModal: React.FC<{
   );
 
   stepTurnRef.current = stepTurn;
+  const buildInitialUnitsRef = useRef(buildInitialUnits);
+  const finishBattleRef = useRef(finishBattle);
+  buildInitialUnitsRef.current = buildInitialUnits;
+  finishBattleRef.current = finishBattle;
 
   useEffect(() => {
-    const initial = buildInitialUnits();
+    const initial = buildInitialUnitsRef.current();
     unitsRef.current = initial;
     setUnits(initial);
     const order = [...initial].sort((a, b) => getEffectiveUnitSpd(b) - getEffectiveUnitSpd(a)).map((u) => u.uid);
@@ -1472,7 +1437,7 @@ export const ModeBattleModal: React.FC<{
 
     const hasHeroes = initial.some((u) => u.side === 'HERO');
     if (!hasHeroes) {
-      finishBattle('DEFEAT');
+      finishBattleRef.current('DEFEAT');
       return;
     }
 
@@ -1483,7 +1448,7 @@ export const ModeBattleModal: React.FC<{
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
-  }, [buildInitialUnits, finishBattle]);
+  }, []);
 
   useEffect(() => {
     if (autoBattle && waitingHeroUid && outcome === 'FIGHTING' && !isPaused) {
@@ -1955,7 +1920,7 @@ export const ModeBattleModal: React.FC<{
                   <div className="text-[10.5px] sm:text-xs font-bold text-emerald-200 inline-flex items-center gap-1">
                     <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Guard (+1 AP)
                   </div>
-                  <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">DEF +25% & Calm</div>
+                  <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">Shield +14% · DEF +25%</div>
                 </button>
               </div>
             </div>
@@ -2025,7 +1990,10 @@ export const ModeBattleModal: React.FC<{
                   } ${hero.hp <= 0 ? 'opacity-45 grayscale' : ''}`}
                 >
                   <div className="battle-party-card-header flex items-center justify-between gap-1 text-[9.5px] sm:text-[10px] mb-0.5 sm:mb-1">
-                    <span className="font-bold text-white truncate uppercase">{hero.name}</span>
+                    <span className="font-bold text-white truncate uppercase inline-flex items-center gap-1 min-w-0">
+                      {hero.charDef && <RoleIcon role={hero.charDef.role} size={13} glow={false} />}
+                      <span className="truncate">{hero.name}</span>
+                    </span>
                     <span className="font-mono text-[8.5px] sm:text-[9px] text-amber-300 tabular-nums shrink-0">
                       EN {hero.energy}
                     </span>
@@ -2244,11 +2212,9 @@ export const ModeBattleModal: React.FC<{
           maxHp: inspectedUnit.maxHp,
           shieldHp: inspectedUnit.shieldHp,
           energy: inspectedUnit.energy,
-          stress: inspectedUnit.stress,
           atk: inspectedUnit.atk,
           def: inspectedUnit.def,
           spd: inspectedUnit.spd,
-          epiphanyTurns: inspectedUnit.epiphanyTurns,
           defDebuffPercent: inspectedUnit.defDebuffPct,
           defDebuffTurns: inspectedUnit.defDebuffTurns,
           focusBuffId: inspectBuffTarget.focusBuffId,

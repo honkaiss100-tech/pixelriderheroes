@@ -287,7 +287,7 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
                     • <strong className="text-emerald-300">AUTO / MANUAL:</strong> ปุ่ม AUTO ให้ตัวละครสู้เองอัตโนมัติ เหมาะสำหรับฟาร์มไว (กด <strong className="text-sky-300">2x</strong> เร่งความเร็วได้) หรือกดปิดเป็น MANUAL เพื่อเลือกการ์ดโจมตีเอง
                   </li>
                   <li>
-                    • <strong className="text-cyan-300">แต้ม AP (สูงสุด 3):</strong> ใช้ท่า Basic เพื่อเพิ่ม +1 AP และใช้ Active Skill (-1 AP) หรือ Guard (-1 AP) เพื่อลด Stress
+                    • <strong className="text-cyan-300">แต้ม AP (สูงสุด 5):</strong> ใช้ท่า Basic เพื่อเพิ่ม +1 AP, ใช้ Active Skill (1–2 AP) หรือกด Guard (+1 AP) เพื่อกางโล่และเพิ่ม DEF +25%
                   </li>
                   <li>
                     • <strong className="text-amber-300">ท่าไม้ตาย (Energy 100):</strong> เมื่อหลอดสีฟ้าใต้ HP เต็ม 100 จะใช้ท่าไม้ตายประจำตัวพร้อมคัทซีนพิเศษโดยไม่เสีย AP!
