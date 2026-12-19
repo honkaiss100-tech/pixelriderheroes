@@ -62,6 +62,18 @@ export function getOooFinisherAudioUrl(): string {
   return `${getBasePath()}assets/aistudio/ooo_tatoba_kick.mp3`;
 }
 
+export function getDecadeFinisherAudioUrl(): string {
+  return `${getBasePath()}assets/decade/decade_finisher.mp3`;
+}
+
+export function getGachaSwirlVortexUrl(): string {
+  return `${getBasePath()}assets/aistudio/_1_Swirl__Retro_8-bi__1-1797685583532_aeaa089f.mp3`;
+}
+
+export function getGachaSwirlRevealUrl(): string {
+  return `${getBasePath()}assets/aistudio/_1_Swirl__Retro_8-bi__4-1797685583535_d30de1b7.mp3`;
+}
+
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
@@ -296,6 +308,9 @@ class SoundFxEngine {
       getBuildFinisherAudioUrl(),
       getExAidFinisherAudioUrl(),
       getOooFinisherAudioUrl(),
+      getDecadeFinisherAudioUrl(),
+      getGachaSwirlVortexUrl(),
+      getGachaSwirlRevealUrl(),
       getZeztzAudioUrl('zeztz_banish.mp3'),
       getZeztzAudioUrl('zeztz_over_banish.mp3'),
     ];
@@ -1030,6 +1045,7 @@ class SoundFxEngine {
 
   // ---- SYNCHRONIZED GACHA SUMMON CUTSCENE SFX ----
   stopGachaPhaseSfx(fadeMs = 55) {
+    this.fadeOutManagedClip('gacha-swirl', fadeMs);
     const ctx = this.ctx;
     const bus = this.activeGachaBus;
     if (!ctx || !bus) return;
@@ -1063,6 +1079,20 @@ class SoundFxEngine {
         // Ignore
       }
     }, fadeMs + 25);
+  }
+
+  playGachaSwirl(stage: 'VORTEX' | 'PORTAL' | 'SILHOUETTE') {
+    if (this.getEffectiveVolume('ui') <= 0.001) return;
+    const isVortex = stage === 'VORTEX';
+    const isSilhouette = stage === 'SILHOUETTE';
+    const url = isVortex ? getGachaSwirlVortexUrl() : getGachaSwirlRevealUrl();
+    const baseGain = isVortex ? 0.78 : isSilhouette ? 0.54 : 0.74;
+    const playbackRate = isSilhouette ? 1.18 : 1;
+    this.playCutsceneTrack('gacha-swirl', url, {
+      channel: 'ui',
+      baseGain,
+      playbackRate,
+    });
   }
 
   gachaVortex(durationMs = 1250) {
@@ -2500,6 +2530,21 @@ class SoundFxEngine {
   ): HTMLAudioElement | null {
     const rate = speedMultiplier >= 3 ? 1.65 : speedMultiplier >= 2 ? 1.48 : 1;
     return this.playManagedClip(key, getOooFinisherAudioUrl(), {
+      channel: 'ultimate',
+      baseGain: 0.95,
+      playbackRate: rate,
+      throttleMs,
+      fallbackToUltimateSynth: true,
+    });
+  }
+
+  playDecadeFinisherClip(
+    speedMultiplier = 1,
+    key = 'decade-finisher',
+    throttleMs = 10000
+  ): HTMLAudioElement | null {
+    const rate = speedMultiplier >= 3 ? 1.65 : speedMultiplier >= 2 ? 1.48 : 1;
+    return this.playManagedClip(key, getDecadeFinisherAudioUrl(), {
       channel: 'ultimate',
       baseGain: 0.95,
       playbackRate: rate,

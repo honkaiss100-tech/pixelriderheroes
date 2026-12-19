@@ -391,12 +391,15 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
 
     if (phase === 'VORTEX') {
       soundFx.gachaVortex(PHASE_DURATION_MS.VORTEX);
+      soundFx.playGachaSwirl('VORTEX');
     } else if (phase === 'PORTAL') {
       soundFx.gachaPortal(isHighRarity, PHASE_DURATION_MS.PORTAL);
+      soundFx.playGachaSwirl('PORTAL');
     } else if (phase === 'BEAM') {
       soundFx.gachaBeam(highestRarity, PHASE_DURATION_MS.BEAM);
     } else if (phase === 'SILHOUETTE') {
       soundFx.gachaSilhouette(highestRarity, PHASE_DURATION_MS.SILHOUETTE);
+      soundFx.playGachaSwirl('SILHOUETTE');
     } else if (phase === 'FLIP') {
       soundFx.gachaFlip(highestRarity, PHASE_DURATION_MS.FLIP);
     }

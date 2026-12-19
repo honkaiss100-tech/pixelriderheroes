@@ -1240,20 +1240,124 @@
 
 @keyframes ultDebrisFly {
   0% {
-    opacity: 1;
-    transform: translate(0, 0) scale(1.15) rotate(0deg);
+    opacity: 0;
+    transform: translate(0, 0) scale(1.25) rotate(0deg);
   }
-  75% {
-    opacity: 0.9;
+  10% {
+    opacity: 1;
+    transform: translate(calc(var(--dx, 60px) * 0.18), calc(var(--dy, -60px) * 0.18)) scale(1.15) rotate(24deg);
+  }
+  60% {
+    opacity: 0.92;
+    transform: translate(calc(var(--dx, 60px) * 0.82), calc(var(--dy, -60px) * 0.82)) scale(0.75) rotate(130deg);
   }
   100% {
     opacity: 0;
-    transform: translate(var(--dx, 60px), var(--dy, -60px)) scale(0.35) rotate(180deg);
+    transform: translate(var(--dx, 60px), var(--dy, -60px)) scale(0.15) rotate(220deg);
   }
 }
 
 .animate-ult-debris {
-  animation: ultDebrisFly 0.72s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: ultDebrisFly 1.15s cubic-bezier(0.14, 0.88, 0.28, 1) forwards;
+}
+
+@keyframes explosionShockwave {
+  0% {
+    opacity: 0;
+    transform: scale(0.18);
+    border-width: 8px;
+  }
+  10% {
+    opacity: 0.98;
+    border-width: 7px;
+  }
+  58% {
+    opacity: 0.68;
+    border-width: 4px;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+    border-width: 1px;
+  }
+}
+
+.animate-explosion-ring {
+  animation: explosionShockwave 1.05s cubic-bezier(0.12, 0.92, 0.24, 1) forwards;
+}
+
+@keyframes explosionBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  14% {
+    opacity: 0.88;
+    transform: scale(1.18);
+  }
+  48% {
+    opacity: 0.56;
+    transform: scale(1.42);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.animate-explosion-bloom {
+  animation: explosionBloom 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes explosionFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  10% {
+    opacity: 0.96;
+    transform: scale(1.12);
+  }
+  32% {
+    opacity: 0.42;
+    transform: scale(1.32);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+}
+
+.animate-explosion-flash {
+  animation: explosionFlash 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes explosionShake {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  12% {
+    transform: translate3d(-5px, 4px, 0);
+  }
+  26% {
+    transform: translate3d(5px, -3px, 0);
+  }
+  42% {
+    transform: translate3d(-4px, -2px, 0);
+  }
+  58% {
+    transform: translate3d(3px, 2px, 0);
+  }
+  76% {
+    transform: translate3d(-1.5px, 1px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-explosion-shake {
+  animation: explosionShake 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes ultMonsterKnockback {
@@ -1963,6 +2067,10 @@
   .animate-ult-speedline,
   .animate-ult-explosion-core,
   .animate-ult-debris,
+  .animate-explosion-ring,
+  .animate-explosion-bloom,
+  .animate-explosion-flash,
+  .animate-explosion-shake,
   .animate-ult-monster-hit,
   .animate-henshin-float,
   .animate-henshin-dock,
@@ -2124,12 +2232,15 @@ html[data-gfx-quality="low"] .pixel-frame-gold {
 }
 
 html[data-gfx-shake="off"] .animate-arena-shake,
-html[data-gfx-shake="off"] .animate-hit-shake {
+html[data-gfx-shake="off"] .animate-hit-shake,
+html[data-gfx-shake="off"] .animate-explosion-shake {
   animation: none !important;
 }
 
 html[data-gfx-vfx="off"] .animate-arena-flash,
 html[data-gfx-vfx="off"] .animate-shockwave,
+html[data-gfx-vfx="off"] .animate-explosion-bloom,
+html[data-gfx-vfx="off"] .animate-explosion-flash,
 html[data-gfx-vfx="off"] .battle-buff-vfx,
 html[data-gfx-vfx="off"] .battle-attack-vfx,
 html[data-gfx-vfx="off"] .title-vfx-layer {

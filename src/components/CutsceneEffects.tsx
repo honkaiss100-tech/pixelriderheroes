@@ -601,20 +601,44 @@ export const RiderZoomPartCanvas: React.FC<RiderZoomPartCanvasProps> = ({
   );
 };
 
-const PIXEL_DEBRIS = [
-  { id: 'px-0', dx: '-96px', dy: '-80px', size: 10, delay: '0ms', color: '#FFFFFF' },
-  { id: 'px-1', dx: '92px', dy: '-84px', size: 10, delay: '35ms', color: '#FDE047' },
-  { id: 'px-2', dx: '-112px', dy: '16px', size: 12, delay: '65ms', color: '#FB923C' },
-  { id: 'px-3', dx: '112px', dy: '24px', size: 12, delay: '25ms', color: '#EF4444' },
-  { id: 'px-4', dx: '-68px', dy: '88px', size: 10, delay: '85ms', color: '#FACC15' },
-  { id: 'px-5', dx: '76px', dy: '92px', size: 10, delay: '55ms', color: '#FFFFFF' },
-  { id: 'px-6', dx: '0px', dy: '-108px', size: 12, delay: '15ms', color: '#FDE047' },
-  { id: 'px-7', dx: '-48px', dy: '-104px', size: 8, delay: '105ms', color: '#EC4899' },
-  { id: 'px-8', dx: '56px', dy: '-100px', size: 8, delay: '125ms', color: '#38BDF8' },
-  { id: 'px-9', dx: '-90px', dy: '58px', size: 8, delay: '135ms', color: '#F97316' },
-  { id: 'px-10', dx: '96px', dy: '-44px', size: 10, delay: '95ms', color: '#FACC15' },
-  { id: 'px-11', dx: '14px', dy: '98px', size: 8, delay: '115ms', color: '#EF4444' },
+// 24 crisp square pixel shrapnel particles radiating smoothly in all 360° directions
+const PIXEL_DEBRIS = Array.from({ length: 24 }, (_, idx) => {
+  const angle = (idx / 24) * Math.PI * 2 + (idx % 2 === 0 ? 0.08 : -0.11);
+  const dist = idx % 3 === 0 ? 132 : idx % 3 === 1 ? 104 : 78;
+  const dx = `${Math.round(Math.cos(angle) * dist)}px`;
+  const dy = `${Math.round(Math.sin(angle) * dist)}px`;
+  const size = idx % 4 === 0 ? 11 : idx % 2 === 0 ? 8 : 6;
+  const delay = `${(idx % 6) * 28}ms`;
+  const colorCycle = ['#FFFFFF', '#FEF08A', '#FACC15', '#FB923C', '#F97316', '#EF4444'];
+  return {
+    id: `px-${idx}`,
+    dx,
+    dy,
+    size,
+    delay,
+    color: colorCycle[idx % colorCycle.length],
+  };
+});
+
+// Precomputed branching pixel lightning bolt direction angles (radians)
+const LIGHTNING_ANGLES = [
+  -2.65, -1.92, -1.18, -0.42, 0.36, 1.08, 1.88, 2.58,
 ];
+
+function easeOutCubic(x: number): number {
+  const c = Math.max(0, Math.min(1, x));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function easeOutQuart(x: number): number {
+  const c = Math.max(0, Math.min(1, x));
+  return 1 - Math.pow(1 - c, 4);
+}
+
+function easeInOutQuad(x: number): number {
+  const c = Math.max(0, Math.min(1, x));
+  return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+}
 
 interface PixelExplosionEffectProps {
   accentPrimary: string;
@@ -626,7 +650,13 @@ interface PixelExplosionEffectProps {
 }
 
 /**
- * True 48x48 virtual pixel-grid 8-bit/16-bit arcade explosion renderer (zero blur, crisp stepped pixel fireballs & smoke)
+ * Cinematic 64x64 virtual pixel-grid Ultimate Skill Explosion renderer:
+ * - Pure white incandescent Energy Core ringed by golden-yellow & blazing orange bands
+ * - Multi-layered rapid Shockwave Rings expanding & dissipating with smooth cubic easing
+ * - Branching white & gold stepped pixel-art lightning bolts crackling around the blast
+ * - 360° radiating pixel particles & lingering dithered pixel smoke
+ * - Subtle localized Bloom & Flash strictly behind the crisp pixels (zero pixel blur loss!)
+ * - Controlled micro screen shake right on ignition
  */
 export const PixelExplosionEffect: React.FC<PixelExplosionEffectProps> = ({
   accentPrimary,
@@ -644,16 +674,20 @@ export const PixelExplosionEffect: React.FC<PixelExplosionEffectProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const GRID = 48;
-    const P = 5; // 48 * 5 = 240px native canvas
+    const GRID = 64;
+    const P = 4; // 64 * 4 = 256px native crisp pixel canvas
+    const CX = 32;
+    const CY = 32;
     ctx.imageSmoothingEnabled = false;
 
     const pal = isZeztz
       ? {
           outline: '#450A0A',
-          smoke: '#334155',
+          smokeDark: '#1E293B',
+          smoke: '#475569',
           outer: '#EF4444',
-          mid: '#FB923C',
+          mid: '#F97316',
+          gold: '#FACC15',
           inner: '#FEF08A',
           core: '#FFFFFF',
           accent: '#2DD4BF',
@@ -661,41 +695,55 @@ export const PixelExplosionEffect: React.FC<PixelExplosionEffectProps> = ({
       : isMuteki
         ? {
             outline: '#4C1D95',
+            smokeDark: '#334155',
             smoke: '#64748B',
             outer: '#EC4899',
-            mid: '#FACC15',
+            mid: '#F97316',
+            gold: '#FACC15',
             inner: '#FEF08A',
             core: '#FFFFFF',
             accent: '#38BDF8',
           }
         : {
             outline: '#431407',
+            smokeDark: '#1E293B',
             smoke: '#475569',
             outer: '#EF4444',
             mid: '#F97316',
-            inner: '#FDE047',
+            gold: '#FACC15',
+            inner: '#FEF08A',
             core: '#FFFFFF',
-            accent: accentSecondary,
+            accent: accentSecondary || '#FACC15',
           };
 
-    const setPx = (gx: number, gy: number, color: string) => {
-      if (gx < 0 || gx >= GRID || gy < 0 || gy >= GRID) return;
+    const setPx = (gx: number, gy: number, color: string, alpha = 1) => {
+      const ix = Math.round(gx);
+      const iy = Math.round(gy);
+      if (ix < 0 || ix >= GRID || iy < 0 || iy >= GRID || alpha <= 0.02) return;
+      ctx.globalAlpha = Math.min(1, alpha);
       ctx.fillStyle = color;
-      ctx.fillRect(gx * P, gy * P, P, P);
+      ctx.fillRect(ix * P, iy * P, P, P);
     };
 
-    const drawPixelBlob = (cx: number, cy: number, r: number, mode: 'FIRE' | 'SMOKE') => {
-      if (r <= 0.5) return;
+    const drawPixelBlob = (
+      cx: number,
+      cy: number,
+      r: number,
+      mode: 'FIRE' | 'SMOKE',
+      alpha = 1
+    ) => {
+      if (r <= 0.4 || alpha <= 0.03) return;
       const rSq = r * r;
-      const rOutSq = (r + 1.15) * (r + 1.15);
-      const rMidSq = Math.max(0, (r - 1.5) * (r - 1.5));
-      const rInSq = Math.max(0, (r - 3.2) * (r - 3.2));
-      const rCoreSq = Math.max(0, (r - 5.0) * (r - 5.0));
+      const rOutSq = (r + 1.1) * (r + 1.1);
+      const rMidSq = Math.max(0, (r - 2.1) * (r - 2.1));
+      const rGoldSq = Math.max(0, (r - 4.2) * (r - 4.2));
+      const rInSq = Math.max(0, (r - 6.1) * (r - 6.1));
+      const rCoreSq = Math.max(0, (r - 8.2) * (r - 8.2));
 
-      const minY = Math.floor(cy - r - 2);
-      const maxY = Math.ceil(cy + r + 2);
-      const minX = Math.floor(cx - r - 2);
-      const maxX = Math.ceil(cx + r + 2);
+      const minY = Math.max(0, Math.floor(cy - r - 2));
+      const maxY = Math.min(GRID - 1, Math.ceil(cy + r + 2));
+      const minX = Math.max(0, Math.floor(cx - r - 2));
+      const maxX = Math.min(GRID - 1, Math.ceil(cx + r + 2));
 
       for (let gy = minY; gy <= maxY; gy++) {
         for (let gx = minX; gx <= maxX; gx++) {
@@ -705,154 +753,368 @@ export const PixelExplosionEffect: React.FC<PixelExplosionEffectProps> = ({
           if (d2 > rOutSq) continue;
 
           if (mode === 'SMOKE') {
+            // Ordered Bayer-like checkerboard fade as smoke dissipates
+            if (alpha < 0.72 && (gx + gy) % 2 === 0 && alpha < 0.42) continue;
             if (d2 > rSq) {
-              if ((gx + gy) % 2 === 0) setPx(gx, gy, pal.outline);
+              if ((gx + gy) % 2 === 0) setPx(gx, gy, pal.smokeDark, alpha * 0.85);
             } else if (d2 > rMidSq) {
-              setPx(gx, gy, pal.smoke);
+              setPx(gx, gy, (gx + gy) % 3 === 0 ? pal.smokeDark : pal.smoke, alpha);
             } else {
-              setPx(gx, gy, (gx + gy) % 3 === 0 ? pal.outer : pal.smoke);
+              setPx(gx, gy, (gx + gy) % 4 === 0 ? pal.outer : pal.smoke, alpha * 0.92);
             }
           } else {
             if (d2 > rSq) {
-              setPx(gx, gy, pal.outline);
+              setPx(gx, gy, pal.outline, alpha);
             } else if (d2 > rMidSq) {
-              setPx(gx, gy, pal.outer);
+              setPx(gx, gy, pal.outer, alpha);
+            } else if (d2 > rGoldSq) {
+              setPx(gx, gy, pal.mid, alpha);
             } else if (d2 > rInSq) {
-              setPx(gx, gy, pal.mid);
+              setPx(gx, gy, pal.gold, alpha);
             } else if (d2 > rCoreSq) {
-              setPx(gx, gy, pal.inner);
+              setPx(gx, gy, pal.inner, alpha);
             } else {
-              setPx(gx, gy, pal.core);
+              setPx(gx, gy, pal.core, alpha);
             }
           }
         }
       }
+      ctx.globalAlpha = 1;
     };
 
-    const drawCrossSpark = (cx: number, cy: number, arm: number, color: string) => {
-      setPx(cx, cy, '#FFFFFF');
-      for (let i = 1; i <= arm; i++) {
-        setPx(cx + i, cy, color);
-        setPx(cx - i, cy, color);
-        setPx(cx, cy + i, color);
-        setPx(cx, cy - i, color);
-      }
-    };
+    const drawPixelRing = (
+      cx: number,
+      cy: number,
+      radius: number,
+      thickness: number,
+      color: string,
+      alpha = 1,
+      dither = false
+    ) => {
+      if (radius < 1 || alpha <= 0.03) return;
+      const half = Math.max(0.55, thickness / 2);
+      const minY = Math.max(0, Math.floor(cy - radius - half - 1));
+      const maxY = Math.min(GRID - 1, Math.ceil(cy + radius + half + 1));
+      const minX = Math.max(0, Math.floor(cx - radius - half - 1));
+      const maxX = Math.min(GRID - 1, Math.ceil(cx + radius + half + 1));
 
-    const drawPixelRing = (cx: number, cy: number, radius: number, color: string) => {
-      for (let gy = 0; gy < GRID; gy++) {
-        for (let gx = 0; gx < GRID; gx++) {
+      for (let gy = minY; gy <= maxY; gy++) {
+        for (let gx = minX; gx <= maxX; gx++) {
           const dist = Math.hypot(gx - cx, gy - cy);
-          if (Math.abs(dist - radius) <= 0.8 && (gx + gy) % 2 === 0) {
-            setPx(gx, gy, color);
+          if (Math.abs(dist - radius) <= half) {
+            if (dither && (gx + gy) % 2 === 0) continue;
+            setPx(gx, gy, color, alpha);
           }
         }
       }
+      ctx.globalAlpha = 1;
     };
 
-    let f = 0;
-    const renderFrame = () => {
-      ctx.clearRect(0, 0, GRID * P, GRID * P);
-      const t = f % 10;
+    const drawCrossSpark = (
+      cx: number,
+      cy: number,
+      arm: number,
+      outerColor: string,
+      alpha = 1
+    ) => {
+      if (arm < 1 || alpha <= 0.05) return;
+      setPx(cx, cy, '#FFFFFF', alpha);
+      for (let i = 1; i <= Math.round(arm); i++) {
+        const col = i <= arm * 0.45 ? '#FFFFFF' : outerColor;
+        const fade = alpha * (1 - (i / (arm + 1)) * 0.45);
+        setPx(cx + i, cy, col, fade);
+        setPx(cx - i, cy, col, fade);
+        setPx(cx, cy + i, col, fade);
+        setPx(cx, cy - i, col, fade);
+      }
+      ctx.globalAlpha = 1;
+    };
 
-      if (t <= 1) {
-        drawCrossSpark(24, 24, t === 0 ? 15 : 20, pal.inner);
-        for (let d = -12; d <= 12; d++) {
-          setPx(24 + d, 24 + d, pal.core);
-          setPx(24 + d, 24 - d, pal.core);
+    const drawPixelLine = (
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      color: string,
+      thick = false,
+      alpha = 1
+    ) => {
+      const steps = Math.max(Math.abs(Math.round(x1 - x0)), Math.abs(Math.round(y1 - y0)), 1);
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const px = Math.round(x0 + (x1 - x0) * u);
+        const py = Math.round(y0 + (y1 - y0) * u);
+        setPx(px, py, color, alpha);
+        if (thick) {
+          setPx(px + 1, py, color, alpha * 0.72);
+          setPx(px, py + 1, color, alpha * 0.72);
         }
-        drawPixelBlob(24, 24, t === 0 ? 5 : 8, 'FIRE');
-        drawPixelRing(24, 24, t === 0 ? 9 : 13, pal.accent);
-      } else if (t <= 5) {
-        const mainR = 6 + (t - 1) * 2.1;
-        const subR = 3.5 + (t - 1) * 1.4;
-        drawPixelRing(24, 24, 12 + t * 2.2, t % 2 === 0 ? '#FFFFFF' : pal.accent);
-        drawPixelBlob(16 - (t - 2), 16 - (t - 2), subR, 'FIRE');
-        drawPixelBlob(33 + (t - 2), 18 - (t - 2), subR * 0.9, 'FIRE');
-        drawPixelBlob(15 - (t - 2), 32 + (t - 2), subR * 0.85, 'FIRE');
-        drawPixelBlob(32 + (t - 2), 31 + (t - 2), subR, 'FIRE');
-        drawPixelBlob(24, 24, mainR, 'FIRE');
+      }
+      ctx.globalAlpha = 1;
+    };
 
-        drawCrossSpark(8, 10, 2, pal.inner);
-        drawCrossSpark(39, 9, 2, '#FFFFFF');
-        drawCrossSpark(9, 38, 2, pal.accent);
-        drawCrossSpark(38, 39, 2, pal.inner);
-      } else if (t <= 8) {
-        const spread = (t - 4) * 3;
-        drawPixelBlob(24 - spread, 20 - spread * 0.6, 5.2, 'SMOKE');
-        drawPixelBlob(24 + spread, 21 - spread * 0.5, 4.8, 'SMOKE');
-        drawPixelBlob(24 - spread * 0.8, 28 + spread * 0.6, 4.6, 'SMOKE');
-        drawPixelBlob(24 + spread * 0.9, 27 + spread * 0.7, 5.0, 'SMOKE');
-        drawPixelBlob(24, 24, Math.max(3, 9 - (t - 5) * 2), 'FIRE');
+    // Stepped pixel branching lightning radiating outward from core
+    const drawBranchingLightning = (
+      angle: number,
+      startR: number,
+      endR: number,
+      seed: number,
+      alpha: number
+    ) => {
+      if (alpha <= 0.04 || endR <= startR + 2) return;
+      const segs = 4;
+      let prevX = CX + Math.cos(angle) * startR;
+      let prevY = CY + Math.sin(angle) * startR;
+      const perpX = -Math.sin(angle);
+      const perpY = Math.cos(angle);
 
-        drawCrossSpark(24 - spread - 3, 24 - spread - 2, 2, pal.inner);
-        drawCrossSpark(24 + spread + 3, 24 - spread - 1, 2, pal.accent);
-        drawCrossSpark(24 - spread - 2, 24 + spread + 3, 2, '#FFFFFF');
-        drawCrossSpark(24 + spread + 2, 24 + spread + 2, 2, pal.inner);
+      for (let s = 1; s <= segs; s++) {
+        const frac = s / segs;
+        const r = startR + (endR - startR) * frac;
+        const jitter =
+          s < segs ? Math.sin(seed * 7.3 + s * 4.7) * 3.1 : Math.cos(seed * 5.1) * 1.4;
+        const nextX = CX + Math.cos(angle) * r + perpX * jitter;
+        const nextY = CY + Math.sin(angle) * r + perpY * jitter;
+
+        // Golden outer edge + crisp white inner core
+        drawPixelLine(prevX, prevY, nextX, nextY, pal.gold, true, alpha * 0.9);
+        drawPixelLine(prevX, prevY, nextX, nextY, pal.core, false, alpha);
+
+        // Organic fork branch off middle segments
+        if (s === 2 || s === 3) {
+          const forkSign = (seed + s) % 2 === 0 ? 1 : -1;
+          const forkAng = angle + forkSign * 0.62;
+          const forkLen = 4.5 + (s === 2 ? 2.5 : 1);
+          const fx = nextX + Math.cos(forkAng) * forkLen;
+          const fy = nextY + Math.sin(forkAng) * forkLen;
+          drawPixelLine(nextX, nextY, fx, fy, pal.inner, false, alpha * 0.85);
+          setPx(fx, fy, '#FFFFFF', alpha);
+        }
+
+        prevX = nextX;
+        prevY = nextY;
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const CYCLE_MS = 1650;
+    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let rafId = 0;
+
+    const renderFrame = () => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / CYCLE_MS);
+      // Softly breathe lingering smoke & embers after the initial cinematic burst completes
+      const postHold = elapsed > CYCLE_MS ? ((elapsed - CYCLE_MS) % 900) / 900 : -1;
+
+      ctx.clearRect(0, 0, GRID * P, GRID * P);
+
+      if (postHold < 0) {
+        // 1) Multi-layered Shockwave Rings (staggered rapid ease-out expansion & smooth fade)
+        const r1P = easeOutQuart(Math.min(1, t / 0.58));
+        const r1Alpha = Math.max(0, 1 - Math.pow(t / 0.62, 1.45));
+        drawPixelRing(CX, CY, 5 + r1P * 25.5, 1.65, '#FFFFFF', r1Alpha, t > 0.35);
+
+        const r2T = Math.max(0, (t - 0.08) / 0.68);
+        const r2Alpha = r2T > 0 ? Math.max(0, 1 - Math.pow(r2T, 1.35)) : 0;
+        drawPixelRing(CX, CY, 4 + easeOutCubic(r2T) * 26.5, 1.9, pal.gold, r2Alpha, r2T > 0.45);
+
+        const r3T = Math.max(0, (t - 0.17) / 0.72);
+        const r3Alpha = r3T > 0 ? Math.max(0, 1 - Math.pow(r3T, 1.25)) : 0;
+        drawPixelRing(CX, CY, 3 + easeOutCubic(r3T) * 27.5, 1.5, pal.mid, r3Alpha, true);
+
+        // 2) Rising / expanding billowing smoke halo behind the core
+        if (t > 0.24) {
+          const smokeT = easeOutCubic((t - 0.24) / 0.76);
+          const smokeAlpha =
+            t < 0.55 ? (t - 0.24) / 0.31 : Math.max(0, 1 - (t - 0.55) / 0.45);
+          const sp = 5.5 + smokeT * 11.5;
+          drawPixelBlob(CX - sp * 0.92, CY - sp * 0.55, 4.2 + smokeT * 3.8, 'SMOKE', smokeAlpha * 0.92);
+          drawPixelBlob(CX + sp * 0.95, CY - sp * 0.48, 4.0 + smokeT * 3.6, 'SMOKE', smokeAlpha * 0.88);
+          drawPixelBlob(CX - sp * 0.78, CY + sp * 0.72, 3.8 + smokeT * 3.4, 'SMOKE', smokeAlpha * 0.85);
+          drawPixelBlob(CX + sp * 0.82, CY + sp * 0.68, 4.1 + smokeT * 3.7, 'SMOKE', smokeAlpha * 0.88);
+        }
+
+        // 3) Secondary petal fireball lobes expanding outward around the Energy Core
+        if (t < 0.76) {
+          const lobeT = easeOutCubic(Math.min(1, t / 0.58));
+          const lobeFade = t < 0.44 ? 1 : Math.max(0, 1 - (t - 0.44) / 0.32);
+          const lobeDist = 3.2 + lobeT * 9.8;
+          const lobeR = Math.max(1, (6.4 - Math.max(0, t - 0.36) * 11.5) * (0.65 + lobeT * 0.45));
+          drawPixelBlob(CX - lobeDist, CY - lobeDist * 0.62, lobeR * 0.92, 'FIRE', lobeFade);
+          drawPixelBlob(CX + lobeDist, CY - lobeDist * 0.55, lobeR * 0.88, 'FIRE', lobeFade);
+          drawPixelBlob(CX - lobeDist * 0.86, CY + lobeDist * 0.74, lobeR * 0.84, 'FIRE', lobeFade);
+          drawPixelBlob(CX + lobeDist * 0.9, CY + lobeDist * 0.7, lobeR * 0.94, 'FIRE', lobeFade);
+        }
+
+        // 4) Central White-Gold-Orange Energy Core (blinding peak -> smooth golden decay)
+        const coreGrow = t < 0.22 ? easeOutQuart(t / 0.22) : 1;
+        const coreShrink = t > 0.32 ? easeInOutQuad((t - 0.32) / 0.68) : 0;
+        const coreR = Math.max(0, (4.5 + coreGrow * 11.2) * (1 - coreShrink * 0.92));
+        const coreAlpha = t < 0.66 ? 1 : Math.max(0, 1 - (t - 0.66) / 0.34);
+        drawPixelBlob(CX, CY, coreR, 'FIRE', coreAlpha);
+
+        // Crisp concentric bright yellow & white inner core star during peak ignition
+        if (t < 0.42) {
+          const starFade = 1 - t / 0.42;
+          const arm = 12 + easeOutQuart(t / 0.42) * 14;
+          drawCrossSpark(CX, CY, arm, pal.inner, starFade);
+          // Diagonal white rays
+          const dArm = Math.round(arm * 0.62);
+          for (let d = 1; d <= dArm; d++) {
+            const c = d < dArm * 0.5 ? '#FFFFFF' : pal.gold;
+            const a = starFade * (1 - (d / (dArm + 1)) * 0.5);
+            setPx(CX + d, CY + d, c, a);
+            setPx(CX - d, CY - d, c, a);
+            setPx(CX + d, CY - d, c, a);
+            setPx(CX - d, CY + d, c, a);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Pure incandescent white center dot locked at center
+        if (t < 0.56) {
+          const wR = Math.max(1.5, 6.2 * (1 - t / 0.62));
+          for (let dy = -Math.ceil(wR); dy <= Math.ceil(wR); dy++) {
+            for (let dx = -Math.ceil(wR); dx <= Math.ceil(wR); dx++) {
+              if (dx * dx + dy * dy <= wR * wR) {
+                setPx(CX + dx, CY + dy, '#FFFFFF', Math.max(0, 1 - Math.pow(t / 0.56, 2)));
+              }
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 5) Dynamic Branching White & Gold Pixel Lightning Bolts
+        if (t > 0.03 && t < 0.72) {
+          const boltAlpha =
+            t < 0.14 ? (t - 0.03) / 0.11 : Math.max(0, 1 - (t - 0.14) / 0.58);
+          const boltStep = Math.floor(elapsed / 68);
+          const startR = 4.5 + easeOutCubic(t) * 6.5;
+          const endR = 12.5 + easeOutQuart(Math.min(1, t / 0.45)) * 17.5;
+          LIGHTNING_ANGLES.forEach((ang, idx) => {
+            // Alternate subsets subtly for energetic tokusatsu crackle without flickering out
+            if ((idx + boltStep) % 4 === 0 && t > 0.35) return;
+            drawBranchingLightning(
+              ang + Math.sin(boltStep * 1.9 + idx) * 0.08,
+              startR,
+              endR - (idx % 2) * 3.5,
+              boltStep * 0.7 + idx * 1.3,
+              boltAlpha * (idx % 2 === 0 ? 1 : 0.85)
+            );
+          });
+        }
+
+        // 6) Smooth radial pixel energy embers flying outward across all 360°
+        const emberT = easeOutCubic(t);
+        const emberAlpha = t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) / 0.5);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + 0.16;
+          const speed = i % 3 === 0 ? 29 : i % 2 === 0 ? 24 : 18;
+          const dist = 4 + emberT * speed;
+          const ex = CX + Math.cos(ang) * dist;
+          const ey = CY + Math.sin(ang) * dist;
+          const col = i % 3 === 0 ? '#FFFFFF' : i % 2 === 0 ? pal.inner : pal.mid;
+          setPx(ex, ey, col, emberAlpha);
+          if (i % 4 === 0 && t < 0.6) {
+            setPx(ex + 1, ey, col, emberAlpha * 0.8);
+          }
+        }
+        ctx.globalAlpha = 1;
       } else {
-        drawPixelBlob(14, 15, 3.2, 'SMOKE');
-        drawPixelBlob(34, 16, 3.0, 'SMOKE');
-        drawPixelBlob(15, 33, 3.0, 'SMOKE');
-        drawPixelBlob(33, 33, 3.2, 'SMOKE');
-        drawCrossSpark(24, 24, 3, pal.inner);
-        drawCrossSpark(10, 24, 2, pal.accent);
-        drawCrossSpark(38, 24, 2, '#FFFFFF');
-        drawCrossSpark(24, 10, 2, pal.inner);
+        // Gentle lingering afterglow sparks & faint smoke shimmer after blast concludes
+        const wave = Math.sin(postHold * Math.PI * 2);
+        const sparkFade = 0.42 + wave * 0.18;
+        drawCrossSpark(CX - 9, CY - 8, 2.5, pal.gold, sparkFade);
+        drawCrossSpark(CX + 11, CY - 5, 2.0, '#FFFFFF', sparkFade * 0.9);
+        drawCrossSpark(CX - 6, CY + 10, 2.0, pal.accent, sparkFade * 0.8);
+        drawCrossSpark(CX + 8, CY + 9, 2.5, pal.inner, sparkFade);
+        drawPixelBlob(CX - 10, CY - 6 - postHold * 4, 3.6, 'SMOKE', 0.24 * (1 - postHold * 0.5));
+        drawPixelBlob(CX + 10, CY - 4 - postHold * 3, 3.4, 'SMOKE', 0.22 * (1 - postHold * 0.5));
       }
 
-      const radial = (t + 1) * 2.1;
-      const dirs = [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-        [0, -1.2],
-        [0, 1.2],
-        [-1.2, 0],
-        [1.2, 0],
-      ];
-      dirs.forEach(([vx, vy], i) => {
-        const px = Math.round(24 + vx * radial);
-        const py = Math.round(24 + vy * radial);
-        const col = i % 3 === 0 ? '#FFFFFF' : i % 2 === 0 ? pal.inner : pal.outer;
-        setPx(px, py, col);
-        setPx(px + 1, py, col);
-        setPx(px, py + 1, col);
-      });
-
-      f += 1;
+      rafId = window.requestAnimationFrame(renderFrame);
     };
 
-    renderFrame();
-    const timer = window.setInterval(renderFrame, 75);
-    return () => window.clearInterval(timer);
+    rafId = window.requestAnimationFrame(renderFrame);
+    return () => window.cancelAnimationFrame(rafId);
   }, [accentPrimary, accentSecondary, isMuteki, isZeztz]);
 
+  const bloomSize = compact ? 'w-36 h-36 sm:w-52 sm:h-52' : 'w-64 h-64 sm:w-96 sm:h-96';
+  const canvasSize = compact ? 'w-36 h-36 sm:w-48 sm:h-48' : 'w-64 h-64 sm:w-[22rem] sm:h-[22rem]';
+  const ring1Size = compact ? 'w-20 h-20 sm:w-28 sm:h-28' : 'w-32 h-32 sm:w-44 sm:h-44';
+  const ring2Size = compact ? 'w-16 h-16 sm:w-24 sm:h-24' : 'w-28 h-28 sm:w-40 sm:h-40';
+  const ring3Size = compact ? 'w-14 h-14 sm:w-20 sm:h-20' : 'w-24 h-24 sm:w-36 sm:h-36';
+
   return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-30 overflow-visible">
-      {/* Crisp 48x48 Retro Pixel Explosion Canvas */}
-      <canvas
-        ref={canvasRef}
-        width={240}
-        height={240}
-        className={`pixelated relative object-contain drop-shadow-[4px_4px_0_#090A0F] ${
-          compact ? 'w-32 h-32 sm:w-44 sm:h-44' : 'w-56 h-56 sm:w-80 sm:h-80'
-        }`}
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-30 overflow-visible animate-explosion-shake">
+      {/* Subtle Radial Bloom Glow strictly BEHIND the crisp pixel canvas (preserves razor-sharp pixel art!) */}
+      <div
+        className={`absolute rounded-full pointer-events-none animate-explosion-bloom ${bloomSize}`}
+        style={{
+          background:
+            'radial-gradient(circle, rgba(255,255,255,0.85) 0%, rgba(254,240,138,0.58) 28%, rgba(249,115,22,0.34) 56%, rgba(239,68,68,0.12) 78%, transparent 100%)',
+          mixBlendMode: 'screen',
+        }}
       />
 
-      {/* Stepped Square Pixel Shrapnel Blocks (No Blur, Pure Pixel Squares) */}
+      {/* Quick Ignition Flash Ring */}
+      <div
+        className={`absolute rounded-full pointer-events-none animate-explosion-flash ${
+          compact ? 'w-24 h-24 sm:w-36 sm:h-36' : 'w-44 h-44 sm:w-64 sm:h-64'
+        }`}
+        style={{
+          background:
+            'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(254,240,138,0.6) 45%, transparent 78%)',
+        }}
+      />
+
+      {/* Multi-Layer Fast-Expanding Eased Shockwave Rings (White -> Gold -> Orange/Accent) */}
+      <div
+        className={`absolute rounded-full border-white animate-explosion-ring ${ring1Size}`}
+        style={{
+          boxShadow: '0 0 18px rgba(255,255,255,0.9)',
+          animationDelay: '0ms',
+        }}
+      />
+      <div
+        className={`absolute rounded-full border-amber-300 animate-explosion-ring ${ring2Size}`}
+        style={{
+          boxShadow: '0 0 22px rgba(250,204,21,0.85), inset 0 0 12px rgba(250,204,21,0.45)',
+          animationDelay: '90ms',
+        }}
+      />
+      <div
+        className={`absolute rounded-full animate-explosion-ring ${ring3Size}`}
+        style={{
+          borderColor: accentPrimary || '#F97316',
+          boxShadow: `0 0 20px ${accentPrimary || '#F97316'}CC`,
+          animationDelay: '185ms',
+        }}
+      />
+
+      {/* Crisp 64x64 True Pixel-Art Core, Lightning, Shockwaves & Smoke Canvas */}
+      <canvas
+        ref={canvasRef}
+        width={256}
+        height={256}
+        className={`pixelated relative z-10 object-contain drop-shadow-[4px_4px_0_#090A0F] ${canvasSize}`}
+      />
+
+      {/* 24 Stepped Square Pixel Shrapnel Particles Radiating 360° With Smooth Easing */}
       {PIXEL_DEBRIS.map((sp) => (
         <span
           key={sp.id}
-          className="absolute animate-ult-debris border border-[#090A0F]"
+          className="absolute z-20 animate-ult-debris border border-[#090A0F]"
           style={
             {
-              width: `${compact ? Math.max(6, sp.size - 2) : sp.size}px`,
-              height: `${compact ? Math.max(6, sp.size - 2) : sp.size}px`,
+              width: `${compact ? Math.max(4, sp.size - 3) : sp.size}px`,
+              height: `${compact ? Math.max(4, sp.size - 3) : sp.size}px`,
               backgroundColor: sp.color,
               animationDelay: sp.delay,
-              '--dx': sp.dx,
-              '--dy': sp.dy,
+              '--dx': compact ? `calc(${sp.dx} * 0.65)` : sp.dx,
+              '--dy': compact ? `calc(${sp.dy} * 0.65)` : sp.dy,
             } as React.CSSProperties
           }
         />
@@ -861,7 +1123,7 @@ export const PixelExplosionEffect: React.FC<PixelExplosionEffectProps> = ({
       {/* Post-Hit 8-Bit BOOM! Callout */}
       {!hideLabel && (
         <div
-          className={`absolute ${
+          className={`absolute z-30 ${
             compact ? '-top-3 sm:-top-5 px-2 sm:px-3 py-0.5 text-xs sm:text-base' : '-top-6 sm:-top-10 px-3 sm:px-5 py-1 text-lg sm:text-3xl'
           } bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600 border-2 border-white font-black italic text-white tracking-wider shadow-[4px_4px_0_#090A0F] animate-ult-hit-pop landscape-cutscene-pop`}
           style={{
