@@ -21,12 +21,16 @@ import {
   getRelicMultiUpgradeCost,
   getRelicNextMilestoneLevel,
   getRelicUpgradeCost,
+  getSignatureRiderLabel,
+  getSignatureSetIdForChar,
+  isRelicMatchingRider,
   normalizeRelicItem,
   RELIC_SET_MAP,
   RELIC_SLOT_META,
   RELIC_STAT_LABELS,
   scoreRelicItem,
 } from '../data/relics';
+import { RIDER_RELIC_VISUALS } from '../data/relicPixelArt';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
 import { AnimState, EquipSlot, EquipmentItem, PlayerSaveState, Rarity, RiderFormMode, RiderRole, SpriteMode } from '../types/game';
 import { computeHeroStats, expNeededForLevel, RARITY_COLORS } from '../utils/gameLogic';
@@ -76,10 +80,10 @@ const HSR_TABS: Array<{ id: HsrHeroTab; label: string; icon: React.ComponentType
 
 const ANIM_STATES: AnimState[] = ['IDLE', 'RUN', 'ATTACK', 'SLASH', 'DASH', 'SKILL', 'FINISHER', 'DAMAGE', 'VICTORY'];
 const EQUIP_SLOTS: { key: EquipSlot; label: string }[] = [
-  { key: 'helm', label: `${RELIC_SLOT_META.helm.hsrName} · Visor` },
-  { key: 'weapon', label: `${RELIC_SLOT_META.weapon.hsrName} · Weapon` },
-  { key: 'armor', label: `${RELIC_SLOT_META.armor.hsrName} · Armor` },
-  { key: 'relic', label: `${RELIC_SLOT_META.relic.hsrName} · Greaves` },
+  { key: 'helm', label: `${RELIC_SLOT_META.helm.thLabel} · ${RELIC_SLOT_META.helm.hsrName}` },
+  { key: 'armor', label: `${RELIC_SLOT_META.armor.thLabel} · ${RELIC_SLOT_META.armor.hsrName}` },
+  { key: 'weapon', label: `${RELIC_SLOT_META.weapon.thLabel} · ${RELIC_SLOT_META.weapon.hsrName}` },
+  { key: 'relic', label: `${RELIC_SLOT_META.relic.thLabel} · ${RELIC_SLOT_META.relic.hsrName}` },
 ];
 
 export const HeroesView: React.FC<HeroesViewProps> = ({
@@ -1065,9 +1069,10 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                           soundFx.buff();
                           onAutoEquipRelics(selectedChar.id);
                         }}
+                        title="จัดเซ็ตอุปกรณ์ที่ตรงกับไรเดอร์ตัวนี้ให้อัตโนมัติ"
                         className="px-2.5 py-1 bg-[#D9B675] hover:bg-[#FDE68A] text-[#090B14] text-[11px] font-mono font-bold cursor-pointer"
                       >
-                        Auto-Equip Best
+                        ใส่ชุดตรงตัวอัตโนมัติ
                       </button>
                     )}
                     {onUnequipAllRelics && stats.equipped.length > 0 && (
@@ -1087,12 +1092,79 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 )}
               </div>
 
+              {/* Matching Signature Rider Set Showcase (inspired by IMG_3030) */}
+              {(() => {
+                const sigSetId = getSignatureSetIdForChar(selectedChar.id);
+                const sigSet = sigSetId ? RELIC_SET_MAP[sigSetId] : null;
+                const sigVisual = sigSetId ? RIDER_RELIC_VISUALS[sigSetId] : null;
+                if (!sigSet || !sigVisual) return null;
+                const matchedEquipped = stats.equipped.filter((eq) => eq.setId === sigSet.id).length;
+                return (
+                  <div
+                    style={{
+                      borderColor: sigVisual.frameBorder,
+                      background: `linear-gradient(180deg, ${sigVisual.frameBgTop}, ${sigVisual.frameBgBottom})`,
+                    }}
+                    className="border-2 p-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          style={{ color: sigVisual.frameBorder }}
+                          className="text-[10px] font-mono font-bold uppercase tracking-wider"
+                        >
+                          เซ็ตตรงตัว · {sigSet.riderSeries}
+                        </span>
+                        <span
+                          className={`px-1.5 py-px text-[9px] font-mono font-bold border ${
+                            matchedEquipped === 4
+                              ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                              : 'bg-black/45 border-white/25 text-amber-200'
+                          }`}
+                        >
+                          {matchedEquipped}/4 ชิ้น
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-[#F8F3E6] truncate mt-0.5">
+                        {sigSet.name}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {(['helm', 'armor', 'weapon', 'relic'] as EquipSlot[]).map((slot) => {
+                        const worn = stats.equipped.find((e) => e.slot === slot && e.setId === sigSet.id);
+                        return (
+                          <div
+                            key={slot}
+                            title={`${RELIC_SLOT_META[slot].thLabel}: ${sigSet.pieces[slot].name}`}
+                            className={`flex flex-col items-center gap-0.5 ${worn ? 'opacity-100' : 'opacity-45'}`}
+                          >
+                            <RelicIcon
+                              setId={sigSet.id}
+                              slot={slot}
+                              rarity={worn?.rarity}
+                              size={34}
+                              showSlotBadge={false}
+                              showRarityFrame={Boolean(worn)}
+                            />
+                            <span className="text-[8px] font-mono text-slate-200 leading-none">
+                              {RELIC_SLOT_META[slot].thLabel}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="grid grid-cols-2 gap-2.5">
                 {EQUIP_SLOTS.map(({ key, label }) => {
                   const rawEquipped = stats.equipped.find((eq) => eq.slot === key);
                   const equipped = rawEquipped ? normalizeRelicItem(rawEquipped) : null;
                   const eqSet = equipped?.setId ? RELIC_SET_MAP[equipped.setId] : null;
                   const eqRc = equipped ? RARITY_COLORS[equipped.rarity] : null;
+                  const isMatch = Boolean(equipped && isRelicMatchingRider(equipped.setId, selectedChar.id));
+                  const slotSigSetId = getSignatureSetIdForChar(selectedChar.id);
                   return (
                     <button
                       key={key}
@@ -1101,34 +1173,59 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                         soundFx.tap();
                         setEquipPickerSlot(equipPickerSlot === key ? null : key);
                       }}
-                      className={`min-h-[78px] p-2.5 text-left border transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`min-h-[82px] p-2.5 text-left border transition-colors cursor-pointer disabled:opacity-50 ${
                         equipPickerSlot === key
                           ? 'border-[#FDE68A] bg-[#1C233D]'
-                          : equipped && eqRc
-                            ? `${eqRc.border} bg-[#0B0E1A] hover:border-[#FDE68A]`
-                            : 'border-[#2A334F] bg-[#0B0E1A] hover:border-[#D9B675]/60'
+                          : isMatch
+                            ? 'border-emerald-400/80 bg-[#0D1A18] hover:border-amber-300'
+                            : equipped && eqRc
+                              ? `${eqRc.border} bg-[#0B0E1A] hover:border-[#FDE68A]`
+                              : 'border-[#2A334F] bg-[#0B0E1A] hover:border-[#D9B675]/60'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono">
-                        <span className="text-sky-300 uppercase">{label}</span>
-                        {equipped && (
-                          <span className={`font-bold ${eqRc?.text}`}>
-                            {equipped.rarity} +{equipped.level ?? 0}
-                          </span>
-                        )}
+                      <div className="flex items-center justify-between gap-1 text-[10px] font-mono">
+                        <span className="text-sky-300 font-bold truncate">{label}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isMatch && (
+                            <span className="px-1 py-px bg-emerald-500/20 border border-emerald-400/70 text-emerald-200 text-[8px] font-bold">
+                              ตรงตัว ✓
+                            </span>
+                          )}
+                          {equipped && (
+                            <span className={`font-bold ${eqRc?.text}`}>
+                              {equipped.rarity} +{equipped.level ?? 0}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        {equipped && <RelicIcon item={equipped} size={36} showSlotBadge={false} />}
+                      <div className="flex items-center gap-2 mt-1.5">
+                        {equipped ? (
+                          <RelicIcon item={equipped} size={42} showSlotBadge={false} />
+                        ) : slotSigSetId ? (
+                          <div className="opacity-25 shrink-0">
+                            <RelicIcon
+                              setId={slotSigSetId}
+                              slot={key}
+                              size={38}
+                              showSlotBadge={false}
+                              showRarityFrame={false}
+                            />
+                          </div>
+                        ) : null}
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-bold text-[#F1EDE4] truncate">
-                            {equipped ? equipped.name : '— Empty Slot —'}
+                            {equipped ? equipped.name : `— ช่องว่าง (${RELIC_SLOT_META[key].thLabel}) —`}
                           </div>
-                          {equipped && equipped.mainStat && (
+                          {equipped && equipped.mainStat ? (
                             <div className="text-[10px] font-mono text-[#D9B675] truncate mt-0.5 tabular-nums">
                               {RELIC_STAT_LABELS[equipped.mainStat.key].label} {formatRelicStatValue(equipped.mainStat)}
-                              {eqSet ? ` · ${eqSet.name}` : ''}
+                              {eqSet ? ` · ${getSignatureRiderLabel(eqSet.id)}` : ''}
                             </div>
-                          )}
+                          ) : slotSigSetId ? (
+                            <div className="text-[9.5px] font-mono text-slate-400 truncate mt-0.5">
+                              แนะนำ: เซ็ต {getSignatureRiderLabel(slotSigSetId)}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     </button>
@@ -1158,11 +1255,18 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                             : 'bg-[#0E1222] border-white/10 text-slate-400'
                         }`}
                       >
-                        <div className="flex items-center justify-between font-mono text-[11px] font-bold">
-                          <span className={act.set.isSecret ? 'text-fuchsia-200' : 'text-[#FDE68A]'}>
-                            {act.set.name} ({act.set.riderSeries})
+                        <div className="flex items-center justify-between gap-2 font-mono text-[11px] font-bold">
+                          <span className={`inline-flex items-center gap-1.5 min-w-0 ${act.set.isSecret ? 'text-fuchsia-200' : 'text-[#FDE68A]'}`}>
+                            {act.set.tierRarity && (
+                              <span
+                                className={`px-1 py-0.25 text-[9px] border shrink-0 ${RARITY_COLORS[act.set.tierRarity].bg} ${RARITY_COLORS[act.set.tierRarity].border} ${RARITY_COLORS[act.set.tierRarity].text}`}
+                              >
+                                {act.set.tierRarity}
+                              </span>
+                            )}
+                            <span className="truncate">{act.set.name} ({act.set.riderSeries})</span>
                           </span>
-                          <span className={act.has4Piece ? 'text-emerald-300' : act.has2Piece ? 'text-sky-300' : 'text-slate-400'}>
+                          <span className={act.has4Piece ? 'text-emerald-300 shrink-0' : act.has2Piece ? 'text-sky-300 shrink-0' : 'text-slate-400 shrink-0'}>
                             {act.count}/4
                           </span>
                         </div>
@@ -1261,32 +1365,47 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       ยังไม่มี Relic ในช่องนี้ (รับเพิ่มจาก Dimension, Crisis, Raid, Tower หรือสร้างที่ Bag → Omni-Synthesizer)
                     </div>
                   ) : (
-                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto">
                       {[...slotCandidates]
-                        .sort((a, b) => scoreRelicItem(b, selectedChar.role) - scoreRelicItem(a, selectedChar.role))
+                        .sort((a, b) => {
+                          const aMatch = isRelicMatchingRider(a.setId, selectedChar.id) ? 1 : 0;
+                          const bMatch = isRelicMatchingRider(b.setId, selectedChar.id) ? 1 : 0;
+                          if (bMatch !== aMatch) return bMatch - aMatch;
+                          return scoreRelicItem(b, selectedChar.role) - scoreRelicItem(a, selectedChar.role);
+                        })
                         .map((rawItem) => {
                           const item = normalizeRelicItem(rawItem);
                           const isHere = item.equippedToCharId === selectedChar.id;
                           const itemSet = item.setId ? RELIC_SET_MAP[item.setId] : null;
                           const itemRc = RARITY_COLORS[item.rarity];
                           const score = scoreRelicItem(item, selectedChar.role);
+                          const isMatch = isRelicMatchingRider(item.setId, selectedChar.id);
                           return (
                             <button
                               key={item.uid}
                               onClick={() => onEquipItem(item.uid, isHere ? null : selectedChar.id)}
-                              className="w-full min-h-[52px] px-3 py-2 text-left text-xs bg-[#14192B] hover:bg-[#1E2640] border border-[#2D3856] flex items-center justify-between gap-2.5 cursor-pointer"
+                              className={`w-full min-h-[56px] px-3 py-2 text-left text-xs border flex items-center justify-between gap-2.5 cursor-pointer ${
+                                isMatch
+                                  ? 'bg-[#102420] hover:bg-[#16312B] border-emerald-400/65'
+                                  : 'bg-[#14192B] hover:bg-[#1E2640] border-[#2D3856]'
+                              }`}
                             >
-                              <RelicIcon item={item} size={38} />
+                              <RelicIcon item={item} size={42} showSlotBadge={false} />
                               <div className="min-w-0 flex-1">
-                                <div className="font-semibold text-[#F1EDE4] truncate">
-                                  <span className={`font-mono mr-1.5 ${itemRc.text}`}>
+                                <div className="font-semibold text-[#F1EDE4] truncate flex items-center gap-1.5">
+                                  <span className={`font-mono ${itemRc.text}`}>
                                     [{item.rarity} +{item.level ?? 0}]
                                   </span>
-                                  {item.name}
+                                  <span className="truncate">{item.name}</span>
+                                  {isMatch && (
+                                    <span className="px-1 py-px bg-emerald-500/25 border border-emerald-400/80 text-emerald-200 text-[9px] font-mono font-bold shrink-0">
+                                      ตรงตัว ✓
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-[11px] text-slate-300 font-mono truncate tabular-nums">
                                   {item.mainStat ? `${RELIC_STAT_LABELS[item.mainStat.key].label} ${formatRelicStatValue(item.mainStat)}` : ''}
-                                  {itemSet ? ` · ${itemSet.name}` : ''} · Score {score}
+                                  {itemSet ? ` · ของ ${getSignatureRiderLabel(itemSet.id)}` : ''} · Score {score}
                                 </div>
                                 <div className="text-[10px] text-slate-400 font-mono truncate tabular-nums">
                                   {(item.subStats || [])

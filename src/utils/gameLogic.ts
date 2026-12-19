@@ -641,6 +641,25 @@ export function computeHeroStats(
     critRatePct,
     critDmgPct,
     startEnergyBonus,
+    relicBonuses: {
+      basicEnergyGainPct: relicEval.basicEnergyGainPct,
+      counterDmgPct: relicEval.counterDmgPct,
+      energyRegenEffPct: relicEval.energyRegenEffPct,
+      shieldStrengthPct: relicEval.shieldStrengthPct,
+      multiHitDmgPct: relicEval.multiHitDmgPct,
+      healEffPct: relicEval.healEffPct,
+      regenEffPct: relicEval.regenEffPct,
+      debuffedDmgPct: relicEval.debuffedDmgPct,
+      lifestealPct: relicEval.lifestealPct,
+      bonusApChancePct: relicEval.bonusApChancePct,
+      spdDiffDmgPct: relicEval.spdDiffDmgPct,
+      effectResPct: relicEval.effectResPct,
+      defPenPct: relicEval.defPenPct,
+      burnDmgPct: relicEval.burnDmgPct,
+      followUpDmgPct: relicEval.followUpDmgPct,
+      bossDmgCutPct: relicEval.bossDmgCutPct,
+    },
+    activeFourPieceSetIds: relicEval.activeFourPieceSetIds,
     activeSets: relicEval.activeSets,
     activeForm: (isFinalForm ? 'FINAL' : 'BASE') as 'BASE' | 'FINAL',
     formDef,
@@ -856,6 +875,77 @@ export function rollGachaPull(
       starglitterGained,
       pityOutcome,
     });
+  }
+
+  // New-player tutorial guarantee on Standard banner: at least 1 standard SSR DPS rider
+  const isTutorialStandardGuarantee =
+    save.tutorialStep === 'NEED_SUMMON' && bannerId === 'STANDARD' && count >= 10;
+  if (
+    isTutorialStandardGuarantee &&
+    !results.some((r) => r.char.rarity === 'SSR' && r.char.role === 'DPS')
+  ) {
+    const ssrDpsPool = CHARACTERS.filter(
+      (c) => c.rarity === 'SSR' && c.role === 'DPS' && !c.isLimited && !c.secretExclusive
+    );
+    if (ssrDpsPool.length > 0) {
+      let replaceIdx = -1;
+      for (let idx = results.length - 1; idx >= 0; idx -= 1) {
+        if (results[idx].char.rarity === 'R') {
+          replaceIdx = idx;
+          break;
+        }
+      }
+      if (replaceIdx === -1) {
+        for (let idx = results.length - 1; idx >= 0; idx -= 1) {
+          if (results[idx].char.rarity === 'SR') {
+            replaceIdx = idx;
+            break;
+          }
+        }
+      }
+      if (replaceIdx === -1) {
+        for (let idx = results.length - 1; idx >= 0; idx -= 1) {
+          if (results[idx].char.rarity !== 'UR') {
+            replaceIdx = idx;
+            break;
+          }
+        }
+      }
+      if (replaceIdx === -1) {
+        replaceIdx = results.length - 1;
+      }
+
+      const guaranteedChar = ssrDpsPool[Math.floor(Math.random() * ssrDpsPool.length)];
+      const prevEntry = results[replaceIdx];
+      const alreadyInResults = results.some(
+        (r, idx) => idx !== replaceIdx && r.char.id === guaranteedChar.id
+      );
+      const isNew = !alreadyInResults && !Object.values(save.heroes).some(
+        (h) => h.unlocked && h.charId === guaranteedChar.id
+      );
+      const shardsGained = isNew ? 0 : shardsForDuplicate(guaranteedChar.rarity);
+      const starglitterGained = starglitterForPull(guaranteedChar.rarity, isNew);
+
+      totalStarglitterGained = totalStarglitterGained - prevEntry.starglitterGained + starglitterGained;
+      results[replaceIdx] = {
+        char: guaranteedChar,
+        isNew,
+        shardsGained,
+        starglitterGained,
+        pityOutcome: 'GUARANTEED',
+      };
+      historyEntries[replaceIdx] = {
+        ...historyEntries[replaceIdx],
+        charId: guaranteedChar.id,
+        charName: guaranteedChar.name,
+        rarity: guaranteedChar.rarity,
+        isNew,
+        shardsGained,
+        starglitterGained,
+        pityOutcome: 'GUARANTEED',
+      };
+      pity4 = 0;
+    }
   }
 
   return {

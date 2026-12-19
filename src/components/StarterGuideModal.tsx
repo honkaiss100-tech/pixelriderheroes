@@ -36,7 +36,12 @@ export function getRookieRoadmap(save: PlayerSaveState): {
   allDone: boolean;
 } {
   const unlockedCount = Object.values(save.heroes).filter((h) => h.unlocked).length;
-  const hasTeam = save.teamIds.some(Boolean);
+  const requiredTeamCount = Math.min(3, unlockedCount);
+  const currentTeamCount = save.teamIds.filter(Boolean).length;
+  const hasTeam =
+    unlockedCount > 0 &&
+    currentTeamCount >= requiredTeamCount &&
+    save.tutorialStep !== 'NEED_TEAM';
   const hasWonBattle = save.totalBattlesWon > 0 || save.infiniteBestFloor >= 1;
   const hasUpgradedHero =
     Object.values(save.heroes).some((h) => h.unlocked && (h.level > 1 || h.evolution > 0 || h.skillLevel > 1)) ||
@@ -48,17 +53,17 @@ export function getRookieRoadmap(save: PlayerSaveState): {
     {
       id: 'summon',
       stepNumber: 1,
-      title: 'อัญเชิญไรเดอร์กลุ่มแรก',
-      detail: 'ใช้ Gems เริ่มต้น 1,800 เม็ด กดสุ่ม Wish ×10 เพื่อรับตัวละครชุดแรกฟรี',
-      ctaLabel: 'ไปหน้า SUMMON',
+      title: 'อัญเชิญที่ตู้ Standard (การันตี SSR DPS)',
+      detail: 'ใช้ Gems เริ่มต้น 1,800 เม็ด กดสุ่มอธิษฐาน ×10 ที่ตู้อธิษฐานถาวร การันตีได้ไรเดอร์ SSR สาย DPS อย่างน้อย 1 ตัว!',
+      ctaLabel: 'ไปตู้ STANDARD',
       targetPanel: 'SUMMON',
-      done: unlockedCount > 0,
+      done: unlockedCount > 0 && save.tutorialStep !== 'NEED_SUMMON',
     },
     {
       id: 'team',
       stepNumber: 2,
-      title: 'จัดทีมลงสนาม (สูงสุด 3 คน)',
-      detail: 'เลือกไรเดอร์ที่สุ่มได้เข้าทีม หรือกดปุ่ม Auto-Form Best เพื่อจัดทีมแกร่งสุดทันที',
+      title: 'จัดทีมลงสนามให้ครบ 3 คน',
+      detail: 'เลือกไรเดอร์ใส่ตำแหน่ง VANGUARD / CENTER / REAR ลองปรับสลับตำแหน่งได้ตามใจ แล้วกด ENTER COMBAT เพื่อเริ่มสู้',
       ctaLabel: 'ไปหน้า TEAM',
       targetPanel: 'TEAM',
       done: hasTeam,
@@ -121,6 +126,8 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
 
   const roadmap = getRookieRoadmap(save);
   const pct = Math.round((roadmap.completedCount / roadmap.steps.length) * 100);
+  const isMandatoryTutorial =
+    save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM';
 
   return (
     <div className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
@@ -255,19 +262,23 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
                       {!step.done && (
                         <button
                           type="button"
+                          disabled={isMandatoryTutorial && !isCurrent}
                           onClick={() => {
+                            if (isMandatoryTutorial && !isCurrent) return;
                             soundFx.tap();
                             onClose();
                             onNavigate(step.targetPanel);
                           }}
-                          className={`min-h-[36px] px-3 py-1.5 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap ${
-                            isCurrent
-                              ? 'bg-amber-400 hover:bg-amber-300 text-[#090B14]'
-                              : 'bg-[#1D2542] hover:bg-[#273259] text-slate-200'
+                          className={`min-h-[36px] px-3 py-1.5 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap ${
+                            isMandatoryTutorial && !isCurrent
+                              ? 'bg-[#121626] text-slate-500 opacity-45 cursor-not-allowed'
+                              : isCurrent
+                                ? 'bg-amber-400 hover:bg-amber-300 text-[#090B14] cursor-pointer'
+                                : 'bg-[#1D2542] hover:bg-[#273259] text-slate-200 cursor-pointer'
                           }`}
                         >
-                          <span>{step.ctaLabel}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <span>{isMandatoryTutorial && !isCurrent ? 'ล็อกอยู่' : step.ctaLabel}</span>
+                          {(!isMandatoryTutorial || isCurrent) && <ArrowRight className="w-3.5 h-3.5" />}
                         </button>
                       )}
                     </div>

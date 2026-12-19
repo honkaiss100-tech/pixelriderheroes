@@ -32,7 +32,17 @@ export type RelicSetId =
   | 'build-pandora'
   | 'zio-chronicle'
   | 'geats-desire'
-  | 'evolto-blackhole';
+  | 'evolto-blackhole'
+  | 'hypermuteki-golden'
+  | 'mao-crystal'
+  | 'zeroone-rising'
+  | 'myth-chronicle'
+  | 'zeztz-dream'
+  | 'rid-breaker'
+  | 'saber-rekka'
+  | 'revi-vistamp'
+  | 'gavv-gochizo'
+  | 'gotchard-alchemy';
 
 export type RelicStatKey =
   | 'HP'
@@ -59,11 +69,29 @@ export interface RelicSetBonusStats {
   critRatePct?: number;
   critDmgPct?: number;
   startEnergy?: number;
+  // Balanced 2-piece stats (Anti-Powercreep Guide)
+  basicEnergyGainPct?: number;
+  counterDmgPct?: number;
+  energyRegenEffPct?: number;
+  shieldStrengthPct?: number;
+  multiHitDmgPct?: number;
+  healEffPct?: number;
+  regenEffPct?: number;
+  debuffedDmgPct?: number;
+  lifestealPct?: number;
+  bonusApChancePct?: number;
+  spdDiffDmgPct?: number;
+  effectResPct?: number;
+  defPenPct?: number;
+  burnDmgPct?: number;
+  followUpDmgPct?: number;
+  bossDmgCutPct?: number;
 }
 
 export interface RelicSetDefinition {
   id: RelicSetId;
   codexNumber?: number;
+  tierRarity?: Rarity;
   name: string;
   riderSeries: string;
   weaponSummary?: string;

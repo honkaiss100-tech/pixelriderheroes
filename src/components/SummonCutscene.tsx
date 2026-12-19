@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FastForward, Star, Users, X } from 'lucide-react';
 import { PlayerSaveState, Rarity, TutorialStep } from '../types/game';
 import { WishResultItem } from '../utils/gameLogic';
@@ -338,21 +338,32 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
   onGoToTeam,
   onClose,
 }) => {
-  const [phase, setPhase] = useState<SummonPhase>(initialPhase);
-  const [revealedCount, setRevealedCount] = useState<number>(
+  const [prevResults, setPrevResults] = useState(results);
+  const [prevInitialPhase, setPrevInitialPhase] = useState(initialPhase);
+  const [phaseState, setPhase] = useState<SummonPhase>(initialPhase);
+  const [revealedCountState, setRevealedCount] = useState<number>(
     initialPhase === 'RESULT' ? results.length : results.length === 1 ? 1 : 0
   );
-  const [inspectedItem, setInspectedItem] = useState<WishResultItem | null>(null);
-  const prevResultsRef = useRef(results);
+  const [inspectedItemState, setInspectedItem] = useState<WishResultItem | null>(null);
 
-  useEffect(() => {
-    if (prevResultsRef.current !== results) {
-      prevResultsRef.current = results;
-      setInspectedItem(null);
-      setRevealedCount(initialPhase === 'RESULT' ? results.length : results.length === 1 ? 1 : 0);
-      setPhase(initialPhase);
-    }
-  }, [results, initialPhase]);
+  const needsReset = prevResults !== results || prevInitialPhase !== initialPhase;
+  if (needsReset) {
+    setPrevResults(results);
+    setPrevInitialPhase(initialPhase);
+    setInspectedItem(null);
+    setRevealedCount(initialPhase === 'RESULT' ? results.length : results.length === 1 ? 1 : 0);
+    setPhase(initialPhase);
+  }
+
+  const phase: SummonPhase = needsReset ? initialPhase : phaseState;
+  const revealedCount = needsReset
+    ? initialPhase === 'RESULT'
+      ? results.length
+      : results.length === 1
+        ? 1
+        : 0
+    : revealedCountState;
+  const inspectedItem = needsReset ? null : inspectedItemState;
 
   const spotlightItem = useMemo(() => {
     return results.reduce<WishResultItem>((best, item) => {
@@ -382,6 +393,7 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
   }, []);
 
   useEffect(() => {
+    if (needsReset) return;
     if (phase === 'RESULT') {
       if (isHighRarity || isSinglePull) {
         soundFx.gachaConfettiBurst(highestRarity);
@@ -411,15 +423,15 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
       else if (phase === 'SILHOUETTE') setPhase('FLIP');
       else if (phase === 'FLIP') {
         setPhase('RESULT');
-        setRevealedCount(isSinglePull ? 1 : 1);
+        setRevealedCount(1);
       }
     }, PHASE_DURATION_MS[phase]);
 
     return () => window.clearTimeout(timer);
-  }, [phase, highestRarity, isHighRarity, isSinglePull]);
+  }, [needsReset, phase, highestRarity, isHighRarity, isSinglePull]);
 
   useEffect(() => {
-    if (phase !== 'RESULT' || isSinglePull) return;
+    if (needsReset || phase !== 'RESULT' || isSinglePull) return;
     if (revealedCount >= results.length) return;
     const timer = window.setTimeout(() => {
       const next = results[revealedCount];
@@ -429,7 +441,7 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
       setRevealedCount((c) => Math.min(results.length, c + 1));
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [phase, isSinglePull, revealedCount, results]);
+  }, [needsReset, phase, isSinglePull, revealedCount, results]);
 
   const handleSkip = () => {
     if (phase !== 'RESULT') {
@@ -594,7 +606,7 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
               <FastForward className="w-3.5 h-3.5" />
               <span>ข้าม</span>
             </button>
-          ) : (
+          ) : tutorialStep === 'NEED_TEAM' && onGoToTeam ? null : (
             <button
               type="button"
               onClick={() => {
@@ -992,7 +1004,7 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
               </button>
             ) : (
               <>
-                {tutorialStep === 'NEED_TEAM' && onGoToTeam && (
+                {tutorialStep === 'NEED_TEAM' && onGoToTeam ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -1000,42 +1012,44 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
                       onClose();
                       onGoToTeam();
                     }}
-                    className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 bg-emerald-500 hover:bg-emerald-400 text-[#090A0F] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[42px] sm:min-h-[46px] px-6 bg-emerald-500 hover:bg-emerald-400 text-[#090A0F] font-black text-xs sm:text-sm pixel-btn inline-flex items-center gap-2 cursor-pointer ring-4 ring-emerald-200 animate-pulse shadow-[0_0_24px_rgba(16,185,129,0.5)]"
                   >
                     <Users className="w-4 h-4" />
-                    <span>ไปจัดทีมต่อสู้</span>
+                    <span>ไปจัดทีมต่อสู้ (ขั้นตอน 2/2) →</span>
                   </button>
-                )}
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.tap();
+                        onClose();
+                      }}
+                      className="min-h-[40px] sm:min-h-[44px] min-w-[116px] sm:min-w-[140px] px-5 bg-gradient-to-b from-[#FDE68A] via-[#F59E0B] to-[#D97706] hover:brightness-105 text-[#1C1404] font-black text-xs sm:text-sm pixel-btn cursor-pointer"
+                    >
+                      ยืนยัน
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFx.tap();
-                    onClose();
-                  }}
-                  className="min-h-[40px] sm:min-h-[44px] min-w-[116px] sm:min-w-[140px] px-5 bg-gradient-to-b from-[#FDE68A] via-[#F59E0B] to-[#D97706] hover:brightness-105 text-[#1C1404] font-black text-xs sm:text-sm pixel-btn cursor-pointer"
-                >
-                  ยืนยัน
-                </button>
-
-                {onWishAgain && (
-                  <button
-                    type="button"
-                    disabled={!canWishAgain}
-                    onClick={() => {
-                      soundFx.tap();
-                      onWishAgain();
-                    }}
-                    className="min-h-[40px] sm:min-h-[44px] min-w-[140px] sm:min-w-[172px] px-4 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <span>อธิษฐานอีกครั้ง ×{results.length}</span>
-                    {wishAgainCostLabel && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-sky-800">
-                        <ItemIcon id={wishAgainUseTicket ? 'summonTicket' : 'gem'} size={14} />
-                        <span>{wishAgainCostLabel}</span>
-                      </span>
+                    {onWishAgain && (
+                      <button
+                        type="button"
+                        disabled={!canWishAgain}
+                        onClick={() => {
+                          soundFx.tap();
+                          onWishAgain();
+                        }}
+                        className="min-h-[40px] sm:min-h-[44px] min-w-[140px] sm:min-w-[172px] px-4 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] font-bold text-xs sm:text-sm pixel-btn inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>อธิษฐานอีกครั้ง ×{results.length}</span>
+                        {wishAgainCostLabel && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-sky-800">
+                            <ItemIcon id={wishAgainUseTicket ? 'summonTicket' : 'gem'} size={14} />
+                            <span>{wishAgainCostLabel}</span>
+                          </span>
+                        )}
+                      </button>
                     )}
-                  </button>
+                  </>
                 )}
               </>
             )}

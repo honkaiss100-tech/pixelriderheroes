@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { History, ShieldCheck, Sparkles, Ticket, X } from 'lucide-react';
+import { History, Lock, ShieldCheck, Sparkles, Ticket, X } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { MYTHIC_EVENT_ASSETS } from '../data/mythicEventData';
 import {
@@ -45,14 +45,18 @@ export const SummonView: React.FC<SummonViewProps> = ({
   onExchangeStarglitter,
   onGoToTeam,
 }) => {
-  const [bannerId, setBannerId] = useState<WishBannerId>(initialBannerId);
+  const isTutorialSummon = tutorialStep === 'NEED_SUMMON';
+  const [bannerId, setBannerId] = useState<WishBannerId>(
+    isTutorialSummon ? 'STANDARD' : initialBannerId
+  );
   const [lastResults, setLastResults] = useState<WishResultItem[] | null>(null);
   const [cutscenePhase, setCutscenePhase] = useState<SummonPhase | null>(null);
   const [lastPullCount, setLastPullCount] = useState<1 | 10>(10);
+  const [pullSequence, setPullSequence] = useState<number>(0);
 
   useEffect(() => {
-    setBannerId(initialBannerId);
-  }, [initialBannerId]);
+    setBannerId(isTutorialSummon ? 'STANDARD' : initialBannerId);
+  }, [initialBannerId, isTutorialSummon]);
 
   const banner = WISH_BANNERS[bannerId] || WISH_BANNERS.MYTHIC;
   const isEventBanner = banner.type === 'EVENT';
@@ -90,11 +94,14 @@ export const SummonView: React.FC<SummonViewProps> = ({
   };
 
   const handleWish = (count: 1 | 10) => {
+    if (isTutorialSummon && count !== 10) return;
     if (!canPull(count)) return;
-    const pulled = onSummon(count, bannerId);
+    const effectiveBannerId: WishBannerId = isTutorialSummon ? 'STANDARD' : bannerId;
+    const pulled = onSummon(count, effectiveBannerId);
     if (!pulled) return;
     setLastPullCount(count);
     setLastResults(pulled);
+    setPullSequence((seq) => seq + 1);
     setCutscenePhase('VORTEX');
   };
 
@@ -146,17 +153,22 @@ export const SummonView: React.FC<SummonViewProps> = ({
         >
           {bannerOptions.map((opt) => {
             const active = bannerId === opt.id;
+            const lockedByTutorial = isTutorialSummon && opt.id !== 'STANDARD';
             return (
               <button
                 key={opt.id}
+                disabled={lockedByTutorial}
                 onClick={() => {
+                  if (lockedByTutorial) return;
                   soundFx.tap();
                   setBannerId(opt.id);
                 }}
-                className={`summon-banner-btn relative shrink-0 w-full px-2.5 py-2 flex items-center gap-2.5 text-left transition-all cursor-pointer border-2 ${
-                  active
-                    ? 'bg-[#EDE5D4] text-[#222634] border-amber-300 shadow-[0_0_20px_rgba(250,204,21,0.35)] translate-x-1'
-                    : 'bg-[#10162B]/80 hover:bg-[#192242]/90 text-slate-200 border-white/15 hover:border-amber-300/50'
+                className={`summon-banner-btn relative shrink-0 w-full px-2.5 py-2 flex items-center gap-2.5 text-left transition-all border-2 ${
+                  lockedByTutorial
+                    ? 'bg-[#0B0F1E]/70 text-slate-500 border-white/10 opacity-40 cursor-not-allowed'
+                    : active
+                      ? 'bg-[#EDE5D4] text-[#222634] border-amber-300 shadow-[0_0_20px_rgba(250,204,21,0.35)] translate-x-1 cursor-pointer'
+                      : 'bg-[#10162B]/80 hover:bg-[#192242]/90 text-slate-200 border-white/15 hover:border-amber-300/50 cursor-pointer'
                 }`}
               >
                 <div
@@ -174,11 +186,17 @@ export const SummonView: React.FC<SummonViewProps> = ({
                   </div>
                   <div className="text-[11px] sm:text-xs font-bold truncate">{opt.title}</div>
                 </div>
-                {opt.badge && (
+                {lockedByTutorial ? (
+                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                ) : isTutorialSummon && opt.id === 'STANDARD' ? (
+                  <span className="px-1 py-0.5 bg-amber-400 text-[#090B14] font-mono text-[8px] font-bold leading-none shrink-0">
+                    สอน
+                  </span>
+                ) : opt.badge ? (
                   <span className="px-1 py-0.5 bg-rose-600 text-white font-mono text-[8px] sm:text-[8.5px] font-bold leading-none shrink-0">
                     {opt.badge}
                   </span>
-                )}
+                ) : null}
               </button>
             );
           })}
@@ -187,26 +205,26 @@ export const SummonView: React.FC<SummonViewProps> = ({
         {/* CENTER WISH STAGE: Celestial Card Backdrop */}
         <section className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto pr-0.5">
           {/* Tutorial Prompt when player has 0 heroes */}
-          {tutorialStep === 'NEED_SUMMON' && (
-            <div className="bg-gradient-to-r from-amber-950/90 via-[#1E1A3B]/95 to-amber-950/90 border-2 border-amber-400 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          {isTutorialSummon && (
+            <div className="bg-gradient-to-r from-amber-950/95 via-[#1E1A3B]/95 to-amber-950/95 border-2 border-amber-400 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-[0_0_24px_rgba(251,191,36,0.28)]">
               <div className="space-y-0.5">
                 <div
                   className="text-xs sm:text-sm font-bold text-amber-300 tracking-wide"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  TUTORIAL STEP 1/2 · GENSHIN WISH SYSTEM
+                  TUTORIAL 1/2 · ตู้อธิษฐานถาวร (STANDARD)
                 </div>
                 <p className="text-xs text-slate-200">
-                  ใช้ Gems เริ่มต้น <strong className="text-amber-300 font-mono">1,800 GEM</strong> กด{' '}
-                  <strong className="text-white">Wish ×10</strong> การันตี 4★ (SR/SSR) ทันที!
+                  กด <strong className="text-white">อธิษฐาน ×10</strong> ที่ตู้ Standard นี้ —{' '}
+                  <strong className="text-amber-300">การันตีตัวละคร SSR สาย DPS อย่างน้อย 1 ตัว!</strong>
                 </p>
               </div>
               <button
                 disabled={!canPull(10)}
                 onClick={() => handleWish(10)}
-                className="min-h-[40px] px-4 py-2 bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-[#090A0F] font-bold text-xs pixel-btn cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] px-4 py-2 bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-[#090A0F] font-bold text-xs pixel-btn cursor-pointer whitespace-nowrap animate-pulse"
               >
-                อธิษฐาน ×10 ทันที (1,600 GEM)
+                อธิษฐาน ×10 เลย (1,600 GEM)
               </button>
             </div>
           )}
@@ -409,39 +427,44 @@ export const SummonView: React.FC<SummonViewProps> = ({
         {/* Left: Shop / Details / History / Last Results */}
         <div className="summon-utility-row flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
-            disabled={save.starglitter < 5}
+            disabled={isTutorialSummon || save.starglitter < 5}
             onClick={() => {
+              if (isTutorialSummon) return;
               soundFx.buff();
               onExchangeStarglitter();
             }}
             title="Masterless Starglitter: แลก 5 ✦ เป็น 160 Gems"
-            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-65 text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
           >
             ร้านค้า · ✦ {save.starglitter} {save.starglitter >= 5 ? '(5✦→160)' : ''}
           </button>
 
           <button
+            disabled={isTutorialSummon}
             onClick={() => {
+              if (isTutorialSummon) return;
               soundFx.tap();
               setShowDetailsModal(true);
             }}
-            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn cursor-pointer"
           >
             รายละเอียด &amp; เรทสุ่ม
           </button>
 
           <button
+            disabled={isTutorialSummon}
             onClick={() => {
+              if (isTutorialSummon) return;
               soundFx.tap();
               setShowHistoryModal(true);
             }}
-            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
+            className="summon-utility-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-3 bg-[#EDE5D4] hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#222634] font-bold text-[11px] sm:text-xs pixel-btn inline-flex items-center gap-1.5 cursor-pointer"
           >
             <History className="w-3.5 h-3.5" />
             <span>ประวัติ ({save.summonHistory.length})</span>
           </button>
 
-          {lastResults && cutscenePhase === null && (
+          {lastResults && cutscenePhase === null && !isTutorialSummon && (
             <button
               onClick={() => {
                 soundFx.tap();
@@ -457,11 +480,14 @@ export const SummonView: React.FC<SummonViewProps> = ({
         {/* Right: Genshin Cream-Gold Wish x1 & Wish x10 */}
         <div className="flex items-center gap-2 sm:gap-2.5 ml-auto shrink-0">
           <button
-            disabled={!canPull(1)}
+            disabled={isTutorialSummon || !canPull(1)}
             onClick={() => handleWish(1)}
-            className="summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[116px] sm:min-w-[144px] px-3 sm:px-4 py-1 bg-[#EDE5D4] hover:bg-white disabled:opacity-45 text-[#222634] pixel-btn flex flex-col items-center justify-center cursor-pointer"
+            className="summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[116px] sm:min-w-[144px] px-3 sm:px-4 py-1 bg-[#EDE5D4] hover:bg-white disabled:opacity-35 disabled:cursor-not-allowed text-[#222634] pixel-btn flex flex-col items-center justify-center cursor-pointer"
           >
-            <span className="text-[11px] sm:text-sm font-bold leading-tight">อธิษฐาน ×1</span>
+            <span className="text-[11px] sm:text-sm font-bold leading-tight inline-flex items-center gap-1">
+              {isTutorialSummon && <Lock className="w-3 h-3" />}
+              <span>อธิษฐาน ×1</span>
+            </span>
             <span className="text-[10px] sm:text-[11px] font-mono font-bold text-sky-700 tabular-nums inline-flex items-center gap-1">
               <ItemIcon id={isMythicBanner && mythicTickets >= 1 ? 'summonTicket' : 'gem'} size={15} />
               <span>{isMythicBanner && mythicTickets >= 1 ? '× 1 ตั๋ว' : '× 160 GEM'}</span>
@@ -472,7 +498,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
             disabled={!canPull(10)}
             onClick={() => handleWish(10)}
             className={`summon-wish-btn min-h-[38px] sm:min-h-[44px] min-w-[130px] sm:min-w-[162px] px-3 sm:px-4 py-1 bg-gradient-to-b from-[#FFF6D6] via-[#F6DF9B] to-[#E6C265] hover:brightness-105 disabled:opacity-45 text-[#1F2330] pixel-btn flex flex-col items-center justify-center cursor-pointer ${
-              tutorialStep === 'NEED_SUMMON' ? 'ring-2 ring-yellow-200 animate-pulse' : ''
+              isTutorialSummon ? 'ring-4 ring-yellow-200 animate-pulse shadow-[0_0_24px_rgba(250,204,21,0.55)]' : ''
             }`}
           >
             <span className="text-[11px] sm:text-sm font-black leading-tight inline-flex items-center gap-1">
@@ -594,6 +620,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
       {/* NEW 6-STAGE CINEMATIC SUMMON CUTSCENE */}
       {cutscenePhase && lastResults && (
         <SummonCutscene
+          key={`summon-seq-${pullSequence}`}
           results={lastResults}
           save={save}
           initialPhase={cutscenePhase}

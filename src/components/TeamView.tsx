@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Check, Flame, Layers, RefreshCw, Shield, Swords, Trash2, Users } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
-import { PlayerSaveState, RiderFormMode } from '../types/game';
+import { PlayerSaveState, RiderFormMode, TutorialStep } from '../types/game';
 import { computeHeroStats, computeTeamPower, RARITY_COLORS } from '../utils/gameLogic';
 import { getConflictingTeamHeroId } from '../utils/mutekiUnlock';
 import { soundFx } from '../utils/soundFx';
@@ -12,6 +12,7 @@ import { RoleBadge, RoleIcon } from './RoleBadge';
 
 interface TeamViewProps {
   save: PlayerSaveState;
+  tutorialStep?: TutorialStep;
   onUpdateTeam: (nextTeam: (string | null)[]) => void;
   onStartBattle: () => void;
 }
@@ -22,13 +23,21 @@ const SLOT_LABELS = [
   { code: '03', name: 'REAR', desc: 'แนวหลัง · ซัพพอร์ต & ฟื้นฟูทีม' },
 ];
 
-export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartBattle }) => {
+export const TeamView: React.FC<TeamViewProps> = ({
+  save,
+  tutorialStep,
+  onUpdateTeam,
+  onStartBattle,
+}) => {
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
   const [teamNotice, setTeamNotice] = useState<string | null>(null);
 
   const unlockedChars = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked);
   const teamPower = computeTeamPower(save);
   const activeCount = save.teamIds.filter(Boolean).length;
+  const isTutorialTeam = tutorialStep === 'NEED_TEAM';
+  const requiredTeamCount = Math.min(3, unlockedChars.length);
+  const isTutorialTeamReady = !isTutorialTeam || activeCount >= requiredTeamCount;
 
   const activeChars = save.teamIds
     .map((id) => (id ? CHARACTER_MAP[id] : null))
@@ -50,6 +59,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
     const conflictId = getConflictingTeamHeroId(charId);
     const conflictIdx = conflictId ? next.indexOf(conflictId) : -1;
 
+    const wasSlotEmpty = !next[selectedSlot];
     if (existingIdx !== -1 && existingIdx !== selectedSlot) {
       const prevInTarget = next[selectedSlot];
       next[existingIdx] = prevInTarget;
@@ -64,6 +74,14 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
       }
     }
     onUpdateTeam(next);
+
+    // During tutorial, smoothly advance selection to the next empty slot after placing a rider
+    if (isTutorialTeam && wasSlotEmpty && next[selectedSlot]) {
+      const nextEmptyIdx = next.findIndex((id, idx) => idx !== selectedSlot && !id);
+      if (nextEmptyIdx !== -1) {
+        setSelectedSlot(nextEmptyIdx);
+      }
+    }
   };
 
   const handleAutoBestTeam = () => {
@@ -86,6 +104,46 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
 
   return (
     <div className="team-root space-y-3 sm:space-y-4">
+      {isTutorialTeam && (
+        <section
+          className={`border-2 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 ${
+            isTutorialTeamReady
+              ? 'bg-emerald-950/90 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.28)]'
+              : 'bg-gradient-to-r from-amber-950/95 via-[#1C1936]/95 to-amber-950/95 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+          }`}
+        >
+          <div className="space-y-0.5 min-w-0">
+            <div
+              className={`text-xs sm:text-sm font-bold tracking-wide ${
+                isTutorialTeamReady ? 'text-emerald-300' : 'text-amber-300'
+              }`}
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {isTutorialTeamReady
+                ? `TUTORIAL 2/2 · ทีมครบแล้ว (${activeCount}/${requiredTeamCount})`
+                : `TUTORIAL 2/2 · จัดทีมต่อสู้ (${activeCount}/${requiredTeamCount})`}
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-200 leading-relaxed">
+              {isTutorialTeamReady ? (
+                <>
+                  ลองสลับปรับตำแหน่ง VANGUARD / CENTER / REAR ได้ตามต้องการ เมื่อพร้อมแล้วกดปุ่ม{' '}
+                  <strong className="text-amber-300">ENTER COMBAT</strong> ด้านขวาเพื่อออกรบ!
+                </>
+              ) : (
+                <>
+                  เลือกไรเดอร์ด้านล่างใส่ลงช่อง{' '}
+                  <strong className="text-amber-300">{SLOT_LABELS[selectedSlot].name} (Slot {selectedSlot + 1})</strong>{' '}
+                  ให้ครบ <strong className="text-white">{requiredTeamCount} ตัว</strong> (แนะนำใส่ไรเดอร์ SSR สาย DPS เป็นตัวทำดาเมจหลัก)
+                </>
+              )}
+            </p>
+          </div>
+          <span className="font-mono text-xs font-bold px-2.5 py-1 bg-[#090C14]/85 border border-white/15 text-amber-200 shrink-0 tabular-nums">
+            {activeCount}/{requiredTeamCount} คน
+          </span>
+        </section>
+      )}
+
       {/* HSR PARTY SETUP HEADER + ACTION BAR */}
       <section className="team-setup-section bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-[#232B45] pb-2 sm:pb-3">
@@ -125,15 +183,24 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
             </button>
 
             <button
-              disabled={activeCount === 0}
+              disabled={activeCount === 0 || (isTutorialTeam && !isTutorialTeamReady)}
               onClick={() => {
+                if (activeCount === 0 || (isTutorialTeam && !isTutorialTeamReady)) return;
                 soundFx.tap();
                 onStartBattle();
               }}
-              className="team-action-btn min-h-[40px] px-5 py-1.5 text-xs font-bold bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-45 text-[#090B14] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className={`team-action-btn min-h-[40px] px-5 py-1.5 text-xs font-bold bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-40 disabled:cursor-not-allowed text-[#090B14] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                isTutorialTeam && isTutorialTeamReady
+                  ? 'ring-4 ring-amber-200 animate-pulse shadow-[0_0_24px_rgba(250,204,21,0.55)]'
+                  : ''
+              }`}
             >
               <Swords className="w-4 h-4" />
-              <span>ENTER COMBAT</span>
+              <span>
+                {isTutorialTeam && !isTutorialTeamReady
+                  ? `จัดทีมให้ครบ (${activeCount}/${requiredTeamCount})`
+                  : 'ENTER COMBAT'}
+              </span>
             </button>
           </div>
         </div>
@@ -323,6 +390,13 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
               const hasConflictInTeam = Boolean(conflictId && save.teamIds.includes(conflictId));
               const rc = RARITY_COLORS[char.rarity];
 
+              const isRecommendedDps =
+                isTutorialTeam &&
+                inSlotIdx === -1 &&
+                char.rarity === 'SSR' &&
+                char.role === 'DPS' &&
+                activeCount < requiredTeamCount;
+
               return (
                 <button
                   key={char.id}
@@ -330,7 +404,9 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                   className={`p-2.5 border text-left transition-all cursor-pointer flex flex-col items-center ${
                     inSlotIdx !== -1
                       ? 'border-[#FDE68A] bg-[#1C233D] ring-1 ring-[#D9B675]/60'
-                      : `${rc.border} bg-[#0F1322] hover:bg-[#171E35]`
+                      : isRecommendedDps
+                        ? 'border-amber-300 bg-[#221E33] ring-2 ring-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.3)]'
+                        : `${rc.border} bg-[#0F1322] hover:bg-[#171E35]`
                   }`}
                 >
                   <div className="w-full flex items-center justify-between text-[10px]">
@@ -340,6 +416,10 @@ export const TeamView: React.FC<TeamViewProps> = ({ save, onUpdateTeam, onStartB
                     {inSlotIdx !== -1 ? (
                       <span className="font-mono font-bold text-[#FDE68A] inline-flex items-center gap-0.5">
                         <Check className="w-3 h-3" /> S{inSlotIdx + 1}
+                      </span>
+                    ) : isRecommendedDps ? (
+                      <span className="px-1 bg-amber-400 text-[#090B14] font-mono text-[8.5px] font-bold">
+                        แนะนำ
                       </span>
                     ) : hasConflictInTeam ? (
                       <span className="font-mono text-[9px] text-amber-300">

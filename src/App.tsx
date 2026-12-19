@@ -18,6 +18,7 @@ import { MythicEventView } from './components/MythicEventView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OnlineLeaderboardModal } from './components/OnlineLeaderboardModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { PixelSprite } from './components/PixelSprite';
 import { RedeemCodeModal } from './components/RedeemCodeModal';
 import { RiderGemFarmingModal } from './components/RiderGemFarmingModal';
 import { SceneTransition, SceneTransitionConfig, SceneTransitionVariant } from './components/SceneTransition';
@@ -233,7 +234,9 @@ export default function App() {
   useKeepScreenAwake(true);
   const [activePanel, setActivePanel] = useState<GamePanel>('BATTLE');
   const [initialModeView, setInitialModeView] = useState<GameModeId | 'OVERVIEW'>('OVERVIEW');
-  const [initialSummonBanner, setInitialSummonBanner] = useState<WishBannerId>('MYTHIC');
+  const [initialSummonBanner, setInitialSummonBanner] = useState<WishBannerId>(() =>
+    save.tutorialStep === 'NEED_SUMMON' ? 'STANDARD' : 'MYTHIC'
+  );
   const [activeModeBattle, setActiveModeBattle] = useState<ModeBattleConfig | null>(null);
   const [showMoreModal, setShowMoreModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -377,6 +380,14 @@ export default function App() {
   const modeTut = save.modeTutorials;
   const isModeAlertOpen = Boolean(modeTut?.activeMode && modeTut.phase === 'ALERT_UNLOCK');
   const isModeGuideLocked = Boolean(modeTut?.activeMode && modeTut.phase === 'GUIDE_INSIDE');
+  const isRookieSummonLocked = save.tutorialStep === 'NEED_SUMMON';
+  const isRookieTeamLocked = save.tutorialStep === 'NEED_TEAM';
+  const isRookieTutorialLocked = isRookieSummonLocked || isRookieTeamLocked;
+  const rookieAllowedPanel: GamePanel | null = isRookieSummonLocked
+    ? 'SUMMON'
+    : isRookieTeamLocked
+      ? 'TEAM'
+      : null;
 
   // Offline patrol catch-up once per account load
   useEffect(() => {
@@ -693,8 +704,10 @@ export default function App() {
   }, [save, authReady, authSession.mode, authSession.uid, authSession.emailVerified]);
 
   // Auto-trigger forced tutorial the moment Commander Level reaches a locked mode requirement
+  // Wait until the player completes the rookie tutorial AND finishes at least one battle so they aren't interrupted during team setup.
   useEffect(() => {
     if (screen !== 'GAME' || save.tutorialStep !== 'DONE' || activeModeBattle !== null) return;
+    if (save.totalBattlesWon === 0 && (save.infiniteBestFloor || 0) === 0) return;
     if (modeTut?.activeMode) return;
     const completed = modeTut?.completedModes || [];
     const nextUnlock = MODE_UNLOCKS.find(
@@ -743,8 +756,12 @@ export default function App() {
   const handleOpenPanel = (panel: GamePanel) => {
     if (isModeAlertOpen) return;
     if (isModeGuideLocked && panel !== 'MODES') return;
+    if (isRookieTutorialLocked && rookieAllowedPanel && panel !== rookieAllowedPanel) return;
     soundFx.tap();
     setShowMoreModal(false);
+    if (panel === 'SUMMON' && isRookieSummonLocked) {
+      setInitialSummonBanner('STANDARD');
+    }
     if (panel === 'BATTLE' && activePanel === 'BATTLE') {
       setShowInfiniteDetails((v) => !v);
       return;
@@ -1413,7 +1430,7 @@ export default function App() {
         heroes: nextHeroes,
         mythicEvent: nextMythicEvent,
         summonHistory: [...historyEntries, ...prev.summonHistory].slice(0, 80),
-        tutorialStep: prev.tutorialStep === 'NEED_SUMMON' ? (nextHasTeam ? 'DONE' : 'NEED_TEAM') : prev.tutorialStep,
+        tutorialStep: prev.tutorialStep === 'NEED_SUMMON' ? 'NEED_TEAM' : prev.tutorialStep,
       };
     });
 
@@ -1654,7 +1671,7 @@ export default function App() {
     sceneTransition !== null;
 
   const openMythicEventSpace = () => {
-    if (isModeAlertOpen || isModeGuideLocked) return;
+    if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
     soundFx.sparkle();
     setShowMoreModal(false);
     if (!modeTut?.activeMode) {
@@ -1763,52 +1780,96 @@ export default function App() {
           onTransitionToStage={handleTransitionToStage}
           onOpenEvent={openMythicEventSpace}
           onOpenMore={() => {
-            if (isModeAlertOpen || isModeGuideLocked) return;
+            if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
             setShowMoreGuide(false);
             setConfirmResetMore(false);
             setShowMoreModal(true);
           }}
+          patrolSummary={{
+            energyCapsules: patrolState.energyCapsules,
+            maxEnergyCapsules: patrolState.maxEnergyCapsules,
+            syncPct: patrolState.syncPct,
+            isPatrolling: patrolState.isPatrolling,
+          }}
+          onOpenPatrol={() => {
+            if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
+            soundFx.tap();
+            setShowPatrolModal(true);
+          }}
         />
       </div>
 
-      {/* SLIM TRANSLUCENT TOP HUD BAR */}
+      {/* SLIM CLEAN TOP HUD BAR */}
       {!isSpaceOpen && (
-      <header className="battle-top-hud fixed top-0 left-0 right-0 z-30 bg-[#090C16]/88 backdrop-blur-xs border-b border-white/12 px-2 sm:px-2.5 pl-safe pr-safe flex items-center justify-between gap-1 sm:gap-2 overflow-hidden pt-safe">
-        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-          <button
-            disabled={isModeAlertOpen || isModeGuideLocked}
-            onClick={() => {
-              if (isModeAlertOpen || isModeGuideLocked) return;
-              soundFx.tap();
-              returnToTitleWithTransition();
-            }}
-            title="Back to Title Screen"
-            className={`battle-hud-btn h-6 md:h-8 px-1.5 md:px-2.5 bg-[#1B1836] text-slate-200 pixel-btn flex items-center gap-1 md:gap-1.5 text-[10px] md:text-[11px] font-bold shrink-0 ${
-              isModeAlertOpen || isModeGuideLocked
-                ? 'opacity-45 cursor-not-allowed'
-                : 'hover:bg-[#26224C] cursor-pointer'
-            }`}
-          >
-            <LogOut className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-300" />
-            <span className="battle-hud-label hidden md:inline">TITLE</span>
-          </button>
+      <header className="battle-top-hud fixed top-0 left-0 right-0 z-30 bg-[#090C16]/88 backdrop-blur-xs border-b border-white/12 px-2 sm:px-3 pl-safe pr-safe flex items-center justify-between gap-1.5 sm:gap-3 overflow-hidden pt-safe">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {/* Unified Commander Level + Profile + Friends Button */}
+          {(() => {
+            const avatarChar =
+              (save.profile?.avatarCharId && CHARACTER_MAP[save.profile.avatarCharId]) ||
+              CHARACTER_MAP[save.teamIds.find(Boolean) || ''] ||
+              CHARACTERS[0];
+            const isProfileLocked = isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked;
+            return (
+              <button
+                type="button"
+                disabled={isProfileLocked}
+                onClick={() => {
+                  if (isProfileLocked) return;
+                  openFriendsProfile(pendingFriendRequestCount > 0 ? 'FRIENDS' : 'CUSTOMIZE');
+                }}
+                aria-label="โปรไฟล์ เพื่อนออนไลน์ และเลเวลผู้บัญชาการ"
+                title={`โปรไฟล์ · เพื่อนออนไลน์ · Commander LV ${commanderLevel} (${commanderProgress.currentLevelExp.toLocaleString()}/${commanderProgress.nextLevelExp.toLocaleString()} TB)`}
+                className={`battle-hud-btn relative h-7 md:h-9 bg-gradient-to-r from-[#1A2040] via-[#1B1836] to-[#13203A] border-2 border-[#D9B675]/65 pl-1 pr-2 md:pr-2.5 flex items-center gap-1.5 md:gap-2 shrink-0 shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-all ${
+                  isProfileLocked
+                    ? 'opacity-40 cursor-not-allowed'
+                    : 'hover:border-amber-300 hover:brightness-110 cursor-pointer'
+                }`}
+              >
+                <span className="relative w-5 h-5 md:w-7 md:h-7 bg-[#090C16] border border-amber-300/60 flex items-center justify-center shrink-0 overflow-hidden">
+                  <PixelSprite
+                    character={avatarChar}
+                    mode="FULL_BODY"
+                    anim="IDLE"
+                    size={26}
+                    customImageUrl={save.heroes[avatarChar.id]?.customFullBodyImage}
+                  />
+                </span>
+                <div className="flex flex-col items-start justify-center min-w-0 leading-none gap-0.5 md:gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] md:text-[11px] font-bold text-[#F8F3E6] truncate max-w-[74px] sm:max-w-[110px]">
+                      {save.playerName || 'Commander'}
+                    </span>
+                    <span className="text-[9.5px] md:text-[10px] font-mono font-bold text-amber-300 whitespace-nowrap">
+                      LV {commanderLevel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="battle-hud-exp-bar w-12 sm:w-20 md:w-24 h-1.5 bg-[#07090F] border border-black/90 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-violet-500 to-cyan-300 transition-all"
+                        style={{ width: `${commanderProgress.progressPct}%` }}
+                      />
+                    </div>
+                    <span className="hidden lg:inline text-[9px] font-mono tabular-nums text-slate-300 whitespace-nowrap">
+                      {commanderProgress.currentLevelExp.toLocaleString()}/{commanderProgress.nextLevelExp.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 pl-1 sm:pl-1.5 ml-0.5 border-l border-white/15 text-[9.5px] font-mono text-cyan-200 shrink-0">
+                  <Users className="w-3 h-3 text-cyan-300" />
+                  <span className="hidden md:inline">เพื่อน</span>
+                  {pendingFriendRequestCount > 0 && (
+                    <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-mono font-bold flex items-center justify-center border border-black shadow">
+                      {pendingFriendRequestCount}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })()}
 
-          <div
-            className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame px-1.5 md:px-2.5 flex items-center gap-1.5 md:gap-2 shrink-0"
-            title={`Commander LV ${commanderLevel} (${commanderProgress.currentLevelExp.toLocaleString()}/${commanderProgress.nextLevelExp.toLocaleString()} Trailblaze EXP · ${save.expPool.toLocaleString()} Hero EXP)`}
-          >
-            <span className="text-[10px] md:text-[11px] font-mono font-bold text-amber-300 whitespace-nowrap">LV {commanderLevel}</span>
-            <div className="battle-hud-exp-bar w-10 sm:w-14 md:w-20 h-1.5 md:h-2 bg-[#090B10] border border-black overflow-hidden">
-              <div
-                className="h-full bg-violet-500 transition-all"
-                style={{ width: `${commanderProgress.progressPct}%` }}
-              />
-            </div>
-            <span className="hidden lg:inline text-[10px] font-mono tabular-nums text-slate-300 whitespace-nowrap">
-              {commanderProgress.currentLevelExp.toLocaleString()}/{commanderProgress.nextLevelExp.toLocaleString()} TB
-            </span>
-          </div>
-
+          {/* Compact Utility Icons */}
           <button
             onClick={handleToggleMasterSound}
             aria-label={save.soundEnabled ? 'Mute sound' : 'Unmute sound'}
@@ -1821,117 +1882,53 @@ export default function App() {
           <button
             onClick={() => {
               soundFx.tap();
-              setShowSoundSettings(true);
-            }}
-            aria-label="ตั้งค่าเสียง"
-            title="ตั้งค่าเสียง (Sound Settings)"
-            className="battle-hud-secondary hidden md:flex h-8 px-2 bg-[#1B1836] hover:bg-[#26224C] text-slate-200 pixel-btn items-center justify-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#D8FF00]" />
-            <span className="text-[11px] font-bold">เสียง</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundFx.tap();
-              setShowGraphicsSettings(true);
-            }}
-            aria-label="ตั้งค่ากราฟิก"
-            title="ตั้งค่ากราฟิกและความลื่นไหล"
-            className="battle-hud-secondary hidden md:flex h-8 px-2 bg-[#1B1836] hover:bg-[#26224C] text-slate-200 pixel-btn items-center justify-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            <MonitorSmartphone className="w-3.5 h-3.5 text-cyan-300" />
-            <span className="text-[11px] font-bold">กราฟิก</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundFx.tap();
               setShowStarterGuide(true);
             }}
             aria-label="คู่มือผู้เล่นใหม่"
             title="คู่มือผู้เล่นใหม่ & วิธีเล่น"
-            className="battle-hud-btn relative h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] hover:bg-[#26224C] text-amber-300 pixel-btn flex items-center justify-center gap-1 cursor-pointer shrink-0"
+            className="battle-hud-btn relative h-6 w-6 md:h-8 md:w-8 bg-[#1B1836] hover:bg-[#26224C] text-amber-300 pixel-btn flex items-center justify-center cursor-pointer shrink-0"
           >
             <HelpCircle className="w-3 h-3 md:w-3.5 md:h-3.5" />
-            <span className="battle-hud-label hidden md:inline text-[11px] font-bold">คู่มือ</span>
             {!rookieRoadmap.allDone && (
               <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400 border border-black" />
             )}
           </button>
 
           <button
-            onClick={() => openOnlineLeaderboard('ARENA')}
+            disabled={isRookieTutorialLocked}
+            onClick={() => {
+              if (isRookieTutorialLocked) return;
+              openOnlineLeaderboard('ARENA');
+            }}
             aria-label="อันดับผู้เล่นออนไลน์"
             title="อันดับผู้บัญชาการออนไลน์ (Global Rankings)"
-            className="battle-hud-btn h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] hover:bg-[#26224C] text-amber-300 pixel-btn flex items-center justify-center gap-1 cursor-pointer shrink-0"
+            className={`battle-hud-btn h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] text-amber-300 pixel-btn flex items-center justify-center gap-1 shrink-0 ${
+              isRookieTutorialLocked ? 'opacity-35 cursor-not-allowed' : 'hover:bg-[#26224C] cursor-pointer'
+            }`}
           >
             <Trophy className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-300" />
-            <span className="battle-hud-label hidden md:inline text-[11px] font-bold">RANK</span>
+            <span className="battle-hud-label hidden md:inline text-[10.5px] font-bold">RANK</span>
           </button>
-
-          <button
-            onClick={() => openFriendsProfile('FRIENDS')}
-            aria-label="เพื่อนและโปรไฟล์"
-            title="เพื่อนออนไลน์ & ตกแต่งโปรไฟล์"
-            className="battle-hud-btn relative h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] hover:bg-[#26224C] text-cyan-200 pixel-btn flex items-center justify-center gap-1 cursor-pointer shrink-0"
-          >
-            <Users className="w-3 h-3 md:w-3.5 md:h-3.5 text-cyan-300" />
-            <span className="battle-hud-label hidden md:inline text-[11px] font-bold">เพื่อน/โปรไฟล์</span>
-            {pendingFriendRequestCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-white text-[8.5px] font-mono font-bold flex items-center justify-center border border-black">
-                {pendingFriendRequestCount}
-              </span>
-            )}
-          </button>
-
-          <span className="battle-hud-secondary hidden md:inline-flex">
-            <PWAInstallButton variant="hud" />
-          </span>
         </div>
 
-        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
+        {/* Right Cluster: Idle Chest + Gold + Gem */}
+        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
           <button
-            onClick={handleClaimIdle}
+            disabled={isRookieTutorialLocked}
+            onClick={() => {
+              if (isRookieTutorialLocked) return;
+              handleClaimIdle();
+            }}
             title="Claim Idle Chest Rewards"
-            className="battle-hud-btn h-6 md:h-8 px-1.5 md:px-2.5 bg-[#1B1836] hover:bg-[#26214D] text-amber-300 pixel-btn flex items-center gap-1 text-[10px] md:text-[11px] font-bold cursor-pointer whitespace-nowrap"
+            className={`battle-hud-btn h-6 md:h-8 px-1.5 md:px-2.5 bg-[#1B1836] text-amber-300 pixel-btn flex items-center gap-1 text-[10px] md:text-[11px] font-bold whitespace-nowrap ${
+              isRookieTutorialLocked ? 'opacity-35 cursor-not-allowed' : 'hover:bg-[#26214D] cursor-pointer'
+            }`}
           >
             <Gift className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
             <span className="battle-hud-label hidden sm:inline">CHEST</span>
           </button>
 
-          <button
-            onClick={() => {
-              soundFx.tap();
-              setShowPatrolModal(true);
-            }}
-            title="ฟาร์มเจมไรเดอร์ (Rider Gem Farming · ลาดตระเวนซ้ำออฟไลน์)"
-            className={`battle-hud-btn relative h-6 md:h-8 bg-[#10263A] hover:bg-[#193A57] pixel-frame pl-1 md:pl-1.5 pr-0.5 md:pr-1 flex items-center gap-1 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap cursor-pointer ${
-              patrolState.isPatrolling ? 'ring-1 ring-emerald-400' : ''
-            }`}
-          >
-            <img
-              src={ITEM_ICON_CAPSULE}
-              alt="Energy Capsule"
-              className={`w-4 h-4 md:w-5 md:h-5 object-contain shrink-0 ${
-                patrolState.isPatrolling ? 'animate-pulse' : ''
-              }`}
-            />
-            <span className="text-emerald-300 font-bold">{patrolState.energyCapsules}</span>
-            <span className="hidden sm:inline text-slate-400 text-[9px] md:text-[10px]">
-              /{patrolState.maxEnergyCapsules}
-            </span>
-            {patrolState.isPatrolling && (
-              <span className="hidden lg:inline px-1 bg-emerald-500/25 border border-emerald-400/70 text-emerald-200 text-[8.5px] font-bold">
-                SYNC {Math.floor(patrolState.syncPct)}%
-              </span>
-            )}
-            <span className="battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-emerald-600 hover:bg-emerald-500 text-white pixel-btn flex items-center justify-center">
-              <Plus className="w-2.5 h-2.5 md:w-3 md:h-3" />
-            </span>
-          </button>
-
-          <div className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame px-1.5 md:px-2 flex items-center gap-1 md:gap-1.5 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap">
+          <div className="battle-hud-btn h-6 md:h-8 bg-[#1B1836] pixel-frame px-1.5 md:px-2.5 flex items-center gap-1 md:gap-1.5 text-[10px] md:text-[11px] font-mono tabular-nums whitespace-nowrap">
             <ItemIcon id="gold" size={16} />
             <span className="text-amber-300 font-bold">{save.gold.toLocaleString()}</span>
           </div>
@@ -1945,9 +1942,12 @@ export default function App() {
             <span className="text-sky-300 font-bold">{save.gems.toLocaleString()}</span>
             <span className="hidden sm:inline text-slate-400 text-[9px] md:text-[10px]">GEM</span>
             <button
+              disabled={isRookieTeamLocked}
               onClick={() => handleOpenPanel('SUMMON')}
               aria-label="Open Summon"
-              className="battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-sky-600 hover:bg-sky-500 text-white pixel-btn flex items-center justify-center cursor-pointer"
+              className={`battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-sky-600 text-white pixel-btn flex items-center justify-center ${
+                isRookieTeamLocked ? 'opacity-35 cursor-not-allowed' : 'hover:bg-sky-500 cursor-pointer'
+              }`}
             >
               <Plus className="w-2.5 h-2.5 md:w-3 md:h-3" />
             </button>
@@ -1971,6 +1971,9 @@ export default function App() {
           const isActive = activePanel === item.id;
           const isInfiniteBtn = item.id === 'BATTLE';
           const blockedByModeGuide = isModeGuideLocked && item.id !== 'MODES';
+          const blockedByRookieTutorial =
+            isRookieTutorialLocked && rookieAllowedPanel !== null && item.id !== rookieAllowedPanel;
+          const isDockDisabled = blockedByModeGuide || blockedByRookieTutorial || isModeAlertOpen;
           const tutorialStepBadge =
             (save.tutorialStep === 'NEED_SUMMON' && item.id === 'SUMMON')
               ? '1'
@@ -1982,7 +1985,7 @@ export default function App() {
           return (
             <button
               key={item.id}
-              disabled={blockedByModeGuide || isModeAlertOpen}
+              disabled={isDockDisabled}
               onClick={() => handleOpenPanel(item.id)}
               onMouseEnter={isInfiniteBtn ? () => setHoverInfiniteBtn(true) : undefined}
               onMouseLeave={isInfiniteBtn ? () => setHoverInfiniteBtn(false) : undefined}
@@ -1996,12 +1999,12 @@ export default function App() {
               className={`relative p-1 flex flex-col items-center justify-center gap-0.5 shrink-0 pixel-btn battle-nav-btn ${
                 item.bg
               } ${
-                blockedByModeGuide || isModeAlertOpen
-                  ? 'opacity-35 cursor-not-allowed'
+                isDockDisabled
+                  ? 'opacity-30 cursor-not-allowed grayscale-[35%]'
                   : isActive
                     ? 'ring-2 ring-amber-300 scale-[1.03] cursor-pointer'
                     : tutorialStepBadge
-                      ? 'ring-2 ring-yellow-300 cursor-pointer'
+                      ? 'ring-3 ring-yellow-300 animate-pulse cursor-pointer shadow-[0_0_16px_rgba(253,224,71,0.5)]'
                       : item.id === 'SUMMON'
                         ? 'ring-1 ring-pink-400/80 opacity-95 hover:opacity-100 cursor-pointer'
                         : 'opacity-90 hover:opacity-100 cursor-pointer'
@@ -2160,7 +2163,9 @@ export default function App() {
                 {DOCK_ITEMS.filter((item) => item.id !== 'BATTLE').map((item) => {
                   const TabIcon = item.icon;
                   const isTabActive = activePanel === item.id;
-                  const blocked = isModeGuideLocked && item.id !== 'MODES';
+                  const blocked =
+                    (isModeGuideLocked && item.id !== 'MODES') ||
+                    (isRookieTutorialLocked && rookieAllowedPanel !== null && item.id !== rookieAllowedPanel);
                   return (
                     <button
                       key={item.id}
@@ -2169,13 +2174,13 @@ export default function App() {
                       title={item.label}
                       className={`realm-tab-btn px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-bold flex items-center gap-1 sm:gap-1.5 border transition-colors shrink-0 whitespace-nowrap ${
                         blocked || isModeAlertOpen
-                          ? 'opacity-35 cursor-not-allowed bg-transparent border-transparent text-slate-500'
+                          ? 'opacity-30 cursor-not-allowed bg-transparent border-transparent text-slate-500'
                           : isTabActive
                             ? 'bg-[#EDE5D4] text-[#1D2230] border-amber-300 shadow-sm cursor-default'
                             : 'bg-[#101629]/75 hover:bg-[#19223E] text-slate-200 border-white/10 cursor-pointer'
                       }`}
                     >
-                      <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                      {blocked ? <Lock className="w-3 h-3 shrink-0" /> : <TabIcon className="w-3.5 h-3.5 shrink-0" />}
                       <span>{item.label}</span>
                     </button>
                   );
@@ -2212,7 +2217,7 @@ export default function App() {
                     <ItemIcon id="gem" size={15} />
                     {save.gems.toLocaleString()}
                   </span>
-                  {activePanel !== 'SUMMON' && !isModeGuideLocked && (
+                  {activePanel !== 'SUMMON' && !isModeGuideLocked && !isRookieTutorialLocked && (
                     <button
                       onClick={() => handleOpenPanel('SUMMON')}
                       aria-label="ไปที่การอธิษฐาน"
@@ -2224,11 +2229,19 @@ export default function App() {
                   )}
                 </div>
 
-                {isModeGuideLocked ? (
+                {isModeGuideLocked || isRookieTutorialLocked ? (
                   <div className="h-7 sm:h-8 px-2 py-1 bg-amber-950/80 border border-amber-400/60 text-amber-200 text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                     <Lock className="w-3.5 h-3.5 text-amber-300" />
-                    <span className="hidden md:inline">กรุณาเรียนจบ Tutorial ก่อนออก</span>
-                    <span className="md:hidden">Tutorial</span>
+                    <span className="hidden md:inline">
+                      {isRookieSummonLocked
+                        ? 'สอนเล่น 1/2 · สุ่มตู้ Standard'
+                        : isRookieTeamLocked
+                          ? 'สอนเล่น 2/2 · จัดทีมให้ครบ'
+                          : 'กรุณาเรียนจบ Tutorial ก่อนออก'}
+                    </span>
+                    <span className="md:hidden">
+                      {isRookieSummonLocked ? '1/2' : isRookieTeamLocked ? '2/2' : 'Tutorial'}
+                    </span>
                   </div>
                 ) : (
                   <button
@@ -2303,17 +2316,45 @@ export default function App() {
               {activePanel === 'TEAM' && (
                 <TeamView
                   save={save}
+                  tutorialStep={save.tutorialStep}
                   onUpdateTeam={(nextTeam) =>
                     setSave((prev) => {
                       const cleanTeam = sanitizeTeamMutualExclusion(nextTeam);
                       return {
                         ...prev,
                         teamIds: cleanTeam,
-                        tutorialStep: cleanTeam.some(Boolean) ? 'DONE' : prev.tutorialStep,
                       };
                     })
                   }
-                  onStartBattle={() => handleOpenPanel('BATTLE')}
+                  onStartBattle={() => {
+                    if (save.tutorialStep === 'NEED_TEAM') {
+                      const unlockedCount = Object.values(save.heroes).filter((h) => h.unlocked).length;
+                      const requiredCount = Math.min(3, unlockedCount);
+                      const activeCount = save.teamIds.filter(Boolean).length;
+                      if (activeCount < requiredCount) return;
+                      soundFx.buff();
+                      setSave((prev) => ({
+                        ...prev,
+                        tutorialStep: 'DONE',
+                      }));
+                      setShowMoreModal(false);
+                      setShowInfiniteDetails(false);
+                      triggerSceneTransition(
+                        {
+                          subtitle: `INFINITE ARENA · FLOOR ${save.infiniteFloor || 1}`,
+                          durationMs: 2450,
+                          variant: 'STAGE',
+                          showReadyBanner: true,
+                          playSound: false,
+                        },
+                        () => {
+                          setActivePanel('BATTLE');
+                        }
+                      );
+                      return;
+                    }
+                    handleOpenPanel('BATTLE');
+                  }}
                 />
               )}
 

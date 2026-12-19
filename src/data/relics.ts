@@ -34,13 +34,102 @@ export const SECRET_RAID_DROP_RATE = 0.00002; // 0.002% Raid Boss exclusive drop
 
 export const RELIC_SLOT_META: Record<
   EquipSlot,
-  { hsrName: string; riderPart: string; shortLabel: string }
+  { hsrName: string; riderPart: string; shortLabel: string; thLabel: string }
 > = {
-  helm: { hsrName: 'Head', riderPart: 'Visor / Ridewatch Crest', shortLabel: 'HEAD' },
-  weapon: { hsrName: 'Hands', riderPart: 'Signature Weapon / Relic', shortLabel: 'HANDS' },
-  armor: { hsrName: 'Body', riderPart: 'Rider Armor', shortLabel: 'BODY' },
-  relic: { hsrName: 'Feet', riderPart: 'Greaves / Core', shortLabel: 'FEET' },
+  helm: { hsrName: 'Head', riderPart: 'หัว · หมวกไรเดอร์', shortLabel: 'HEAD', thLabel: 'หัว' },
+  weapon: { hsrName: 'Gloves', riderPart: 'ถุงมือ · เกราะแขน', shortLabel: 'GLOVE', thLabel: 'ถุงมือ' },
+  armor: { hsrName: 'Armor', riderPart: 'ชุด · เกราะอก & เข็มขัด', shortLabel: 'ARMOR', thLabel: 'ชุด' },
+  relic: { hsrName: 'Boots', riderPart: 'รองเท้า · สนับแข้ง', shortLabel: 'BOOTS', thLabel: 'รองเท้า' },
 };
+
+/**
+ * Direct mapping between each Rider (PR-xxx) and their matching Relic Set.
+ * So players always know immediately which Relic set belongs on which Rider.
+ */
+export const RIDER_SIGNATURE_SET_MAP: Record<string, RelicSetId> = {
+  'PR-001': 'kuuga-arcle',
+  'PR-002': 'agito-flame',
+  'PR-015': 'ryuki-dragvisor',
+  'PR-013': 'faiz-smartbrain',
+  'PR-006': 'blade-rouzer',
+  'PR-004': 'hibiki-ongekibou',
+  'PR-009': 'kabuto-zecter',
+  'PR-014': 'deno-dengasher',
+  'PR-007': 'kiva-zanvat',
+  'PR-011': 'decade-booker',
+  'PR-016': 'w-trigger',
+  'PR-005': 'ooo-medajalibur',
+  'PR-010': 'fourze-barizun',
+  'PR-017': 'wizard-swordgun',
+  'PR-012': 'gaim-musou',
+  'PR-008': 'drive-handle',
+  'PR-018': 'ghost-gangun',
+  'PR-020': 'exaid-gashacon',
+  'PR-020M': 'hypermuteki-golden',
+  'PR-019': 'build-pandora',
+  'PR-003': 'zio-chronicle',
+  'PR-L01': 'zeztz-dream',
+  'PR-M01': 'rid-breaker',
+  'PR-M02': 'mao-crystal',
+  'PR-R01': 'zeroone-rising',
+  'PR-R02': 'saber-rekka',
+  'PR-R03': 'revi-vistamp',
+  'PR-R04': 'geats-desire',
+  'PR-R05': 'gotchard-alchemy',
+  'PR-R06': 'gavv-gochizo',
+  'PR-R07': 'myth-chronicle',
+};
+
+export const SET_SIGNATURE_RIDER_LABEL: Record<RelicSetId, string> = {
+  'kuuga-arcle': 'Kuuga',
+  'agito-flame': 'Agito',
+  'ryuki-dragvisor': 'Ryuki',
+  'faiz-smartbrain': 'Faiz',
+  'blade-rouzer': 'Blade',
+  'hibiki-ongekibou': 'Hibiki',
+  'kabuto-zecter': 'Kabuto',
+  'deno-dengasher': 'Den-O',
+  'kiva-zanvat': 'Kiva',
+  'decade-booker': 'Decade',
+  'w-trigger': 'W',
+  'ooo-medajalibur': 'OOO',
+  'fourze-barizun': 'Fourze',
+  'wizard-swordgun': 'Wizard',
+  'gaim-musou': 'Gaim',
+  'drive-handle': 'Drive',
+  'ghost-gangun': 'Ghost',
+  'exaid-gashacon': 'Ex-Aid',
+  'build-pandora': 'Build',
+  'zio-chronicle': 'Zi-O',
+  'geats-desire': 'Geats',
+  'hypermuteki-golden': 'Hyper Muteki',
+  'mao-crystal': 'Mao (Cristal)',
+  'zeroone-rising': 'Zero-One',
+  'myth-chronicle': 'My-th',
+  'zeztz-dream': 'Zeztz',
+  'rid-breaker': 'RID',
+  'saber-rekka': 'Saber',
+  'revi-vistamp': 'Revi',
+  'gavv-gochizo': 'Gavv',
+  'gotchard-alchemy': 'Gotchard',
+  'evolto-blackhole': 'ทุกไรเดอร์ (Secret)',
+};
+
+export function getSignatureSetIdForChar(charId?: string | null): RelicSetId | null {
+  if (!charId) return null;
+  return RIDER_SIGNATURE_SET_MAP[charId] || null;
+}
+
+export function isRelicMatchingRider(setId?: RelicSetId | null, charId?: string | null): boolean {
+  if (!setId || !charId) return false;
+  if (setId === 'evolto-blackhole') return true;
+  return RIDER_SIGNATURE_SET_MAP[charId] === setId;
+}
+
+export function getSignatureRiderLabel(setId?: RelicSetId | null): string {
+  if (!setId) return 'ทุกไรเดอร์';
+  return SET_SIGNATURE_RIDER_LABEL[setId] || 'ทุกไรเดอร์';
+}
 
 export const RELIC_STAT_LABELS: Record<RelicStatKey, { label: string; isPct: boolean }> = {
   HP: { label: 'HP', isPct: false },
@@ -64,15 +153,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'kuuga-arcle',
     codexNumber: 1,
+    tierRarity: 'UR',
     name: 'Linto Arcle Heritage',
     riderSeries: '1. คูกะ (Kuuga)',
     weaponSummary: 'Titan Sword & Dragon Rod',
     iconUrl: relic01Kuuga,
     accentColor: 'text-rose-300 border-rose-500/60',
-    twoPieceDesc: 'ATK +12%',
-    fourPieceDesc: 'CRIT Rate +12% · ATK +10%',
-    twoPieceBonus: { atkPct: 12 },
-    fourPieceBonus: { critRatePct: 12, atkPct: 10 },
+    twoPieceDesc: 'ATK +10% · ดาเมจสวนกลับ (Counter) +15%',
+    fourPieceDesc: 'โจมตีศัตรูที่ติด Burn หรือลดเกราะ สร้างดาเมจเสริม 25% ของ ATK (1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { atkPct: 10, counterDmgPct: 15 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Amadam Horn Visor', lore: 'หน้ากากจารึกลินโตะที่ปลุกพลังจิตวิญญาณนักรบโบราณ' },
       weapon: {
@@ -86,15 +176,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'agito-flame',
     codexNumber: 2,
+    tierRarity: 'UR',
     name: 'Alter Ring Awakening',
     riderSeries: '2. อากิโตะ (Agito)',
     weaponSummary: 'Flame Saber & Storm Halberd',
     iconUrl: relic02Agito,
     accentColor: 'text-amber-300 border-amber-500/60',
-    twoPieceDesc: 'ATK +10% · HP +10%',
-    fourPieceDesc: 'CRIT DMG +20% · ATK +12%',
-    twoPieceBonus: { atkPct: 10, hpPct: 10 },
-    fourPieceBonus: { critDmgPct: 20, atkPct: 12 },
+    twoPieceDesc: 'ATK +10% · เกจพลังงานเริ่มต้น +10%',
+    fourPieceDesc: 'เมื่อได้รับ Rider Power Up หรือ Stat Buff จะเพิ่ม Critical Damage +20% (2 เทิร์น)',
+    twoPieceBonus: { atkPct: 10, startEnergy: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Cross Horn Crest', lore: 'เขาแห่งแสงสีทองที่กางออกเมื่อปลดปล่อยพลังอากิโตะเต็มพิกัด' },
       weapon: {
@@ -108,15 +199,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'ryuki-dragvisor',
     codexNumber: 3,
+    tierRarity: 'R',
     name: 'Mirror World Contract',
     riderSeries: '3. ริวคิ (Ryuki)',
     weaponSummary: 'Dragvisor & Drag Saber',
     iconUrl: relic03Ryuki,
     accentColor: 'text-orange-300 border-orange-500/60',
-    twoPieceDesc: 'ATK +14%',
-    fourPieceDesc: 'CRIT Rate +10% · Start Energy +15',
-    twoPieceBonus: { atkPct: 14 },
-    fourPieceBonus: { critRatePct: 10, startEnergy: 15 },
+    twoPieceDesc: 'MAX HP +12% · ดาเมจต่อเป้าหมายติด Burn +10%',
+    fourPieceDesc: 'เมื่อดึงเป้า (Taunt) หรือมีโล่ ลดดาเมจที่ได้รับอีก 10% (1 เทิร์น)',
+    twoPieceBonus: { hpPct: 12, burnDmgPct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Dragreder Mask Grid', lore: 'ตะแกรงเหล็กหน้ากากมังกรที่สะท้อนเงาจากโลกกระจก' },
       weapon: {
@@ -130,15 +222,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'faiz-smartbrain',
     codexNumber: 4,
+    tierRarity: 'SR',
     name: 'Photon Blood Circuit',
     riderSeries: '4. ไฟซ์ (Faiz)',
     weaponSummary: 'Faiz Edge & Faiz Phone',
     iconUrl: relic04Faiz,
     accentColor: 'text-red-300 border-red-500/60',
-    twoPieceDesc: 'HP +14%',
-    fourPieceDesc: 'DEF +16% · CRIT Rate +10%',
-    twoPieceBonus: { hpPct: 14 },
-    fourPieceBonus: { defPct: 16, critRatePct: 10 },
+    twoPieceDesc: 'SPD +8% · ดาเมจต่อเป้าหมายติดมาร์ก/ดีบัฟ +10%',
+    fourPieceDesc: 'เมื่อใช้สกิลเร่ง SPD หรือโจมตีเป้าหมายติดมาร์ก เพิ่ม CRIT Rate +12% (1 เทิร์น)',
+    twoPieceBonus: { spdPct: 8, debuffedDmgPct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Faiz Pointer Visor', lore: 'เลนส์สายตาโฟตอนล็อกเป้า Crimson Smash อย่างแม่นยำ' },
       weapon: {
@@ -152,15 +245,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'blade-rouzer',
     codexNumber: 5,
+    tierRarity: 'SSR',
     name: 'Royal Spade Rouzer',
     riderSeries: '5. เบลด (Blade)',
     weaponSummary: 'Blay Rouzer',
     iconUrl: relic05Blade,
     accentColor: 'text-blue-300 border-blue-500/60',
-    twoPieceDesc: 'DEF +14%',
-    fourPieceDesc: 'ATK +14% · CRIT DMG +18%',
-    twoPieceBonus: { defPct: 14 },
-    fourPieceBonus: { atkPct: 14, critDmgPct: 18 },
+    twoPieceDesc: 'ATK +10% · ดาเมจต่อเป้าหมายติดดีบัฟ +12%',
+    fourPieceDesc: 'Basic/Active ใส่เป้าหมายติดดีบัฟ ลด DEF เพิ่มอีก 8% (1 เทิร์น, ไม่ซ้อนทับ)',
+    twoPieceBonus: { atkPct: 10, debuffedDmgPct: 12 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Hercules Spade Helm', lore: 'หน้ากากด้วงกว่างโพดำแห่งองค์กร BOARD' },
       weapon: {
@@ -176,15 +270,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'hibiki-ongekibou',
     codexNumber: 6,
+    tierRarity: 'SSR',
     name: 'Ongeki Flame Rhythm',
     riderSeries: '6. ฮิบิกิ (Hibiki)',
     weaponSummary: 'Ongekibou Rekka',
     iconUrl: relic06Hibiki,
     accentColor: 'text-purple-300 border-purple-500/60',
-    twoPieceDesc: 'ATK +12% · CRIT DMG +10%',
-    fourPieceDesc: 'ATK +16% · Start Energy +15',
-    twoPieceBonus: { atkPct: 12, critDmgPct: 10 },
-    fourPieceBonus: { atkPct: 16, startEnergy: 15 },
+    twoPieceDesc: 'Regen / HoT +15% · MAX HP +10%',
+    fourPieceDesc: 'เมื่อเริ่มเทิร์นหากมีบัฟ Regen ฟื้นฟู HP พันธมิตรที่ HP ต่ำสุด 6% MAX HP',
+    twoPieceBonus: { regenEffPct: 15, hpPct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Oni Crimson Mask', lore: 'หน้ากากอสูรเสียงพิสุทธิ์ที่ฝึกฝนจนกล้ามเนื้อแกร่งดุจเหล็กกล้า' },
       weapon: {
@@ -198,15 +293,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'kabuto-zecter',
     codexNumber: 7,
+    tierRarity: 'SR',
     name: 'Hyper Clock Zecter',
     riderSeries: '7. คาบูโตะ (Kabuto)',
     weaponSummary: 'Kabuto Kunai Gun',
     iconUrl: relic07Kabuto,
     accentColor: 'text-sky-300 border-sky-500/60',
-    twoPieceDesc: 'SPD +10%',
-    fourPieceDesc: 'ATK +15% · Start Energy +15',
-    twoPieceBonus: { spdPct: 10 },
-    fourPieceBonus: { atkPct: 15, startEnergy: 15 },
+    twoPieceDesc: 'SPD +10% · โอกาสได้ AP โบนัส +10%',
+    fourPieceDesc: 'เมื่อเร่ง Action Order ให้ทีม เพิ่ม ATK ผู้สวมใส่ +10% (1 เทิร์น)',
+    twoPieceBonus: { spdPct: 10, bonusApChancePct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Kabuto Horn Crown', lore: 'เขาด้วงทองคำความไวแสงที่ตรวจจับคลื่นทาเคียน' },
       weapon: {
@@ -220,15 +316,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'deno-dengasher',
     codexNumber: 8,
+    tierRarity: 'SR',
     name: 'DenLiner Time Express',
     riderSeries: '8. เดนโอ (Den-O)',
     weaponSummary: 'Dengasher',
     iconUrl: relic08Deno,
     accentColor: 'text-rose-300 border-rose-400/60',
-    twoPieceDesc: 'SPD +8% · ATK +8%',
-    fourPieceDesc: 'CRIT Rate +12% · Start Energy +20',
-    twoPieceBonus: { spdPct: 8, atkPct: 8 },
-    fourPieceBonus: { critRatePct: 12, startEnergy: 20 },
+    twoPieceDesc: 'เกจพลังงานเริ่มต้น +10% · ATK +8%',
+    fourPieceDesc: 'เมื่อใช้ Active Skill เพิ่มเกจพลังงานให้เพื่อนที่มีเกจน้อยสุด +8% (CD 2 เทิร์น)',
+    twoPieceBonus: { startEnergy: 10, atkPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Peach Visor Express', lore: 'หน้ากากรางรถไฟกาลเวลาของโมโมทารอสและผองเพื่อนอิมาจิน' },
       weapon: {
@@ -242,15 +339,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'kiva-zanvat',
     codexNumber: 9,
+    tierRarity: 'SSR',
     name: 'Fangire Emperor Blood',
     riderSeries: '9. คิบะ (Kiva)',
     weaponSummary: 'Zanvat Sword',
     iconUrl: relic09Kiva,
     accentColor: 'text-amber-300 border-rose-500/60',
-    twoPieceDesc: 'CRIT DMG +18%',
-    fourPieceDesc: 'ATK +15% · CRIT Rate +10%',
-    twoPieceBonus: { critDmgPct: 18 },
-    fourPieceBonus: { atkPct: 15, critRatePct: 10 },
+    twoPieceDesc: 'CRIT Rate +10% · Lifesteal +8%',
+    fourPieceDesc: 'เมื่อโจมตีเป้าหมายติดสถานะผิดปกติ ฟื้นเกจพลังงาน +6% (1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { critRatePct: 10, lifestealPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Kivat Bat Crown', lore: 'หน้ากากราชาแวมไพร์ส่องแสงสีทองยามคืนเดือนเพ็ญ' },
       weapon: {
@@ -264,15 +362,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'decade-booker',
     codexNumber: 10,
+    tierRarity: 'SR',
     name: 'Dimensional Destroyer',
     riderSeries: '10. ดีเคด (Decade)',
     weaponSummary: 'Ride Booker',
     iconUrl: relic10Decade,
     accentColor: 'text-fuchsia-300 border-fuchsia-500/60',
-    twoPieceDesc: 'ATK +12% · SPD +6%',
-    fourPieceDesc: 'CRIT Rate +12% · CRIT DMG +20%',
-    twoPieceBonus: { atkPct: 12, spdPct: 6 },
-    fourPieceBonus: { critRatePct: 12, critDmgPct: 20 },
+    twoPieceDesc: 'Effect RES +12% · ATK +8%',
+    fourPieceDesc: 'เมื่อลบบัฟศัตรูหรือกระจายบัฟ เพิ่มต้านทานสถานะทั้งทีม +8% (1 เทิร์น)',
+    twoPieceBonus: { effectResPct: 12, atkPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Barcode Dimensional Mask', lore: 'หน้ากากบาร์โค้ดมาเจนต้าผู้เดินทางข้าม 9 โลกคู่ขนาน' },
       weapon: {
@@ -288,15 +387,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'w-trigger',
     codexNumber: 11,
+    tierRarity: 'R',
     name: 'Gaia Memory Twin',
     riderSeries: '11. ดับเบิล (W)',
     weaponSummary: 'Metal Shaft & Trigger Magnum',
     iconUrl: relic11W,
     accentColor: 'text-emerald-300 border-emerald-500/60',
-    twoPieceDesc: 'SPD +8% · CRIT Rate +8%',
-    fourPieceDesc: 'ATK +14% · CRIT DMG +22%',
-    twoPieceBonus: { spdPct: 8, critRatePct: 8 },
-    fourPieceBonus: { atkPct: 14, critDmgPct: 22 },
+    twoPieceDesc: 'SPD +8% · เจาะเกราะ (DEF Pen) +8%',
+    fourPieceDesc: 'เมื่อลด DEF ศัตรูสำเร็จ เพิ่มดาเมจให้พันธมิตรที่โจมตีเป้าหมายนั้น +8% (1 เทิร์น)',
+    twoPieceBonus: { spdPct: 8, defPenPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'CycloneJoker Twin Crest', lore: 'หน้ากากสองจิตหนึ่งกายแห่งเมืองแห่งสายลมฟูโตะ' },
       weapon: {
@@ -310,15 +410,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'ooo-medajalibur',
     codexNumber: 12,
+    tierRarity: 'SSR',
     name: 'TaToBa Core Combo',
     riderSeries: '12. โอส (OOO)',
     weaponSummary: 'Medajalibur',
     iconUrl: relic12Ooo,
     accentColor: 'text-lime-300 border-lime-500/60',
-    twoPieceDesc: 'ATK +12% · HP +10%',
-    fourPieceDesc: 'ATK +14% · Start Energy +20',
-    twoPieceBonus: { atkPct: 12, hpPct: 10 },
-    fourPieceBonus: { atkPct: 14, startEnergy: 20 },
+    twoPieceDesc: 'ATK +8% · โอกาสได้ AP โบนัส +10%',
+    fourPieceDesc: 'เมื่อใช้ Active Skill สุ่มมอบ ATK +10% หรือ DEF +10% ให้พันธมิตรที่อ่อนแอสุด (1 เทิร์น)',
+    twoPieceBonus: { atkPct: 8, bonusApChancePct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Taka Hawk Visor', lore: 'ดวงตาเหยี่ยวสีแดงเฉียบคมมองทะลุจุดอ่อนคอร์เมดัล' },
       weapon: {
@@ -332,15 +433,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'fourze-barizun',
     codexNumber: 13,
+    tierRarity: 'SR',
     name: 'Cosmic Astro Switch',
     riderSeries: '13. โฟร์เซ (Fourze)',
     weaponSummary: 'Billy the Rod & Barizun Sword',
     iconUrl: relic13Fourze,
     accentColor: 'text-cyan-300 border-sky-400/60',
-    twoPieceDesc: 'HP +12% · DEF +12%',
-    fourPieceDesc: 'ATK +15% · Start Energy +20',
-    twoPieceBonus: { hpPct: 12, defPct: 12 },
-    fourPieceBonus: { atkPct: 15, startEnergy: 20 },
+    twoPieceDesc: 'DEF +12% · ค่าโล่ (Rider Shield) +12%',
+    fourPieceDesc: 'เมื่อมอบโล่ให้เพื่อนร่วมทีม ฟื้นฟู HP ผู้รับโล่ 6% ของค่าโล่ที่สร้าง',
+    twoPieceBonus: { defPct: 12, shieldStrengthPct: 12 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Rocket Space Helmet', lore: 'หมวกอวกาศทรงจรวดแห่งชมรม Kamen Rider Club' },
       weapon: {
@@ -354,15 +456,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'wizard-swordgun',
     codexNumber: 14,
+    tierRarity: 'R',
     name: 'Mana Ring Alchemy',
     riderSeries: '14. วิซาร์ด (Wizard)',
     weaponSummary: 'WizarSwordGun',
     iconUrl: relic14Wizard,
     accentColor: 'text-rose-300 border-red-400/60',
-    twoPieceDesc: 'ATK +10% · CRIT Rate +8%',
-    fourPieceDesc: 'CRIT DMG +24% · Start Energy +15',
-    twoPieceBonus: { atkPct: 10, critRatePct: 8 },
-    fourPieceBonus: { critDmgPct: 24, startEnergy: 15 },
+    twoPieceDesc: 'Effect RES +15% · เกจพลังงานเมื่อตีพื้นฐาน +5%',
+    fourPieceDesc: 'เมื่อล้างสถานะผิดปกติให้ทีม เพิ่มกันสถานะเวท/ดีบัฟทีม +10% (1 เทิร์น)',
+    twoPieceBonus: { effectResPct: 15, basicEnergyGainPct: 5 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Flame Gemstone Visor', lore: 'หน้ากากอัญมณีสีแดงเพลิงส่องประกายวงเวทแห่งความหวัง' },
       weapon: {
@@ -376,15 +479,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'gaim-musou',
     codexNumber: 15,
+    tierRarity: 'SR',
     name: 'Helheim Lockseed Arms',
     riderSeries: '15. ไกมุ (Gaim)',
     weaponSummary: 'Musou Saber & Daidaimaru',
     iconUrl: relic15Gaim,
     accentColor: 'text-orange-300 border-orange-500/60',
-    twoPieceDesc: 'ATK +14%',
-    fourPieceDesc: 'ATK +12% · CRIT Rate +12%',
-    twoPieceBonus: { atkPct: 14 },
-    fourPieceBonus: { atkPct: 12, critRatePct: 12 },
+    twoPieceDesc: 'DEF +15% · ลดดาเมจจาก Boss/Elite +8%',
+    fourPieceDesc: 'เมื่อกาง Defensive Ward หรือลดดาเมจให้ทีม เพิ่ม DEF Up +15% (1 เทิร์น)',
+    twoPieceBonus: { defPct: 15, bossDmgCutPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Orange Kabuto Helmet', lore: 'หมวกเกราะซามูไรส้มแห่งผู้ปกครองป่า Helheim' },
       weapon: {
@@ -400,15 +504,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'drive-handle',
     codexNumber: 16,
+    tierRarity: 'SSR',
     name: 'Top Gear Shift Car',
     riderSeries: '16. ไดรฟ์ (Drive)',
     weaponSummary: 'Handle-Ken & Door-Ju',
     iconUrl: relic16Drive,
     accentColor: 'text-red-300 border-red-500/60',
-    twoPieceDesc: 'SPD +12%',
-    fourPieceDesc: 'ATK +15% · CRIT Rate +10%',
-    twoPieceBonus: { spdPct: 12 },
-    fourPieceBonus: { atkPct: 15, critRatePct: 10 },
+    twoPieceDesc: 'SPD +10% · ดาเมจตามส่วนต่างความเร็ว +10%',
+    fourPieceDesc: 'เมื่อเริ่มการต่อสู้ ลด SPD ศัตรูที่ SPD สูงสุด 10% (1 เทิร์น)',
+    twoPieceBonus: { spdPct: 10, spdDiffDmgPct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Tridoron Aero Visor', lore: 'หมวกเกราะรถแข่งความเร็วสูงพร้อมไฟหน้าสแกน Roidmude' },
       weapon: {
@@ -422,15 +527,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'ghost-gangun',
     codexNumber: 17,
+    tierRarity: 'R',
     name: 'Eyecon Soul Resonance',
     riderSeries: '17. โกสต์ (Ghost)',
     weaponSummary: 'Gan Gun Saber',
     iconUrl: relic17Ghost,
     accentColor: 'text-orange-200 border-amber-400/60',
-    twoPieceDesc: 'HP +12% · ATK +10%',
-    fourPieceDesc: 'Start Energy +25 · CRIT DMG +18%',
-    twoPieceBonus: { hpPct: 12, atkPct: 10 },
-    fourPieceBonus: { startEnergy: 25, critDmgPct: 18 },
+    twoPieceDesc: 'MAX HP +12% · Regen / HoT +10%',
+    fourPieceDesc: 'เมื่อ HP ลดต่ำกว่า 30% ครั้งแรกในฉาก ได้รับโล่ 15% MAX HP (1 เทิร์น)',
+    twoPieceBonus: { hpPct: 12, regenEffPct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Ore Soul Horn Visor', lore: 'หน้ากากวิญญาณเรืองแสงเชื่อมโยงพลัง 15 วีรชน Eyecon' },
       weapon: {
@@ -444,15 +550,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'exaid-gashacon',
     codexNumber: 18,
+    tierRarity: 'R',
     name: 'Mighty Critical Level 99',
     riderSeries: '18. เอ็กเซด (Ex-Aid)',
     weaponSummary: 'Gashacon Breaker',
     iconUrl: relic18Exaid,
     accentColor: 'text-pink-300 border-pink-500/60',
-    twoPieceDesc: 'CRIT Rate +12%',
-    fourPieceDesc: 'CRIT DMG +28% · SPD +8%',
-    twoPieceBonus: { critRatePct: 12 },
-    fourPieceBonus: { critDmgPct: 28, spdPct: 8 },
+    twoPieceDesc: 'ค่าฟื้นฟู HP +12% · CRIT Rate +8%',
+    fourPieceDesc: 'เมื่อฟื้นฟู HP ให้ทีม เพิ่ม CRIT DMG ให้พันธมิตรที่ HP สูงสุด +12% (1 เทิร์น)',
+    twoPieceBonus: { healEffPct: 12, critRatePct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Gamer Action Goggles', lore: 'แว่นตาเกมเมอร์อัจฉริยะวิเคราะห์ Hitbox และโอกาส Critical' },
       weapon: {
@@ -466,15 +573,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'build-pandora',
     codexNumber: 19,
+    tierRarity: 'R',
     name: 'Best Match Formula',
     riderSeries: '19. บิลด์ (Build)',
     weaponSummary: 'Drill Crusher',
     iconUrl: relic19Build,
     accentColor: 'text-cyan-300 border-cyan-500/60',
-    twoPieceDesc: 'HP +12% · DEF +12%',
-    fourPieceDesc: 'ATK +12% · Start Energy +20',
-    twoPieceBonus: { hpPct: 12, defPct: 12 },
-    fourPieceBonus: { atkPct: 12, startEnergy: 20 },
+    twoPieceDesc: 'DEF +12% · ATK +8%',
+    fourPieceDesc: 'เมื่อเพิ่ม ATK Up หรือ DEF Up ให้ทีม ฟื้นเกจพลังงานผู้สวมใส่ +6% (1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { defPct: 12, atkPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'RabbitTank Twin Lens', lore: 'เลนส์คู่สมการฟิสิกส์วิเคราะห์จุดอ่อนศัตรู' },
       weapon: {
@@ -488,15 +596,16 @@ export const RELIC_SETS: RelicSetDefinition[] = [
   {
     id: 'zio-chronicle',
     codexNumber: 20,
+    tierRarity: 'UR',
     name: 'Ohma Ridewatch Sovereign',
     riderSeries: '20. จีโอ (Zi-O)',
     weaponSummary: 'Zikan Girade',
     iconUrl: relic20Zio,
     accentColor: 'text-amber-300 border-amber-500/60',
-    twoPieceDesc: 'ATK +15%',
-    fourPieceDesc: 'CRIT DMG +25% · CRIT Rate +8%',
-    twoPieceBonus: { atkPct: 15 },
-    fourPieceBonus: { critDmgPct: 25, critRatePct: 8 },
+    twoPieceDesc: 'SPD +8% · ประสิทธิภาพฟื้นฟูพลังงาน +10%',
+    fourPieceDesc: 'Active ช่วยเหลือ/ล้างสถานะทีม มอบ Speed Up +10% (1 เทิร์น, CD 2 เทิร์น)',
+    twoPieceBonus: { spdPct: 8, energyRegenEffPct: 10 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Katakana Chronos Crown', lore: 'มงกุฎกาลเวลาแห่งราชาไรเดอร์ผู้ครองทุกยุค' },
       weapon: {
@@ -508,17 +617,72 @@ export const RELIC_SETS: RelicSetDefinition[] = [
     },
   },
 
-  // ================= EXTRA / SECRET SETS =================
+  // ================= EXTRA SIGNATURE RIDER SETS (Reiwa / Limited / Myth / Secret) =================
+  {
+    id: 'hypermuteki-golden',
+    tierRarity: 'SECRET',
+    name: 'Golden Invincibility',
+    riderSeries: 'Hyper Muteki (Heisei Limited)',
+    weaponSummary: 'Hyper Critical Sparking',
+    accentColor: 'text-yellow-200 border-yellow-400/70',
+    twoPieceDesc: 'ATK +12% · เกจพลังงานเมื่อตีพื้นฐาน +5%',
+    fourPieceDesc: 'เมื่อใช้ Active Skill มอบ Rider Shield (12% MAX HP, 1 เทิร์น)',
+    twoPieceBonus: { atkPct: 12, basicEnergyGainPct: 5 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Muteki Golden Crown', lore: 'มงกุฎทองคำเปล่งประกายระดับสูงสุดที่ไร้ขีดจำกัด' },
+      weapon: { name: 'Sparking Golden Gauntlets', lore: 'ถุงมือแสงทองเร่งพลังโจมตีไร้เทียมทาน' },
+      armor: { name: 'No Continues Golden Plate', lore: 'เกราะพิกเซลทองคำสร้างโล่พลังงานคุ้มกันผู้สวมใส่' },
+      relic: { name: 'Hyper Critical Greaves', lore: 'รองเท้าพุ่งทะลุกรอบเวลาปิดฉากศัตรู' },
+    },
+  },
+  {
+    id: 'mao-crystal',
+    tierRarity: 'UR',
+    name: 'Crystal Resonance Barrier',
+    riderSeries: 'Mao (Cristal)',
+    weaponSummary: 'Crystal Prism Core',
+    accentColor: 'text-cyan-200 border-cyan-400/60',
+    twoPieceDesc: 'MAX HP +12% · ความแกร่งโล่ +15%',
+    fourPieceDesc: 'เมื่อโล่ถูกโจมตีหรือแตก ยิงดาเมจคริสตัล 80% ATK สวนกลับ (1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { hpPct: 12, shieldStrengthPct: 15 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Cristal Prism Visor', lore: 'หน้ากากคริสตัลหักเหแสงป้องกันการโจมตี' },
+      weapon: { name: 'Prism Shatter Bracers', lore: 'ปลอกแขนผลึกสะท้อนแรงกระแทกเป็นดาเมจเวท' },
+      armor: { name: 'Aegis Quartz Mantle', lore: 'เกราะคริสตัลเสริมความแกร่งของบาเรีย' },
+      relic: { name: 'Glass Horizon Boots', lore: 'รองเท้าผลึกแก้วเคลื่อนที่ไร้เสียง' },
+    },
+  },
+  {
+    id: 'zeroone-rising',
+    tierRarity: 'UR',
+    name: 'Rising Impact Overdrive',
+    riderSeries: 'Kamen Rider Zero-One',
+    weaponSummary: 'Attache Calibur',
+    accentColor: 'text-lime-200 border-lime-400/60',
+    twoPieceDesc: 'SPD +10% · ดาเมจสกิลหลายฮิต/เร่งเทิร์น +10%',
+    fourPieceDesc: 'ทุกครั้งที่ทีมใช้ Active Skill ครบ 3 ครั้ง ผู้สวมใส่ได้ Speed Up +15% (1 เทิร์น)',
+    twoPieceBonus: { spdPct: 10, multiHitDmgPct: 10 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Hopper Sensor Helm', lore: 'หมวก AI คำนวณวิถีคอมโบความเร็วสูง' },
+      weapon: { name: 'Attache Calibur Grips', lore: 'ปลอกแขนควงดาบตัดผ่านความเร็วเสียง' },
+      armor: { name: 'Hiden Rising Suit', lore: 'ชุดไฮเทคนีออนไลม์เร่งจังหวะทีม' },
+      relic: { name: 'Rising Impact Greaves', lore: 'สนับแข้งกระโดดแรงส่งสูงปลดปล่อย Rising Impact' },
+    },
+  },
   {
     id: 'geats-desire',
+    tierRarity: 'UR',
     name: 'Desire Mark IX',
     riderSeries: 'Kamen Rider Geats',
     weaponSummary: 'Geats Buster QB9',
     accentColor: 'text-orange-200 border-orange-400/60',
-    twoPieceDesc: 'CRIT Rate +10%',
-    fourPieceDesc: 'ATK +18% · SPD +8%',
-    twoPieceBonus: { critRatePct: 10 },
-    fourPieceBonus: { atkPct: 18, spdPct: 8 },
+    twoPieceDesc: 'CRIT Rate +12% · ATK +8%',
+    fourPieceDesc: 'เมื่อติดคริติคอลใส่ศัตรูที่ไม่มีบัฟ สร้างดาเมจโบนัส 20% ATK (1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { critRatePct: 12, atkPct: 8 },
+    fourPieceBonus: {},
     pieces: {
       helm: { name: 'Nine-Tail Fox Visor', lore: 'หน้ากากจิ้งจอกเก้าหางผู้เขียนกฎ Desire Grand Prix' },
       weapon: { name: 'Magnum Boost Mk.IX Brace', lore: 'ปลอกแขนยิงกระสุนแสงผสานเพลิงทมิฬ' },
@@ -527,16 +691,144 @@ export const RELIC_SETS: RelicSetDefinition[] = [
     },
   },
   {
+    id: 'myth-chronicle',
+    tierRarity: 'UR',
+    name: 'Mythic Chronicle Hymn',
+    riderSeries: 'My-th',
+    weaponSummary: 'Chronicle Grimoire',
+    accentColor: 'text-amber-200 border-amber-300/60',
+    twoPieceDesc: 'ค่าฟื้นฟู HP +15% · MAX HP +8%',
+    fourPieceDesc: 'เมื่อฟื้นฟู HP ให้พันธมิตรที่ HP <50% มอบ DEF Up +15% (1 เทิร์น, 1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { healEffPct: 15, hpPct: 8 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Legend Feather Crown', lore: 'มงกุฎตำนานคุ้มครองผู้รอดชีวิตในสนามรบ' },
+      weapon: { name: 'Chronicle Weaver Gloves', lore: 'ถุงมือทอแสงฟื้นคืนพลังชีวิตให้พันธมิตร' },
+      armor: { name: 'Mythic Sanctuary Robe', lore: 'เสื้อคลุมตำนานเสริมความทนทานให้ทีม' },
+      relic: { name: 'Finale Stride Boots', lore: 'รองเท้าก้าวสู่บทสรุปแห่งชัยชนะ' },
+    },
+  },
+  {
+    id: 'zeztz-dream',
+    tierRarity: 'SSR',
+    name: 'Lucid Guard Matrix',
+    riderSeries: 'Zeztz',
+    weaponSummary: 'Dream Matrix Shield',
+    accentColor: 'text-indigo-200 border-indigo-400/60',
+    twoPieceDesc: 'Effect RES +15% · เกจพลังงานเมื่อตีพื้นฐาน +5%',
+    fourPieceDesc: 'เมื่อกางโล่หรือป้องกันดาเมจสำเร็จ ลด ATK ผู้โจมตี 10% (1 เทิร์น, 1 ครั้ง/เทิร์น)',
+    twoPieceBonus: { effectResPct: 15, basicEnergyGainPct: 5 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Lucid Visor MK-Z', lore: 'หน้ากากวิเคราะห์คลื่นจิตป้องกันสถานะผิดปกติ' },
+      weapon: { name: 'Pulse Guard Gauntlets', lore: 'ปลอกแขนเบี่ยงแรงโจมตีและลดพลังศัตรู' },
+      armor: { name: 'Matrix Weave Armor', lore: 'เกราะกันสถานะและดูดซับแรงกระแทก' },
+      relic: { name: 'Astral Step Boots', lore: 'รองเท้าเคลื่อนที่ในห้วงฝันอย่างมั่นคง' },
+    },
+  },
+  {
+    id: 'rid-breaker',
+    tierRarity: 'SSR',
+    name: 'Nullify Breaker Protocol',
+    riderSeries: 'RID',
+    weaponSummary: 'Dispel Blade',
+    accentColor: 'text-sky-200 border-sky-400/60',
+    twoPieceDesc: 'เจาะเกราะ (DEF Pen) +10% · Effect RES +10%',
+    fourPieceDesc: 'เมื่อลบบัฟศัตรูสำเร็จ เพิ่มดาเมจผู้สวมใส่ +12% (1 เทิร์น)',
+    twoPieceBonus: { defPenPct: 10, effectResPct: 10 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Breaker Scan Visor', lore: 'หน้ากากจับจุดอ่อนบัฟและเกราะศัตรู' },
+      weapon: { name: 'Nullify Edge Bracers', lore: 'ปลอกแขนตัดสลายพลังบัฟของศัตรู' },
+      armor: { name: 'RID Tactical Plate', lore: 'เกราะยุทธวิธีต้านทานสถานะผิดปกติ' },
+      relic: { name: 'Pierce Dash Greaves', lore: 'รองเท้าพุ่งเจาะเกราะตรงเข้าสู่จุดตาย' },
+    },
+  },
+  {
+    id: 'saber-rekka',
+    tierRarity: 'SSR',
+    name: 'Flame Swordsman Rekka',
+    riderSeries: 'Kamen Rider Saber',
+    weaponSummary: 'Kaenken Rekka',
+    iconUrl: undefined,
+    accentColor: 'text-orange-200 border-red-400/60',
+    twoPieceDesc: 'ATK +10% · ดาเมจสถานะ Burn +15%',
+    fourPieceDesc: 'เมื่อโจมตีศัตรูที่ติด Burn ยืดระยะเวลา Burn +1 เทิร์น (สูงสุด 3T, 1 ครั้ง/ฉาก)',
+    twoPieceBonus: { atkPct: 10, burnDmgPct: 15 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Brave Dragon Horn', lore: 'หมวกเกราะมังกรเพลิงแห่งนักดาบอัคคี' },
+      weapon: { name: 'Kaenken Rekka Grips', lore: 'ถุงมือจับดาบเพลิงจุดเปลวไฟต่อเนื่อง' },
+      armor: { name: 'Wonder Story Plate', lore: 'เกราะแห่งบทเพลงเปลวไฟเพิ่มพลังโจมตี' },
+      relic: { name: 'Xross Ember Boots', lore: 'รองเท้าเพลิงลุกโชนแผดเผาศัตรู' },
+    },
+  },
+  {
+    id: 'revi-vistamp',
+    tierRarity: 'SSR',
+    name: 'Buddy Remix Vistamp',
+    riderSeries: 'Kamen Rider Revi',
+    weaponSummary: 'Ohinbuster 50',
+    accentColor: 'text-pink-200 border-cyan-400/60',
+    twoPieceDesc: 'ATK +10% · ดาเมจโจมตีซ้ำ/ประสาน +12%',
+    fourPieceDesc: 'โจมตีเดี่ยวสร้างดาเมจเพิ่ม 15% ATK หากพันธมิตรเพิ่งโจมตีเป้าเดียวกัน',
+    twoPieceBonus: { atkPct: 10, followUpDmgPct: 12 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Rex Stamp Visor', lore: 'หน้ากากไดโนเสาร์ประสานจังหวะคู่หู' },
+      weapon: { name: 'Remix Sync Gauntlets', lore: 'ปลอกแขนประสานคอมโบกับพันธมิตร' },
+      armor: { name: 'Vistamp Twin Suit', lore: 'ชุดนีออนชมพู-ฟ้าเสริมพลังโจมตีคู่' },
+      relic: { name: 'Stamping Finish Boots', lore: 'รองเท้าปิดฉากคอมโบคู่หู' },
+    },
+  },
+  {
+    id: 'gavv-gochizo',
+    tierRarity: 'SSR',
+    name: 'Popping Sweet Shield',
+    riderSeries: 'Kamen Rider Gavv',
+    weaponSummary: 'Gavvgablade',
+    accentColor: 'text-purple-200 border-pink-400/60',
+    twoPieceDesc: 'MAX HP +10% · ค่าโล่ที่สร้างได้ +12%',
+    fourPieceDesc: 'เมื่อได้รับโล่ใหม่ จะได้รับ DEF Up +12% (1 เทิร์น)',
+    twoPieceBonus: { hpPct: 10, shieldStrengthPct: 12 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Gummy Pop Visor', lore: 'หน้ากากเจลลี่ดูดซับแรงกระแทกอย่างยืดหยุ่น' },
+      weapon: { name: 'Gochizo Assist Gloves', lore: 'ถุงมือเสริมพลังโล่ป้องกันทีม' },
+      armor: { name: 'Overload Candy Plate', lore: 'เกราะพลังหวานแกร่งขึ้นเมื่อมีโล่' },
+      relic: { name: 'Sweet Bounce Boots', lore: 'รองเท้ายืดหยุ่นรับแรงกระแทก' },
+    },
+  },
+  {
+    id: 'gotchard-alchemy',
+    tierRarity: 'SR',
+    name: 'Alchemy Chemy Restore',
+    riderSeries: 'Kamen Rider Gotchard',
+    weaponSummary: 'Gotcharge Gun',
+    accentColor: 'text-cyan-200 border-sky-400/60',
+    twoPieceDesc: 'ค่าฟื้นฟู HP +12% · Effect RES +10%',
+    fourPieceDesc: 'เมื่อล้างดีบัฟพันธมิตรสำเร็จ มอบ Nano-Repair ฟื้นฟู HP 5% MAX HP (1 เทิร์น)',
+    twoPieceBonus: { healEffPct: 12, effectResPct: 10 },
+    fourPieceBonus: {},
+    pieces: {
+      helm: { name: 'Steamhopper Goggles', lore: 'แว่นเล่นแร่แปรธาตุวิเคราะห์สารพิษและดีบัฟ' },
+      weapon: { name: 'Alchemy Synth Bracers', lore: 'ปลอกแขนสังเคราะห์เคมีฟื้นฟูสภาพ' },
+      armor: { name: 'Chemy Cobalt Suit', lore: 'เกราะแร่ธาตุต้านทานสถานะผิดปกติ' },
+      relic: { name: 'Hopper Fever Greaves', lore: 'รองเท้าเร่งปฏิกิริยาเยียวยาทีม' },
+    },
+  },
+  {
     id: 'evolto-blackhole',
+    tierRarity: 'SECRET',
     name: 'Evolto Black Hole Singularity',
     riderSeries: 'Evolto [Raid Secret]',
     weaponSummary: 'Evol Trigger Black Hole',
     accentColor: 'text-fuchsia-200 border-fuchsia-400',
     isSecret: true,
-    twoPieceDesc: 'ATK +25% · HP +20%',
-    fourPieceDesc: 'ATK +35% · CRIT Rate +25% · CRIT DMG +40% · Start Energy +30',
-    twoPieceBonus: { atkPct: 25, hpPct: 20 },
-    fourPieceBonus: { atkPct: 35, critRatePct: 25, critDmgPct: 40, startEnergy: 30 },
+    twoPieceDesc: 'ATK +18% · HP +15%',
+    fourPieceDesc: 'ATK +20% · CRIT Rate +15% · CRIT DMG +25% · Start Energy +15',
+    twoPieceBonus: { atkPct: 18, hpPct: 15 },
+    fourPieceBonus: { atkPct: 20, critRatePct: 15, critDmgPct: 25, startEnergy: 15 },
     pieces: {
       helm: { name: 'Black Hole Evol Visor [SECRET]', lore: 'ดวงตาหลุมดำของ Evolto ที่กลืนกินทุกสรรพสิ่ง' },
       weapon: { name: 'Evol Trigger Black Gauntlet [SECRET]', lore: 'ปลอกแขนเร่งพลังเฟสสมบูรณ์เกินขีดจำกัด Hazard Level' },
@@ -992,20 +1284,30 @@ export function autoPickBestRelicsForHero(
     .map(normalizeRelicItem)
     .filter((it) => !it.isTrash && (!it.equippedToCharId || it.equippedToCharId === charId));
 
-  // Score each slot candidate and prefer building 2-pc / 4-pc sets from top candidates
+  const signatureSetId = getSignatureSetIdForChar(charId);
+
+  // Score each slot candidate and prefer the Rider's matching signature set + 2-pc / 4-pc synergy
   const bySlot = new Map<EquipSlot, EquipmentItem[]>();
   slots.forEach((slot) => {
     const candidates = pool
       .filter((i) => i.slot === slot)
-      .sort((a, b) => scoreRelicItem(b, role) - scoreRelicItem(a, role));
+      .sort((a, b) => {
+        const aMatch = isRelicMatchingRider(a.setId, charId) ? 1 : 0;
+        const bMatch = isRelicMatchingRider(b.setId, charId) ? 1 : 0;
+        const aSig = a.setId === signatureSetId ? 1 : 0;
+        const bSig = b.setId === signatureSetId ? 1 : 0;
+        if (bSig !== aSig) return bSig - aSig;
+        if (bMatch !== aMatch) return bMatch - aMatch;
+        return scoreRelicItem(b, role) - scoreRelicItem(a, role);
+      });
     bySlot.set(slot, candidates);
   });
 
-  // Evaluate best combination considering top 3 candidates per slot for set bonus synergy
-  const c0 = bySlot.get('helm')?.slice(0, 3) || [];
-  const c1 = bySlot.get('weapon')?.slice(0, 3) || [];
-  const c2 = bySlot.get('armor')?.slice(0, 3) || [];
-  const c3 = bySlot.get('relic')?.slice(0, 3) || [];
+  // Evaluate best combination considering top 4 candidates per slot for signature + set synergy
+  const c0 = bySlot.get('helm')?.slice(0, 4) || [];
+  const c1 = bySlot.get('weapon')?.slice(0, 4) || [];
+  const c2 = bySlot.get('armor')?.slice(0, 4) || [];
+  const c3 = bySlot.get('relic')?.slice(0, 4) || [];
 
   const choicesPerSlot = [
     c0.length ? c0 : [null],
@@ -1023,14 +1325,18 @@ export function autoPickBestRelicsForHero(
         for (const d of choicesPerSlot[3]) {
           const picked = [a, b, c, d].filter((x): x is EquipmentItem => Boolean(x));
           if (picked.length === 0) continue;
-          let total = picked.reduce((s, item) => s + scoreRelicItem(item, role), 0);
+          let total = picked.reduce((s, item) => {
+            const matchBonus = item.setId === signatureSetId ? 420 : item.setId === 'evolto-blackhole' ? 480 : 0;
+            return s + scoreRelicItem(item, role) + matchBonus;
+          }, 0);
           const setCounts = new Map<RelicSetId, number>();
           picked.forEach((item) => {
             if (item.setId) setCounts.set(item.setId, (setCounts.get(item.setId) || 0) + 1);
           });
-          setCounts.forEach((count) => {
-            if (count >= 4) total += 260;
-            else if (count >= 2) total += 95;
+          setCounts.forEach((count, setId) => {
+            const sigMult = setId === signatureSetId ? 1.5 : 1;
+            if (count >= 4) total += Math.round(260 * sigMult);
+            else if (count >= 2) total += Math.round(95 * sigMult);
           });
           if (total > bestScore) {
             bestScore = total;
@@ -1064,6 +1370,22 @@ export function evaluateEquippedRelics(equipped: EquipmentItem[]) {
   let critRatePct = 0;
   let critDmgPct = 0;
   let startEnergyBonus = 0;
+  let basicEnergyGainPct = 0;
+  let counterDmgPct = 0;
+  let energyRegenEffPct = 0;
+  let shieldStrengthPct = 0;
+  let multiHitDmgPct = 0;
+  let healEffPct = 0;
+  let regenEffPct = 0;
+  let debuffedDmgPct = 0;
+  let lifestealPct = 0;
+  let bonusApChancePct = 0;
+  let spdDiffDmgPct = 0;
+  let effectResPct = 0;
+  let defPenPct = 0;
+  let burnDmgPct = 0;
+  let followUpDmgPct = 0;
+  let bossDmgCutPct = 0;
 
   const addRoll = (roll: RelicStatRoll) => {
     if (roll.key === 'HP') flatHp += roll.value;
@@ -1087,6 +1409,7 @@ export function evaluateEquippedRelics(equipped: EquipmentItem[]) {
   });
 
   const activeSets: EquippedSetActivation[] = [];
+  const activeFourPieceSetIds: RelicSetId[] = [];
   const applyBonus = (b: RelicSetBonusStats) => {
     pctAtk += b.atkPct || 0;
     pctHp += b.hpPct || 0;
@@ -1095,6 +1418,22 @@ export function evaluateEquippedRelics(equipped: EquipmentItem[]) {
     critRatePct += b.critRatePct || 0;
     critDmgPct += b.critDmgPct || 0;
     startEnergyBonus += b.startEnergy || 0;
+    basicEnergyGainPct += b.basicEnergyGainPct || 0;
+    counterDmgPct += b.counterDmgPct || 0;
+    energyRegenEffPct += b.energyRegenEffPct || 0;
+    shieldStrengthPct += b.shieldStrengthPct || 0;
+    multiHitDmgPct += b.multiHitDmgPct || 0;
+    healEffPct += b.healEffPct || 0;
+    regenEffPct += b.regenEffPct || 0;
+    debuffedDmgPct += b.debuffedDmgPct || 0;
+    lifestealPct += b.lifestealPct || 0;
+    bonusApChancePct += b.bonusApChancePct || 0;
+    spdDiffDmgPct += b.spdDiffDmgPct || 0;
+    effectResPct += b.effectResPct || 0;
+    defPenPct += b.defPenPct || 0;
+    burnDmgPct += b.burnDmgPct || 0;
+    followUpDmgPct += b.followUpDmgPct || 0;
+    bossDmgCutPct += b.bossDmgCutPct || 0;
   };
 
   counts.forEach((count, setId) => {
@@ -1103,7 +1442,10 @@ export function evaluateEquippedRelics(equipped: EquipmentItem[]) {
     const has2Piece = count >= 2;
     const has4Piece = count >= 4;
     if (has2Piece) applyBonus(set.twoPieceBonus);
-    if (has4Piece) applyBonus(set.fourPieceBonus);
+    if (has4Piece) {
+      applyBonus(set.fourPieceBonus);
+      activeFourPieceSetIds.push(setId);
+    }
     activeSets.push({ set, count, has2Piece, has4Piece });
   });
 
@@ -1119,6 +1461,23 @@ export function evaluateEquippedRelics(equipped: EquipmentItem[]) {
     critRatePct,
     critDmgPct,
     startEnergyBonus,
+    basicEnergyGainPct,
+    counterDmgPct,
+    energyRegenEffPct,
+    shieldStrengthPct,
+    multiHitDmgPct,
+    healEffPct,
+    regenEffPct,
+    debuffedDmgPct,
+    lifestealPct,
+    bonusApChancePct,
+    spdDiffDmgPct,
+    effectResPct,
+    defPenPct,
+    burnDmgPct,
+    followUpDmgPct,
+    bossDmgCutPct,
+    activeFourPieceSetIds,
     activeSets,
   };
 }

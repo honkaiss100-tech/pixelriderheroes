@@ -480,14 +480,14 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
             </div>
 
             {/* Stage Selector + Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
               <select
                 value={patrol.selectedStageId}
                 onChange={(e) => {
                   soundFx.tap();
                   onSelectStage(e.target.value);
                 }}
-                className="flex-1 min-h-[42px] bg-[#0B1726] border-2 border-[#3C5878] focus:border-[#D4AF5A] px-3 text-xs font-bold text-slate-100 outline-none cursor-pointer"
+                className="flex-1 min-w-0 min-h-[42px] bg-[#0B1726] border-2 border-[#3C5878] focus:border-[#D4AF5A] px-3 text-xs font-bold text-slate-100 outline-none cursor-pointer truncate"
               >
                 {STAGES.map((st, idx) => {
                   const isCleared = save.clearedStages.includes(st.id);
@@ -505,7 +505,7 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
                 disabled={!canStartPatrol}
                 onClick={handleSingleRun}
                 title="ใช้ 1 แคปซูลพลังงาน เพื่อลาดตระเวนทันที 1 รอบ"
-                className="min-h-[42px] px-3 bg-[#12334D] hover:bg-[#194568] disabled:opacity-40 disabled:cursor-not-allowed border-2 border-cyan-400/70 text-cyan-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[42px] px-3 bg-[#12334D] hover:bg-[#194568] disabled:opacity-40 disabled:cursor-not-allowed border-2 border-cyan-400/70 text-cyan-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Zap className="w-3.5 h-3.5 text-emerald-300" />
                 <span>ด่วน 1 รอบ</span>
@@ -518,7 +518,7 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
                   soundFx.sparkle();
                   onTogglePatrol();
                 }}
-                className={`min-h-[42px] px-4 border-2 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-all ${
+                className={`min-h-[42px] px-4 border-2 font-black text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all ${
                   patrol.isPatrolling
                     ? 'bg-gradient-to-b from-rose-500 to-rose-700 hover:from-rose-400 hover:to-rose-600 border-rose-200 text-white'
                     : 'bg-gradient-to-b from-[#F5D680] to-[#C89B3C] hover:from-[#FDE68A] hover:to-[#D9AE52] disabled:opacity-40 disabled:cursor-not-allowed border-[#FFF2BE] text-[#1C1404]'
@@ -526,13 +526,13 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
               >
                 {patrol.isPatrolling ? (
                   <>
-                    <Pause className="w-4 h-4" />
-                    <span>หยุดการลาดตระเวน</span>
+                    <Pause className="w-4 h-4 shrink-0" />
+                    <span>หยุดลาดตระเวน</span>
                   </>
                 ) : (
                   <>
-                    <Swords className="w-4 h-4" />
-                    <span>ต่อสู้ซ้ำในการลาดตระเวน</span>
+                    <Swords className="w-4 h-4 shrink-0" />
+                    <span>เริ่มลาดตระเวน</span>
                   </>
                 )}
               </button>

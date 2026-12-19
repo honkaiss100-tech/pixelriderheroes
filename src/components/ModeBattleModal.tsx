@@ -9,6 +9,7 @@ import {
   ElementType,
   EnemyDefinition,
   PlayerSaveState,
+  RelicSetId,
   RiderFormMode,
 } from '../types/game';
 import { computeHeroStats } from '../utils/gameLogic';
@@ -54,6 +55,15 @@ import {
   popupKindToTone,
   reorderUidOrderAdvanceTeam,
 } from '../utils/skillEffectResolver';
+import {
+  applyBattleStartRelicEffects,
+  applyOnHitRelicDefenses,
+  applyPostActionRelicEffects,
+  applyPostHitRelicEffects,
+  applyTurnStartRelicEffects,
+  createRelicTriggerState,
+  has4PcSet,
+} from '../utils/relicSetMechanics';
 
 export interface RivalRiderEnemy {
   uid: string;
@@ -114,6 +124,8 @@ interface CombatUnit extends UnitBuffTrackers {
   atkBuffTurns: number;
   invincibleTurns: number;
   anim: AnimState;
+  relicBonuses?: ReturnType<typeof computeHeroStats>['relicBonuses'];
+  relic4PcSets?: RelicSetId[];
 }
 
 const MODE_UNIT_ADAPTER: CombatStatAdapter<CombatUnit> = {
@@ -267,6 +279,7 @@ export const ModeBattleModal: React.FC<{
   const heroDmgRef = useRef<Record<string, number>>({});
   const ultAudioUsedInStageRef = useRef(false);
   const oooHitCountRef = useRef<Record<string, number>>({});
+  const relicTriggerRef = useRef(createRelicTriggerState());
 
   autoRef.current = autoBattle;
   pausedRef.current = isPaused;
@@ -418,6 +431,8 @@ export const ModeBattleModal: React.FC<{
         invincibleTurns: isMuteki ? 1 : 0,
         ...INITIAL_BUFF_TRACKERS,
         anim: 'IDLE',
+        relicBonuses: st.relicBonuses,
+        relic4PcSets: st.activeFourPieceSetIds,
       });
     });
 
@@ -526,7 +541,7 @@ export const ModeBattleModal: React.FC<{
         next();
         return;
       }
-      const actor = { ...all[idx] };
+      let actor = { ...all[idx] };
       const char = actor.charDef!;
       const prog = save.heroes[char.id];
       const effSkills = getEffectiveSkills(char, actor.formMode || 'BASE');
@@ -598,11 +613,22 @@ export const ModeBattleModal: React.FC<{
       const spdScale = speedRef.current;
       const isOffensiveSkill = skill.target === 'ALL_ENEMIES' || skill.target === 'SINGLE_ENEMY';
 
+      // Turn-start Relic 4-Pc effects (Hibiki 4-Pc + cooldown ticks)
+      const turnStartAll = all.map((u, i) => (i === idx ? actor : { ...u }));
+      const turnRelicRes = applyTurnStartRelicEffects(turnStartAll, actor.uid, relicTriggerRef.current);
+      if (turnRelicRes.popups.length > 0 || turnRelicRes.logs.length > 0) {
+        turnStartAll.splice(0, turnStartAll.length, ...turnRelicRes.units);
+        actor = turnStartAll[idx];
+        turnRelicRes.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+        turnRelicRes.logs.forEach((l) => pushLog(l));
+      }
+
       // Start-of-turn Regen / HoT & Recovery Aura ticks
       const totalRegenPct = (actor.regenTurns > 0 ? actor.regenPct : 0) + teamAuras.regenPct;
+      const regenMult = 1 + (actor.relicBonuses?.regenEffPct || 0) / 100;
       const startTurnHeal =
         totalRegenPct > 0 && actor.hp < actor.maxHp
-          ? Math.max(12, Math.round((actor.maxHp * totalRegenPct) / 100))
+          ? Math.max(12, Math.round(((actor.maxHp * totalRegenPct) / 100) * regenMult))
           : 0;
       if (startTurnHeal > 0) {
         spawnPopup(actor.uid, `+${startTurnHeal} HoT`, 'heal');
@@ -614,13 +640,14 @@ export const ModeBattleModal: React.FC<{
         apRef.current = Math.min(MAX_TEAM_AP, apRef.current + 1);
         setTeamAp(apRef.current);
         const guardShield = Math.round(actor.maxHp * 0.14);
-        const nextUnits = all.map((u, i) => (i === idx ? { ...actor } : { ...u }));
+        const enRegenMultG = 1 + (actor.relicBonuses?.energyRegenEffPct || 0) / 100;
+        const nextUnits = turnStartAll.map((u, i) => (i === idx ? { ...actor } : { ...u }));
         let updatedGuard = {
           ...nextUnits[idx],
           hp: Math.min(nextUnits[idx].maxHp, nextUnits[idx].hp + startTurnHeal),
           energy: Math.min(
             100,
-            nextUnits[idx].energy + 25 + (nextUnits[idx].energyRegenTurns > 0 ? nextUnits[idx].energyRegenAmt : 0)
+            nextUnits[idx].energy + Math.round((25 + (nextUnits[idx].energyRegenTurns > 0 ? nextUnits[idx].energyRegenAmt : 0)) * enRegenMultG)
           ),
           defBuffPct: Math.max(nextUnits[idx].defBuffPct, 25),
           defBuffTurns: 2,
@@ -658,19 +685,21 @@ export const ModeBattleModal: React.FC<{
       }
 
       // Prepare actor AP / Energy / Cooldowns
-      const preUnits = all.map((u, i) => (i === idx ? { ...actor } : { ...u }));
+      const preUnits = turnStartAll.map((u, i) => (i === idx ? { ...actor } : { ...u }));
       if (startTurnHeal > 0) {
         preUnits[idx].hp = Math.min(preUnits[idx].maxHp, preUnits[idx].hp + startTurnHeal);
       }
+      const enRegenMult = 1 + (actor.relicBonuses?.energyRegenEffPct || 0) / 100;
       if (preUnits[idx].energyRegenTurns > 0) {
-        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + preUnits[idx].energyRegenAmt);
+        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + Math.round(preUnits[idx].energyRegenAmt * enRegenMult));
       }
       if (resolvedAction === 'BASIC') {
         apRef.current = Math.min(MAX_TEAM_AP, apRef.current + getBasicSkillApGain(skill));
-        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + (skill.energyGain ?? 25));
+        const basicEnMult = 1 + ((actor.relicBonuses?.basicEnergyGainPct || 0) + (actor.relicBonuses?.energyRegenEffPct || 0)) / 100;
+        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + Math.round((skill.energyGain ?? 25) * basicEnMult));
       } else if (resolvedAction === 'ACTIVE') {
         apRef.current = Math.max(0, apRef.current - activeApCost);
-        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + (skill.energyGain ?? 35));
+        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + Math.round((skill.energyGain ?? 35) * enRegenMult));
         preUnits[idx].skillCooldown = 1;
       } else {
         preUnits[idx].energy = 0;
@@ -898,34 +927,83 @@ export const ModeBattleModal: React.FC<{
                 isUltimate: resolvedAction === 'ULTIMATE',
               });
               consumedStacks = Math.max(consumedStacks, cond.consumedStacks);
+              const targetBefore = nextUnits[tIdx];
+              const wasDebuffedBefore = targetBefore.defDebuffTurns > 0 || targetBefore.atkDebuffTurns > 0 || targetBefore.spdDebuffTurns > 0 || targetBefore.burnTurns > 0 || targetBefore.vulnTurns > 0 || targetBefore.silenceTurns > 0;
+              const wasBurningBefore = targetBefore.burnTurns > 0;
+              const wasDefDownBefore = targetBefore.defDebuffTurns > 0;
+              const wasMarkedBefore = targetBefore.vulnTurns > 0;
+              const hadBuffBefore = targetBefore.atkBuffTurns > 0 || targetBefore.defBuffTurns > 0 || targetBefore.spdBuffTurns > 0 || targetBefore.shieldHp > 0;
+              const rb = actor.relicBonuses;
+              const bonusDefPen = rb?.defPenPct || 0;
               const effTargetDef =
                 t.def *
                 Math.max(0, 1 - (t.defDebuffPct || 0) / 100) *
-                Math.max(0, 1 - (skill.ignoreDefPct || 0) / 100);
+                Math.max(0, 1 - ((skill.ignoreDefPct || 0) + bonusDefPen) / 100);
+              const relicDmgMult =
+                1 +
+                (wasDebuffedBefore ? (rb?.debuffedDmgPct || 0) : 0) / 100 +
+                (wasBurningBefore ? (rb?.burnDmgPct || 0) : 0) / 100 +
+                ((skill.hits ?? 1) > 1 ? (rb?.multiHitDmgPct || 0) : 0) / 100 +
+                (getEffectiveUnitSpd(actor) > getEffectiveUnitSpd(targetBefore) ? (rb?.spdDiffDmgPct || 0) : 0) / 100;
               const raw =
                 effAtk *
                 totalMult *
                 skillScale *
                 cond.mult *
+                relicDmgMult *
                 elMult *
                 (isCrit ? critMult : 1) *
                 (0.94 + Math.random() * 0.12);
               const dmg = Math.max(15, Math.round(raw * (100 / (100 + effTargetDef * 0.75))));
               let followUpDmg = 0;
               if (skill.followUpMult && skill.followUpMult > 0) {
+                const fuMult = 1 + (rb?.followUpDmgPct || 0) / 100;
                 followUpDmg = Math.max(
                   10,
-                  Math.round(effAtk * skill.followUpMult * skillScale * elMult * (100 / (100 + effTargetDef * 0.75)))
+                  Math.round(effAtk * skill.followUpMult * fuMult * skillScale * elMult * (100 / (100 + effTargetDef * 0.75)))
                 );
               }
-              const combined = dmg + followUpDmg;
-              dmgSum += combined;
+              let combined = dmg + followUpDmg;
               const deb = applyHitDebuffsToTarget(
                 { ...nextUnits[tIdx], hp: Math.max(0, nextUnits[tIdx].hp - combined), anim: 'DAMAGE' as const },
                 skill,
                 MODE_UNIT_ADAPTER
               );
               nextUnits[tIdx] = deb.next;
+              const appliedDefDown = Boolean(skill.enemyDefDownPct && skill.enemyDefDownPct > 0);
+              const postHit = applyPostHitRelicEffects({
+                units: nextUnits,
+                actorUid: actor.uid,
+                targetUid: t.uid,
+                actionType: resolvedAction === 'ULTIMATE' ? 'ULTIMATE' : resolvedAction === 'ACTIVE' ? 'ACTIVE' : 'BASIC',
+                isCrit,
+                wasDebuffedBefore,
+                wasBurningBefore,
+                wasDefDownBefore,
+                wasMarkedBefore,
+                hadBuffBefore,
+                dispelledCount: deb.dispelled,
+                appliedDefDown,
+                targetCount: targets.length,
+                adapter: MODE_UNIT_ADAPTER,
+                state: relicTriggerRef.current,
+                lifestealPct: rb?.lifestealPct || 0,
+                damageDealt: combined,
+              });
+              nextUnits = postHit.units;
+              if (postHit.bonusDamage > 0) {
+                const bonusIdx = nextUnits.findIndex((u) => u.uid === t.uid);
+                if (bonusIdx !== -1) {
+                  nextUnits[bonusIdx] = {
+                    ...nextUnits[bonusIdx],
+                    hp: Math.max(0, nextUnits[bonusIdx].hp - postHit.bonusDamage),
+                  };
+                  combined += postHit.bonusDamage;
+                }
+              }
+              postHit.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+              postHit.logs.forEach((l) => pushLog(l));
+              dmgSum += combined;
               const isKill = nextUnits[tIdx].hp <= 0;
               const isOverkill = isKill && (combined - t.hp) / Math.max(1, t.maxHp) >= 0.25;
               const isLastEnemy = isKill && nextUnits.filter((u) => u.side === 'ENEMY' && u.hp > 0).length === 0;
@@ -1009,6 +1087,34 @@ export const ModeBattleModal: React.FC<{
         }
         if (util.advanceTeamPct > 0) {
           orderRef.current = reorderUidOrderAdvanceTeam(orderRef.current, cursorRef.current, nextUnits, 'HERO');
+        }
+
+        const postAction = applyPostActionRelicEffects({
+          units: nextUnits,
+          actorUid: actor.uid,
+          actionType: resolvedAction === 'ULTIMATE' ? 'ULTIMATE' : resolvedAction === 'ACTIVE' ? 'ACTIVE' : 'BASIC',
+          didHealAlly: skill.target === 'TEAM_HEAL' || Boolean(skill.healPercent && skill.healPercent > 0),
+          didCleanseTeam: Boolean(skill.cleanseTeamDebuffs) || skill.target === 'TEAM_HEAL',
+          didCleanseAlly: Boolean(skill.cleanseLowestAlly),
+          didGrantShield: Boolean(skill.teamShieldPct || skill.selfShieldPct) || skill.target === 'TEAM_DEF_BUFF' || skill.target === 'SELF_SHIELD',
+          didGrantAtkOrDefBuff: Boolean(skill.teamAtkBuffPercent || skill.teamDefBuffPct || skill.selfAtkBuffPct || skill.selfDefBuffPct) || skill.target === 'TEAM_ATK_BUFF' || skill.target === 'TEAM_DEF_BUFF',
+          didAdvanceAction: util.advanceTeamPct > 0 || Boolean(skill.actionAdvanceAllyPct || skill.actionAdvanceTeamPct),
+          didGrantDmgCut: Boolean(skill.teamDmgCutPct),
+          didSpreadBuff: Boolean(skill.spreadBestAllyBuff),
+          didGrantSpdBuff: Boolean(skill.teamSpdBuffPct || skill.selfSpdBuffPct),
+          lastShieldAmount: Math.round(actor.maxHp * ((skill.teamShieldPct || skill.selfShieldPct || 16) / 100)),
+          adapter: MODE_UNIT_ADAPTER,
+          state: relicTriggerRef.current,
+        });
+        nextUnits = postAction.units;
+        postAction.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+        postAction.logs.forEach((l) => pushLog(l));
+
+        const bonusApChance = actor.relicBonuses?.bonusApChancePct || 0;
+        if (resolvedAction === 'BASIC' && bonusApChance > 0 && Math.random() * 100 < bonusApChance) {
+          apRef.current = Math.min(MAX_TEAM_AP, apRef.current + 1);
+          setTeamAp(apRef.current);
+          spawnPopup(actor.uid, '+1 AP (RELIC)', 'buff');
         }
 
         if (dmgSum > 0) {
@@ -1216,10 +1322,15 @@ export const ModeBattleModal: React.FC<{
           return;
         }
         const effDef = t.def * (1 + (t.defBuffPct + enemyHitTeamAuras.defPct) / 100);
+        const isBossAttacker = Boolean(actor.enemyDef?.isBoss);
+        const ryuki4PcCut = heroTarget.hp / Math.max(1, heroTarget.maxHp) < 0.5 && has4PcSet(heroTarget.relic4PcSets, 'ryuki-dragvisor') ? 0.15 : 0;
+        const bossCut = isBossAttacker ? (heroTarget.relicBonuses?.bossDmgCutPct || 0) / 100 : 0;
         const dmgCut =
           (targetProfile?.passive === 'IRON_BODY' ? 0.12 : 0) +
           enemyHitTeamAuras.dmgReductionPct / 100 +
-          (heroTarget.dmgCutTurns > 0 ? heroTarget.dmgCutPct / 100 : 0);
+          (heroTarget.dmgCutTurns > 0 ? heroTarget.dmgCutPct / 100 : 0) +
+          bossCut +
+          ryuki4PcCut;
         const rawDmg = Math.max(
           10,
           Math.round((effEnemyAtk * mult * (isAoe ? 0.72 : 1) - effDef * 0.42) * Math.max(0.35, 1 - dmgCut))
@@ -1282,11 +1393,27 @@ export const ModeBattleModal: React.FC<{
           spawnPopup(actor.uid, `REFLECT -${reflectDmg}`, 'damage');
         }
 
+        const defRelicRes = applyOnHitRelicDefenses({
+          defender: nextUnits[tIdx],
+          attacker: nextUnits[idx],
+          shieldWasHit: shieldRes.absorbed > 0,
+          state: relicTriggerRef.current,
+        });
+        nextUnits[tIdx] = defRelicRes.nextDefender;
+        nextUnits[idx] = defRelicRes.nextAttacker;
+        if (defRelicRes.crystalCounterDmg > 0) {
+          damageRef.current += defRelicRes.crystalCounterDmg;
+          heroDmgRef.current[t.uid] = (heroDmgRef.current[t.uid] || 0) + defRelicRes.crystalCounterDmg;
+          setDamageDealt(damageRef.current);
+        }
+        defRelicRes.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+
         // Counter Stance (Kabuto Ult guaranteed) or Passive Rider Counter (35%)
         const guaranteedCounter = heroTarget.counterTurns > 0;
         const passiveCounter = !guaranteedCounter && targetProfile?.passive === 'RIDER_COUNTER' && Math.random() < 0.35;
         if (nextHp > 0 && (guaranteedCounter || passiveCounter) && nextUnits[idx].hp > 0) {
-          const counterDmg = Math.max(25, Math.round(nextUnits[tIdx].atk * (guaranteedCounter ? 1.0 : 0.55)));
+          const counterBonusMult = 1 + (heroTarget.relicBonuses?.counterDmgPct || 0) / 100;
+          const counterDmg = Math.max(25, Math.round(nextUnits[tIdx].atk * (guaranteedCounter ? 1.0 : 0.55) * counterBonusMult));
           nextUnits[idx] = {
             ...nextUnits[idx],
             hp: Math.max(0, nextUnits[idx].hp - counterDmg),
@@ -1460,7 +1587,11 @@ export const ModeBattleModal: React.FC<{
   finishBattleRef.current = finishBattle;
 
   useEffect(() => {
-    const initial = buildInitialUnitsRef.current();
+    relicTriggerRef.current = createRelicTriggerState();
+    const rawInitial = buildInitialUnitsRef.current();
+    const startRelicRes = applyBattleStartRelicEffects(rawInitial);
+    const initial = startRelicRes.units;
+    startRelicRes.logs.forEach((l) => pushLog(l));
     unitsRef.current = initial;
     setUnits(initial);
     const order = [...initial].sort((a, b) => getEffectiveUnitSpd(b) - getEffectiveUnitSpd(a)).map((u) => u.uid);

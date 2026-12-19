@@ -26,11 +26,13 @@ import {
   EnemyDefinition,
   EquipmentItem,
   PlayerSaveState,
+  RelicSetId,
   RiderFormMode,
   StageDefinition,
 } from '../types/game';
 import { buildInfiniteStage, computeHeroStats, computeTeamPower, getCommanderLevel } from '../utils/gameLogic';
 import { getInfiniteDistrictLabel } from '../utils/infinityStageBackdrop';
+import { ITEM_ICON_CAPSULE, ITEM_ICON_GEM_CLUSTER } from '../utils/patrolFarming';
 import { soundFx } from '../utils/soundFx';
 import { ArenaBeamFx, ArenaBeamFxProps, PixelImpactVfx, PixelSprite, VfxKind } from './PixelSprite';
 import { resolveOooAttackAnim, resolveOooOnHitVfxKind } from './OooImpactVfx';
@@ -76,6 +78,15 @@ import {
   popupKindToTone,
   reorderUidOrderAdvanceTeam,
 } from '../utils/skillEffectResolver';
+import {
+  applyBattleStartRelicEffects,
+  applyOnHitRelicDefenses,
+  applyPostActionRelicEffects,
+  applyPostHitRelicEffects,
+  applyTurnStartRelicEffects,
+  createRelicTriggerState,
+  has4PcSet,
+} from '../utils/relicSetMechanics';
 
 type HeroActionType = 'BASIC' | 'ACTIVE' | 'ULTIMATE' | 'GUARD';
 
@@ -94,6 +105,8 @@ interface BattleUnit extends UnitBuffTrackers {
   spd: number;
   critRatePct?: number;
   critDmgPct?: number;
+  relicBonuses?: ReturnType<typeof computeHeroStats>['relicBonuses'];
+  relic4PcSets?: RelicSetId[];
   energy: number;
   skillCooldown: number;
   defBuffPercent: number;
@@ -192,6 +205,13 @@ interface BattleViewProps {
   onOpenEvent?: () => void;
   onOpenGuide?: () => void;
   onTransitionToStage?: (subtitle: string, applyStage: () => void) => void;
+  patrolSummary?: {
+    energyCapsules: number;
+    maxEnergyCapsules: number;
+    syncPct: number;
+    isPatrolling: boolean;
+  };
+  onOpenPatrol?: () => void;
 }
 
 export const BattleView: React.FC<BattleViewProps> = ({
@@ -209,6 +229,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   onOpenEvent,
   onOpenGuide,
   onTransitionToStage,
+  patrolSummary,
+  onOpenPatrol,
 }) => {
   const [playingFloor, setPlayingFloor] = useState<number>(() => Math.max(1, save.infiniteFloor || 1));
   const stage = useMemo(() => buildInfiniteStage(playingFloor), [playingFloor]);
@@ -295,6 +317,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const waveAdvanceTimerRef = useRef<number | null>(null);
   const turnCursorRef = useRef<{ idx: number; round: number }>({ idx: 0, round: 1 });
   const pendingBonusTurnUidRef = useRef<string | null>(null);
+  const relicTriggerRef = useRef(createRelicTriggerState());
   const manualAdvanceRef = useRef<(() => void) | null>(null);
   const dropBoostActiveRef = useRef(false);
   const heroDamageRef = useRef<Record<string, number>>({});
@@ -486,6 +509,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           spd: stats.spd,
           critRatePct: (stats.critRatePct ?? 15) + masteryCritAdd,
           critDmgPct: stats.critDmgPct,
+          relicBonuses: stats.relicBonuses,
+          relic4PcSets: stats.activeFourPieceSetIds,
           energy: Math.min(
             100,
             (char.id === 'PR-L01' || isMuteki ? 50 : 40) + (stats.startEnergyBonus || 0)
@@ -752,16 +777,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
         currentUnits.filter((u) => u.side === 'HERO' && u.hp > 0)
       );
 
+      // Turn-start Relic 4-Pc effects (Hibiki 4-Pc + cooldown ticks)
+      const turnRelicRes = applyTurnStartRelicEffects(currentUnits, actor.uid, relicTriggerRef.current);
+      if (turnRelicRes.popups.length > 0 || turnRelicRes.logs.length > 0) {
+        currentUnits.splice(0, currentUnits.length, ...turnRelicRes.units);
+        actor = currentUnits[actorIdx];
+        turnRelicRes.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+        turnRelicRes.logs.forEach((l) => pushLog(l));
+      }
+
       // Start-of-turn Regen / HoT & Recovery Aura ticks
       const totalRegenPct = (actor.regenTurns > 0 ? actor.regenPct : 0) + teamAuras.regenPct;
+      const regenMult = 1 + (actor.relicBonuses?.regenEffPct || 0) / 100;
       if (totalRegenPct > 0 && actor.hp < actor.maxHp) {
-        const regenHeal = Math.max(12, Math.round((actor.maxHp * totalRegenPct) / 100));
+        const regenHeal = Math.max(12, Math.round(((actor.maxHp * totalRegenPct) / 100) * regenMult));
         actor.hp = Math.min(actor.maxHp, actor.hp + regenHeal);
         heroHealRef.current[actor.uid] = (heroHealRef.current[actor.uid] || 0) + regenHeal;
         spawnPopup(actor.uid, `+${regenHeal} HoT`, 'heal');
       }
       if (actor.energyRegenTurns > 0) {
-        actor.energy = Math.min(100, actor.energy + actor.energyRegenAmt);
+        const enRegenMult = 1 + (actor.relicBonuses?.energyRegenEffPct || 0) / 100;
+        actor.energy = Math.min(100, actor.energy + Math.round(actor.energyRegenAmt * enRegenMult));
         actor.energyRegenTurns -= 1;
         if (actor.energyRegenTurns === 0) actor.energyRegenAmt = 0;
       }
@@ -947,7 +983,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
           spawnPopup(actor.uid, `+${skill.apDelta} AP`, 'buff');
         }
       } else {
-        const energyGain = skill.energyGain ?? (actionType === 'ACTIVE' ? 35 : 25);
+        const baseGain = skill.energyGain ?? (actionType === 'ACTIVE' ? 35 : 25);
+        const basicBonus = actionType === 'BASIC' ? (actor.relicBonuses?.basicEnergyGainPct || 0) : 0;
+        const regenBonus = actor.relicBonuses?.energyRegenEffPct || 0;
+        const energyGain = Math.round(baseGain * (1 + (basicBonus + regenBonus) / 100));
         actor.energy = Math.min(100, actor.energy + energyGain);
       }
       if (actionType === 'ACTIVE') {
@@ -1102,22 +1141,57 @@ export const BattleView: React.FC<BattleViewProps> = ({
               const effEnemyDef =
                 target.def *
                 Math.max(0, 1 - (target.defDebuffPercent || 0) / 100) *
-                Math.max(0, 1 - (skill.ignoreDefPct || 0) / 100);
+                Math.max(0, 1 - ((skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0)) / 100);
               const elMult = target.enemyDef ? getElementalAdvantage(charDef.element, target.enemyDef.element) : 1;
+              const targetIsDebuffed = target.defDebuffTurns > 0 || target.burnTurns > 0 || target.atkDebuffTurns > 0 || target.spdDebuffTurns > 0 || target.vulnTurns > 0 || target.silenceTurns > 0;
+              const targetHadBuff = target.atkBuffTurns > 0 || target.defBuffTurns > 0 || target.spdBuffTurns > 0 || target.critBuffTurns > 0 || target.shieldHp > 0 || target.invincibleTurns > 0;
+              const relic2PcDmgMult =
+                1 +
+                (targetIsDebuffed ? (actor.relicBonuses?.debuffedDmgPct || 0) / 100 : 0) +
+                (target.burnTurns > 0 ? (actor.relicBonuses?.burnDmgPct || 0) / 100 : 0) +
+                ((skill.hits || 1) > 1 ? (actor.relicBonuses?.multiHitDmgPct || 0) / 100 : 0) +
+                (actor.spd > target.spd ? (actor.relicBonuses?.spdDiffDmgPct || 0) / 100 : 0);
               const raw =
                 effectiveAtk *
                 totalMult *
                 skillScale *
                 cond.mult *
+                relic2PcDmgMult *
                 elMult *
                 (isCrit ? actorCritMult : 1);
-              const mitigated = Math.max(25, Math.round(raw * (100 / (100 + effEnemyDef * 0.85))));
+              let mitigated = Math.max(25, Math.round(raw * (100 / (100 + effEnemyDef * 0.85))));
               const deb = applyHitDebuffsToTarget(
                 { ...target, hp: Math.max(0, target.hp - mitigated), anim: 'DAMAGE' as const },
                 skill,
                 BATTLE_UNIT_ADAPTER
               );
               latest[i] = deb.next;
+              const postHit = applyPostHitRelicEffects({
+                units: latest,
+                actorUid: actor.uid,
+                targetUid: target.uid,
+                actionType,
+                isCrit,
+                wasDebuffedBefore: targetIsDebuffed,
+                wasBurningBefore: target.burnTurns > 0,
+                wasDefDownBefore: target.defDebuffTurns > 0,
+                wasMarkedBefore: target.vulnTurns > 0,
+                hadBuffBefore: targetHadBuff,
+                dispelledCount: deb.dispelled,
+                appliedDefDown: Boolean(skill.enemyDefDownPct && skill.enemyDefDownPct > 0),
+                targetCount: pickedEnemies.length,
+                adapter: BATTLE_UNIT_ADAPTER,
+                state: relicTriggerRef.current,
+                lifestealPct: actor.relicBonuses?.lifestealPct || 0,
+                damageDealt: mitigated,
+              });
+              latest = postHit.units;
+              if (postHit.bonusDamage > 0) {
+                mitigated += postHit.bonusDamage;
+                latest[i] = { ...latest[i], hp: Math.max(0, latest[i].hp - postHit.bonusDamage) };
+              }
+              postHit.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+              postHit.logs.forEach((l) => pushLog(l));
               actionTotalDmg += mitigated;
               const isKill = latest[i].hp <= 0;
               const isOverkill = isKill && (mitigated - target.hp) / Math.max(1, target.maxHp) >= 0.25;
@@ -1191,30 +1265,66 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 const effEnemyDef =
                   curTarget.def *
                   Math.max(0, 1 - (curTarget.defDebuffPercent || 0) / 100) *
-                  Math.max(0, 1 - (skill.ignoreDefPct || 0) / 100);
+                  Math.max(0, 1 - ((skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0)) / 100);
                 const elMult = curTarget.enemyDef ? getElementalAdvantage(charDef.element, curTarget.enemyDef.element) : 1;
+                const targetIsDebuffed = curTarget.defDebuffTurns > 0 || curTarget.burnTurns > 0 || curTarget.atkDebuffTurns > 0 || curTarget.spdDebuffTurns > 0 || curTarget.vulnTurns > 0 || curTarget.silenceTurns > 0;
+                const targetHadBuff = curTarget.atkBuffTurns > 0 || curTarget.defBuffTurns > 0 || curTarget.spdBuffTurns > 0 || curTarget.critBuffTurns > 0 || curTarget.shieldHp > 0 || curTarget.invincibleTurns > 0;
+                const relic2PcDmgMult =
+                  1 +
+                  (targetIsDebuffed ? (actor.relicBonuses?.debuffedDmgPct || 0) / 100 : 0) +
+                  (curTarget.burnTurns > 0 ? (actor.relicBonuses?.burnDmgPct || 0) / 100 : 0) +
+                  ((skill.hits || 1) > 1 ? (actor.relicBonuses?.multiHitDmgPct || 0) / 100 : 0) +
+                  (actor.spd > curTarget.spd ? (actor.relicBonuses?.spdDiffDmgPct || 0) / 100 : 0);
                 const raw =
                   effectiveAtk *
                   totalMult *
                   skillScale *
                   cond.mult *
+                  relic2PcDmgMult *
                   elMult *
                   (isCrit ? actorCritMult : 1);
                 const mitigated = Math.max(25, Math.round(raw * (100 / (100 + effEnemyDef * 0.85))));
                 let followUpDmg = 0;
                 if (skill.followUpMult && skill.followUpMult > 0) {
+                  const fuMult = 1 + (actor.relicBonuses?.followUpDmgPct || 0) / 100;
                   followUpDmg = Math.max(
                     15,
-                    Math.round(effectiveAtk * skill.followUpMult * skillScale * elMult * (100 / (100 + effEnemyDef * 0.85)))
+                    Math.round(effectiveAtk * skill.followUpMult * fuMult * skillScale * elMult * (100 / (100 + effEnemyDef * 0.85)))
                   );
                 }
-                const combined = mitigated + followUpDmg;
+                let combined = mitigated + followUpDmg;
                 const deb = applyHitDebuffsToTarget(
                   { ...curTarget, hp: Math.max(0, curTarget.hp - combined), anim: 'DAMAGE' as const },
                   skill,
                   BATTLE_UNIT_ADAPTER
                 );
                 latest[tIdx] = deb.next;
+                const postHit = applyPostHitRelicEffects({
+                  units: latest,
+                  actorUid: actor.uid,
+                  targetUid: curTarget.uid,
+                  actionType,
+                  isCrit,
+                  wasDebuffedBefore: targetIsDebuffed,
+                  wasBurningBefore: curTarget.burnTurns > 0,
+                  wasDefDownBefore: curTarget.defDebuffTurns > 0,
+                  wasMarkedBefore: curTarget.vulnTurns > 0,
+                  hadBuffBefore: targetHadBuff,
+                  dispelledCount: deb.dispelled,
+                  appliedDefDown: Boolean(skill.enemyDefDownPct && skill.enemyDefDownPct > 0),
+                  targetCount: 1,
+                  adapter: BATTLE_UNIT_ADAPTER,
+                  state: relicTriggerRef.current,
+                  lifestealPct: actor.relicBonuses?.lifestealPct || 0,
+                  damageDealt: combined,
+                });
+                latest = postHit.units;
+                if (postHit.bonusDamage > 0) {
+                  combined += postHit.bonusDamage;
+                  latest[tIdx] = { ...latest[tIdx], hp: Math.max(0, latest[tIdx].hp - postHit.bonusDamage) };
+                }
+                postHit.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+                postHit.logs.forEach((l) => pushLog(l));
                 actionTotalDmg = combined;
                 heroDamageRef.current[actor.uid] = (heroDamageRef.current[actor.uid] || 0) + combined;
                 if (isCrit || actionType === 'ULTIMATE') {
@@ -1321,6 +1431,34 @@ export const BattleView: React.FC<BattleViewProps> = ({
           }
           if (util.triggeredDropBoost) {
             dropBoostActiveRef.current = true;
+          }
+
+          // Post-action 4-Pc Relic Set triggers (Muteki, OOO, Den-O, Zi-O, Zero-One, Kabuto, Faiz, Agito, My-th, Ex-Aid, Gotchard, Wizard, Decade, Fourze, Gavv, Gaim, Build)
+          const postActionRelic = applyPostActionRelicEffects({
+            units: latest,
+            actorUid: actor.uid,
+            actionType,
+            didHealAlly: utilHealed > 0 || skill.target === 'TEAM_HEAL',
+            didCleanseTeam: Boolean(skill.cleanseTeamDebuffs) || skill.target === 'TEAM_HEAL',
+            didCleanseAlly: Boolean(skill.cleanseLowestAlly),
+            didGrantShield: Boolean(skill.teamShieldPct || skill.selfShieldPct) || skill.target === 'TEAM_DEF_BUFF' || skill.target === 'SELF_SHIELD',
+            didGrantAtkOrDefBuff: Boolean(skill.teamAtkBuffPercent || skill.teamDefBuffPct || skill.selfAtkBuffPct || skill.selfDefBuffPct) || skill.target === 'TEAM_ATK_BUFF' || skill.target === 'TEAM_DEF_BUFF',
+            didAdvanceAction: util.advanceTeamPct > 0 || Boolean(skill.actionAdvanceAllyPct || skill.actionAdvanceTeamPct),
+            didGrantDmgCut: Boolean(skill.teamDmgCutPct),
+            didSpreadBuff: Boolean(skill.spreadBestAllyBuff),
+            didGrantSpdBuff: Boolean(skill.teamSpdBuffPct || skill.selfSpdBuffPct),
+            lastShieldAmount: Math.round(actor.maxHp * ((skill.teamShieldPct || skill.selfShieldPct || 20) / 100) * (1 + (actor.relicBonuses?.shieldStrengthPct || 0) / 100)),
+            adapter: BATTLE_UNIT_ADAPTER,
+            state: relicTriggerRef.current,
+          });
+          latest = postActionRelic.units;
+          postActionRelic.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+          postActionRelic.logs.forEach((l) => pushLog(l));
+
+          // 2-Pc AP Bonus Chance (OOO / Kabuto) on AP-generating skills
+          if ((actor.relicBonuses?.bonusApChancePct || 0) > 0 && (skill.apDelta ?? 0) > 0 && Math.random() < (actor.relicBonuses!.bonusApChancePct || 0) / 100) {
+            updateTeamAp(teamApRef.current + 1);
+            spawnPopup(actor.uid, '+1 BONUS AP!', 'buff');
           }
 
           unitsRef.current = latest;
@@ -1529,7 +1667,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
             const passiveDmgCut =
               (targetProfile?.passive === 'IRON_BODY' ? 0.12 : 0) +
               teamAuras.dmgReductionPct / 100 +
-              (heroTarget.dmgCutTurns > 0 ? heroTarget.dmgCutPct / 100 : 0);
+              (heroTarget.dmgCutTurns > 0 ? heroTarget.dmgCutPct / 100 : 0) +
+              (enemyDef.isBoss ? (heroTarget.relicBonuses?.bossDmgCutPct || 0) / 100 : 0) +
+              ((heroTarget.tauntTurns > 0 || heroTarget.shieldHp > 0) && has4PcSet(heroTarget.relic4PcSets, 'ryuki-dragvisor') ? 0.1 : 0);
             const mult = useSkill ? enemyDef.skillMultiplier : 1.0;
             const raw = effEnemyAtk * mult;
             const dmg = Math.max(
@@ -1621,7 +1761,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
             const guaranteedCounter = updatedHero.counterTurns > 0;
             const passiveCounter = !guaranteedCounter && targetProfile?.passive === 'RIDER_COUNTER' && Math.random() < 0.35;
             if (nextHp > 0 && (guaranteedCounter || passiveCounter) && aIdx !== -1 && latest[aIdx].hp > 0) {
-              const counterDmg = Math.max(30, Math.round(updatedHero.atk * (guaranteedCounter ? 1.0 : 0.55)));
+              const counterBonusMult = 1 + (updatedHero.relicBonuses?.counterDmgPct || 0) / 100;
+              const counterDmg = Math.max(30, Math.round(updatedHero.atk * (guaranteedCounter ? 1.0 : 0.55) * counterBonusMult));
               latest[aIdx] = {
                 ...latest[aIdx],
                 hp: Math.max(0, latest[aIdx].hp - counterDmg),
@@ -1635,6 +1776,22 @@ export const BattleView: React.FC<BattleViewProps> = ({
               }
               spawnPopup(actor.uid, `COUNTER -${counterDmg}`, 'crit');
               pushLog(`⚡ ${guaranteedCounter ? 'COUNTER' : 'PASSIVE COUNTER'}: ${heroTarget.name} สวนกลับ ${actor.name} (-${counterDmg})!`);
+            }
+
+            // On-hit defensive 4-Pc Relic triggers (Mao Cristal, Zeztz, Ghost)
+            if (aIdx !== -1) {
+              const defRelic = applyOnHitRelicDefenses({
+                defender: updatedHero,
+                attacker: latest[aIdx],
+                shieldWasHit: shieldResult.absorbed > 0,
+                state: relicTriggerRef.current,
+              });
+              updatedHero = defRelic.nextDefender;
+              latest[aIdx] = defRelic.nextAttacker;
+              if (defRelic.crystalCounterDmg > 0) {
+                heroDamageRef.current[heroTarget.uid] = (heroDamageRef.current[heroTarget.uid] || 0) + defRelic.crystalCounterDmg;
+              }
+              defRelic.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
             }
 
             latest[tIdx] = updatedHero;
@@ -1839,12 +1996,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
         window.clearTimeout(timerRef.current);
         timerRef.current = null;
       }
-      const fresh = buildInitialUnits(targetStage);
+      relicTriggerRef.current = createRelicTriggerState();
+      const startRelicRes = applyBattleStartRelicEffects(buildInitialUnits(targetStage));
+      const fresh = startRelicRes.units;
       const order = [...fresh].sort((a, b) => getEffectiveUnitSpd(b) - getEffectiveUnitSpd(a)).map((u) => u.uid);
       unitsRef.current = fresh;
       turnOrderRef.current = order;
       setUnits(fresh);
       setTurnOrder(order);
+      startRelicRes.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
+      startRelicRes.logs.forEach((l) => pushLog(l));
       setActiveTurnIdx(0);
       setRoundNum(1);
       updateTeamAp(START_TEAM_AP);
@@ -2150,11 +2311,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
         {/* Left: Event Banner Spotlight */}
         {onOpenEvent ? (
           <button
+            disabled={save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM'}
             onClick={() => {
+              if (save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM') return;
               soundFx.sparkle();
               onOpenEvent();
             }}
-            className="battle-event-btn pointer-events-auto shrink-0 flex items-center gap-1 sm:gap-2 bg-gradient-to-r from-[#2A1030]/95 via-[#3B1228]/95 to-[#1F1235]/95 border border-amber-400/85 hover:border-amber-200 px-1 sm:px-2 py-0.5 sm:py-1 shadow-[0_0_14px_rgba(245,158,11,0.35)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-95"
+            className={`battle-event-btn pointer-events-auto shrink-0 flex items-center gap-1 sm:gap-2 bg-gradient-to-r from-[#2A1030]/95 via-[#3B1228]/95 to-[#1F1235]/95 border border-amber-400/85 px-1 sm:px-2 py-0.5 sm:py-1 shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-transform ${
+              save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM'
+                ? 'opacity-35 cursor-not-allowed'
+                : 'hover:border-amber-200 cursor-pointer hover:scale-[1.02] active:scale-95'
+            }`}
             title="เปิดกิจกรรมพิเศษ Kamen Rider My-th & Reiwa"
           >
             <img
@@ -2314,21 +2481,23 @@ export const BattleView: React.FC<BattleViewProps> = ({
               >
                 {rookieRoadmap.nextStep.ctaLabel}
               </button>
-              <button
-                type="button"
-                onClick={() => setDismissedHintId(rookieRoadmap.nextStep!.id)}
-                className="text-slate-400 hover:text-white px-1 cursor-pointer leading-none"
-                title="ซ่อนคำแนะนำชั่วคราว"
-                aria-label="ซ่อนคำแนะนำ"
-              >
-                ×
-              </button>
+              {save.tutorialStep !== 'NEED_SUMMON' && save.tutorialStep !== 'NEED_TEAM' && (
+                <button
+                  type="button"
+                  onClick={() => setDismissedHintId(rookieRoadmap.nextStep!.id)}
+                  className="text-slate-400 hover:text-white px-1 cursor-pointer leading-none"
+                  title="ซ่อนคำแนะนำชั่วคราว"
+                  aria-label="ซ่อนคำแนะนำ"
+                >
+                  ×
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* Right: Combat Log */}
-        <div className="pointer-events-auto shrink-0 flex flex-col items-end gap-1.5">
+        {/* Right: Combat Log + Gem Farming Card */}
+        <div className="pointer-events-auto shrink-0 flex flex-col items-end gap-1.5 sm:gap-2">
           <div className="relative">
             <button
               onClick={() => {
@@ -2354,6 +2523,93 @@ export const BattleView: React.FC<BattleViewProps> = ({
               </div>
             )}
           </div>
+          {onOpenPatrol && patrolSummary && (() => {
+            const isPatrolLocked =
+              save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM';
+            const syncPctClamped = Math.max(0, Math.min(100, Math.floor(patrolSummary.syncPct)));
+            return (
+              <button
+                type="button"
+                disabled={isPatrolLocked}
+                onClick={() => {
+                  if (isPatrolLocked) return;
+                  onOpenPatrol();
+                }}
+                aria-label="เปิดระบบฟาร์มเจมและลาดตระเวน"
+                title={`ฟาร์มเจม · Energy Capsule ${patrolSummary.energyCapsules}/${patrolSummary.maxEnergyCapsules} · Sync ${syncPctClamped}%`}
+                className={`group w-[124px] sm:w-[162px] bg-[#0B1726]/92 border-2 px-2 py-1.5 sm:px-2.5 sm:py-2 text-left transition-all ${
+                  patrolSummary.isPatrolling
+                    ? 'border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                    : 'border-cyan-400/70 hover:border-amber-300 shadow-[0_4px_14px_rgba(0,0,0,0.45)]'
+                } ${
+                  isPatrolLocked
+                    ? 'opacity-35 cursor-not-allowed'
+                    : 'hover:brightness-110 cursor-pointer'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div
+                    className={`relative w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-[#060C18] border flex items-center justify-center ${
+                      patrolSummary.isPatrolling ? 'border-emerald-400/80' : 'border-cyan-400/45'
+                    }`}
+                  >
+                    <img
+                      src={patrolSummary.isPatrolling ? ITEM_ICON_CAPSULE : ITEM_ICON_GEM_CLUSTER}
+                      alt=""
+                      className={`w-5 h-5 sm:w-7 sm:h-7 object-contain ${
+                        patrolSummary.isPatrolling ? 'animate-pulse' : ''
+                      }`}
+                    />
+                    {patrolSummary.isPatrolling && (
+                      <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 border border-[#060C18] animate-ping" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10.5px] sm:text-xs font-bold text-[#F8F3E6] group-hover:text-amber-200 truncate">
+                        ฟาร์มเจม
+                      </span>
+                      {patrolSummary.isPatrolling ? (
+                        <span className="text-[8px] font-mono font-bold text-emerald-300 tracking-wider shrink-0">
+                          LIVE
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-mono text-cyan-300/80 shrink-0">→</span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1 text-[9.5px] sm:text-[10.5px] font-mono tabular-nums text-emerald-300 font-bold">
+                      <img
+                        src={ITEM_ICON_CAPSULE}
+                        alt=""
+                        className="w-3 h-3 sm:w-3.5 sm:h-3.5 object-contain shrink-0"
+                      />
+                      <span>
+                        {patrolSummary.energyCapsules}/{patrolSummary.maxEnergyCapsules}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-1 sm:mt-1.5">
+                  <div className="flex items-center justify-between text-[8.5px] sm:text-[9px] font-mono text-slate-300/90 leading-none mb-0.5">
+                    <span>SYNC</span>
+                    <span className={patrolSummary.isPatrolling ? 'text-emerald-300 font-bold' : 'text-cyan-200'}>
+                      {syncPctClamped}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-[#050912] border border-black/90 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        patrolSummary.isPatrolling
+                          ? 'bg-gradient-to-r from-emerald-400 to-amber-300'
+                          : 'bg-gradient-to-r from-cyan-400 to-emerald-400'
+                      }`}
+                      style={{ width: `${syncPctClamped}%` }}
+                    />
+                  </div>
+                </div>
+              </button>
+            );
+          })()}
         </div>
       </div>
 
@@ -2430,17 +2686,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     ยังไม่มี RIDER ในทีม!
                   </h2>
                   <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
-                    ใช้ <strong className="text-amber-300 font-mono">1,800 Gems</strong> เริ่มต้นไปสุ่มกาชาเพื่อปลดล็อก Rider กลุ่มแรกของคุณก่อนออกรบ
+                    ใช้ <strong className="text-amber-300 font-mono">1,800 Gems</strong> เริ่มต้นไปสุ่มที่{' '}
+                    <strong className="text-white">ตู้อธิษฐานถาวร (Standard)</strong> —{' '}
+                    <strong className="text-amber-300">การันตี SSR สาย DPS 1 ตัว!</strong>
                   </p>
                   <button
                     onClick={() => {
                       soundFx.tap();
                       onGoToSummon();
                     }}
-                    className="w-full min-h-[38px] sm:min-h-[46px] px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#0B0C10] text-xs sm:text-sm font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-[38px] sm:min-h-[46px] px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#0B0C10] text-xs sm:text-sm font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer ring-2 ring-amber-200 animate-pulse"
                   >
                     <Sparkles className="w-4 h-4" />
-                    <span>ไปสุ่มกาชา (SUMMON 10x)</span>
+                    <span>ไปสุ่มตู้ STANDARD (การันตี SSR DPS)</span>
                   </button>
                 </>
               ) : (
@@ -2455,28 +2713,29 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     จัดทีม RIDER ({unlockedCount} ตัวพร้อมใช้)
                   </h2>
                   <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
-                    นำ Rider ที่สุ่มได้เข้าทีมสูงสุด 3 ตัว เพื่อเริ่มการต่อสู้ Infinite Floor {playingFloor}
+                    นำ Rider ที่สุ่มได้เข้าทีมให้ครบ 3 ตัว (ลองสลับตำแหน่งได้ตามใจชอบ) แล้วกด{' '}
+                    <strong className="text-amber-300">ENTER COMBAT</strong> เพื่อเริ่มการต่อสู้ Infinite Floor {playingFloor}
                   </p>
                   <div className="flex flex-col gap-1.5 sm:gap-2">
-                    <button
-                      onClick={() => {
-                        soundFx.buff();
-                        onAutoAssignTeam();
-                      }}
-                      className="w-full min-h-[38px] sm:min-h-[44px] px-4 py-1.5 sm:py-2 bg-emerald-500 hover:bg-emerald-400 text-[#090A0F] text-xs font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Swords className="w-4 h-4" />
-                      <span>จัดทีมอัตโนมัติ & เริ่มสู้ทันที</span>
-                    </button>
                     <button
                       onClick={() => {
                         soundFx.tap();
                         onGoToTeam();
                       }}
-                      className="w-full min-h-[36px] sm:min-h-[42px] px-4 py-1.5 sm:py-2 bg-[#232942] hover:bg-[#2F3758] text-amber-300 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full min-h-[38px] sm:min-h-[46px] px-4 py-1.5 sm:py-2 bg-emerald-500 hover:bg-emerald-400 text-[#090A0F] text-xs sm:text-sm font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer ring-2 ring-emerald-200 animate-pulse"
                     >
                       <Users className="w-4 h-4" />
-                      <span>จัดทีมเอง (TEAM)</span>
+                      <span>ไปจัดทีมเอง (TEAM · ครบ 3 ตัว)</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        soundFx.buff();
+                        onAutoAssignTeam();
+                      }}
+                      className="w-full min-h-[36px] sm:min-h-[40px] px-4 py-1.5 sm:py-2 bg-[#232942] hover:bg-[#2F3758] text-amber-300 text-xs font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Swords className="w-4 h-4" />
+                      <span>จัดทีมอัตโนมัติ & เริ่มสู้ทันที</span>
                     </button>
                   </div>
                 </>
@@ -3032,11 +3291,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
         </div>
 
         <button
+          disabled={save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM'}
           onClick={() => {
+            if (save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM') return;
             soundFx.tap();
             onOpenMore();
           }}
-          className="battle-more-btn relative w-11 sm:w-20 lg:w-24 bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] hover:from-[#60A5FA] hover:to-[#2563EB] text-white pixel-btn px-1 sm:px-2 py-0.5 sm:py-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer shrink-0"
+          className={`battle-more-btn relative w-11 sm:w-20 lg:w-24 bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white pixel-btn px-1 sm:px-2 py-0.5 sm:py-1 flex flex-col items-center justify-center gap-0.5 shrink-0 ${
+            save.tutorialStep === 'NEED_SUMMON' || save.tutorialStep === 'NEED_TEAM'
+              ? 'opacity-35 cursor-not-allowed'
+              : 'hover:from-[#60A5FA] hover:to-[#2563EB] cursor-pointer'
+          }`}
         >
           <span className="battle-more-event-tag hidden md:inline-block absolute -top-2 -right-1 px-1 py-0.2 bg-gradient-to-r from-amber-500 to-rose-600 border border-amber-300 text-[8.5px] font-bold text-white rounded shadow-sm">
             EVENT

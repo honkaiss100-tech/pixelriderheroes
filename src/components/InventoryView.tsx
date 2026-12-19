@@ -20,6 +20,7 @@ import {
   getRelicNextMilestoneLevel,
   getRelicSalvageRewards,
   getRelicUpgradeCost,
+  getSignatureRiderLabel,
   normalizeRelicItem,
   OBTAINABLE_RELIC_SETS,
   RELIC_SETS,
@@ -28,6 +29,7 @@ import {
   RELIC_STAT_LABELS,
   scoreRelicItem,
 } from '../data/relics';
+import { RIDER_RELIC_VISUALS } from '../data/relicPixelArt';
 import {
   EquipSlot,
   EquipmentItem,
@@ -424,7 +426,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         : 'bg-[#111526] border-[#283252] hover:bg-[#181E38]'
                     }`}
                   >
-                    <RelicIcon setId={s.id} slot={synthSlot} size={36} showSlotBadge={false} />
+                    <RelicIcon setId={s.id} slot={synthSlot} rarity="SSR" size={40} showSlotBadge={false} />
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-bold text-white truncate">{s.name}</div>
                       <div className="text-[9px] font-mono text-slate-400 truncate">{s.riderSeries}</div>
@@ -462,7 +464,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         2-Pc: {selSet.twoPieceDesc} · 4-Pc: {selSet.fourPieceDesc}
                       </div>
                     </div>
-                    <RelicIcon setId={selSet.id} slot={synthSlot} size={56} />
+                    <RelicIcon setId={selSet.id} slot={synthSlot} rarity="UR" size={58} />
                   </div>
 
                   {/* Step 2: Slot + Rarity */}
@@ -670,14 +672,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       )}
                     </div>
 
-                    <RelicIcon setId={setDef.id} slot="weapon" size={58} showSlotBadge={false} className="my-1" />
+                    <div
+                      style={{
+                        borderColor: RIDER_RELIC_VISUALS[setDef.id]?.frameBorder || '#D9B675',
+                        background: `linear-gradient(180deg, ${RIDER_RELIC_VISUALS[setDef.id]?.frameBgTop || '#1D2440'}, ${RIDER_RELIC_VISUALS[setDef.id]?.frameBgBottom || '#0B0E1A'})`,
+                      }}
+                      className="w-full border px-1 py-1.5 my-1 grid grid-cols-4 gap-0.5 place-items-center"
+                    >
+                      {(['helm', 'armor', 'weapon', 'relic'] as EquipSlot[]).map((sl) => (
+                        <RelicIcon key={sl} setId={setDef.id} slot={sl} size={22} showSlotBadge={false} showRarityFrame={false} />
+                      ))}
+                    </div>
 
                     <div className="w-full space-y-0.5">
                       <div className="text-[10px] font-bold text-[#F1EDE4] truncate">
-                        {setDef.weaponSummary || setDef.pieces.weapon.name}
+                        {getSignatureRiderLabel(setDef.id)} Set
                       </div>
-                      <div className="text-[9px] font-mono text-slate-400 truncate">
-                        {setDef.riderSeries}
+                      <div className="text-[9px] font-mono text-slate-300 truncate">
+                        {setDef.name}
                       </div>
                     </div>
                   </button>
@@ -690,56 +702,63 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {(() => {
               const codexSet = RELIC_SET_MAP[selectedCodexSetId] || heiseiRelicSets[0];
               if (!codexSet) return null;
+              const vis = RIDER_RELIC_VISUALS[codexSet.id];
               return (
                 <>
-                  <div className="flex items-start justify-between gap-3 border-b border-[#252D46] pb-3">
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-bold text-[#D9B675] uppercase">
-                        HEISEI #{codexSet.codexNumber} · ZI-O THEME RELIC
+                  <div
+                    style={{
+                      borderColor: vis?.frameBorder || '#D9B675',
+                      background: `linear-gradient(180deg, ${vis?.frameBgTop || '#1D2440'}, ${vis?.frameBgBottom || '#0B0E1A'})`,
+                    }}
+                    className="border-2 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-mono font-bold uppercase" style={{ color: vis?.frameBorder || '#FDE68A' }}>
+                          HEISEI #{codexSet.codexNumber} · เซ็ตตรงตัว {getSignatureRiderLabel(codexSet.id)}
+                        </div>
+                        <h3 className="text-base sm:text-lg font-bold text-[#F8F3E6] mt-0.5">
+                          {codexSet.name}
+                        </h3>
+                        <div className="text-[11px] text-slate-200 font-mono mt-0.5">
+                          {codexSet.riderSeries}
+                        </div>
                       </div>
-                      <h3 className="text-base sm:text-lg font-bold text-[#F1EDE4] mt-0.5">
-                        {codexSet.weaponSummary || codexSet.pieces.weapon.name}
-                      </h3>
-                      <div className="text-xs text-sky-300 font-mono mt-0.5">
-                        {codexSet.riderSeries} · Set: {codexSet.name}
-                      </div>
                     </div>
-                    <div className="p-2 bg-[#0B0E1A] border border-[#D9B675]/50 shrink-0">
-                      <RelicIcon setId={codexSet.id} slot="weapon" size={68} showSlotBadge={false} />
+                    <div className="grid grid-cols-4 gap-2 pt-1">
+                      {(['helm', 'armor', 'weapon', 'relic'] as EquipSlot[]).map((slot) => (
+                        <div key={slot} className="flex flex-col items-center gap-1 bg-black/35 border border-white/15 py-1.5 px-1">
+                          <RelicIcon setId={codexSet.id} slot={slot} rarity="SSR" size={44} showSlotBadge={false} />
+                          <span className="text-[9px] font-mono font-bold text-amber-200">
+                            {RELIC_SLOT_META[slot].thLabel}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-
-                  <div className="bg-[#0A0D18] border border-[#242D47] p-3 space-y-1.5">
-                    <div className="text-[10px] font-mono text-[#D9B675] uppercase font-bold">
-                      อาวุธประจำตัวหลัก (Signature Weapon)
-                    </div>
-                    <p className="text-xs text-slate-200 leading-relaxed">
-                      {codexSet.pieces.weapon.lore}
-                    </p>
                   </div>
 
                   <div className="bg-[#0B0E1A] border border-[#252D46] p-3 space-y-1 text-xs">
                     <div className="text-[10px] font-mono font-bold text-[#FDE68A] uppercase">
-                      Set Bonuses · {codexSet.name}
+                      โบนัสเซ็ต · {codexSet.name}
                     </div>
-                    <div className="text-emerald-300">2-Piece: {codexSet.twoPieceDesc}</div>
-                    <div className="text-amber-200">4-Piece: {codexSet.fourPieceDesc}</div>
+                    <div className="text-emerald-300">2 ชิ้น: {codexSet.twoPieceDesc}</div>
+                    <div className="text-amber-200">4 ชิ้น: {codexSet.fourPieceDesc}</div>
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="text-[10px] font-mono text-slate-400 uppercase font-bold">
-                      4 Relic Pieces in Set
+                      4 ชิ้นส่วนประจำไรเดอร์ (หัว · ชุด · ถุงมือ · รองเท้า)
                     </div>
-                    {(['helm', 'weapon', 'armor', 'relic'] as EquipSlot[]).map((slot) => (
+                    {(['helm', 'armor', 'weapon', 'relic'] as EquipSlot[]).map((slot) => (
                       <div
                         key={slot}
                         className="bg-[#0A0D18] border border-[#222A42] px-2.5 py-2 text-xs flex items-start gap-2.5"
                       >
-                        <RelicIcon setId={codexSet.id} slot={slot} size={32} />
+                        <RelicIcon setId={codexSet.id} slot={slot} rarity="SR" size={38} showSlotBadge={false} />
                         <div className="min-w-0">
                           <div className="font-bold text-[#F1EDE4]">
                             <span className="text-[10px] font-mono text-sky-300 mr-1.5">
-                              [{RELIC_SLOT_META[slot].hsrName}]
+                              [{RELIC_SLOT_META[slot].thLabel}]
                             </span>
                             {codexSet.pieces[slot].name}
                           </div>
@@ -840,11 +859,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </div>
                       </div>
 
-                      <RelicIcon item={item} size={46} className="my-1" />
+                      <RelicIcon item={item} size={50} showSlotBadge={true} className="my-1" />
 
                       <div className="w-full space-y-0.5">
                         <div className="text-[10px] font-semibold text-[#F1EDE4] truncate w-full">
-                          {item.name}
+                          {item.setId ? `${getSignatureRiderLabel(item.setId)} · ${RELIC_SLOT_META[item.slot].thLabel}` : item.name}
                         </div>
                         <div className="text-[9px] font-mono text-amber-200 truncate tabular-nums">
                           {item.mainStat
@@ -913,20 +932,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           {norm.name}
                         </h2>
                         {setDef && (
-                          <div className={`text-[11px] font-mono mt-0.5 ${norm.rarity === 'SECRET' ? 'text-fuchsia-300' : 'text-[#D9B675]'}`}>
-                            Set: {setDef.name} ({setDef.riderSeries})
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span className="px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400/60 text-[10px] font-mono font-bold text-emerald-200">
+                              ตรงกับไรเดอร์: {getSignatureRiderLabel(setDef.id)}
+                            </span>
+                            <span className={`text-[11px] font-mono ${norm.rarity === 'SECRET' ? 'text-fuchsia-300' : 'text-[#D9B675]'}`}>
+                              {setDef.name}
+                            </span>
                           </div>
                         )}
                         <div className="text-xs text-slate-400 mt-0.5">
                           {equippedChar ? (
-                            <span className="text-emerald-300">Equipped: {equippedChar.name}</span>
+                            <span className="text-emerald-300">กำลังใส่บน: {equippedChar.name}</span>
                           ) : (
-                            'Status: In Armory'
+                            'สถานะ: อยู่ในคลัง'
                           )}
                         </div>
                       </div>
-                      <div className={`p-2 bg-[#0B0E1A] border shrink-0 ${rc.border}`}>
-                        <RelicIcon item={norm} size={64} />
+                      <div className="shrink-0">
+                        <RelicIcon item={norm} size={74} showSlotBadge={true} />
                       </div>
                     </div>
 
