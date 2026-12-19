@@ -15,7 +15,9 @@ import { computeHeroStats } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
 import { ArenaBeamFx, ArenaBeamFxProps, PixelImpactVfx, PixelSprite, VfxKind } from './PixelSprite';
 import { resolveOooAttackAnim, resolveOooOnHitVfxKind } from './OooImpactVfx';
+import { isEvoltoBlackHoleBoss } from '../data/evoltoAnimSprites';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
+import { EvoltoUltimateCutscene, EvoltoUltimateTargetHero } from './EvoltoUltimateCutscene';
 import { PixelExplosionEffect, UltimateTargetEnemy } from './CutsceneEffects';
 import { BattleBuffStrip, HeroBuffDetailModal, HeroBuffInspectorTarget } from './BuffIcon';
 import { RoleIcon } from './RoleBadge';
@@ -224,6 +226,14 @@ export const ModeBattleModal: React.FC<{
     allowAudio?: boolean;
     onDone: () => void;
   } | null>(null);
+  const [evoltoCutscene, setEvoltoCutscene] = useState<{
+    bossName: string;
+    skillName: string;
+    enemyDef: EnemyDefinition;
+    targetHeroes: EvoltoUltimateTargetHero[];
+    onDone: () => void;
+  } | null>(null);
+  const evoltoUltShownRef = useRef(false);
   const [logs, setLogs] = useState<string[]>([`▶ เริ่มการต่อสู้: ${config.stageTitle}`]);
   const [inspectBuffTarget, setInspectBuffTarget] = useState<{ uid: string; focusBuffId?: BuffIconId } | null>(null);
 
@@ -477,6 +487,7 @@ export const ModeBattleModal: React.FC<{
     setActiveUid(null);
     setWaitingHeroUid(null);
     setUltimateCutscene(null);
+    setEvoltoCutscene(null);
     setArenaAttackFx(null);
     setAttackPhaseFx([]);
     if (res === 'VICTORY') {
@@ -1058,7 +1069,8 @@ export const ModeBattleModal: React.FC<{
           char.id === 'PR-L01' ||
           (char.id === 'PR-020' && actorForm !== 'FINAL') ||
           (char.id === 'PR-019' && actorForm !== 'FINAL') ||
-          (char.id === 'PR-005' && actorForm !== 'FINAL');
+          (char.id === 'PR-005' && actorForm !== 'FINAL') ||
+          char.id === 'PR-011';
 
         setUltimateCutscene({
           charDef: char,
@@ -1148,40 +1160,45 @@ export const ModeBattleModal: React.FC<{
       const targets = isAoe ? aliveHeroes : [singlePool[Math.floor(Math.random() * singlePool.length)]];
       const mult = useSpecial ? actor.enemyDef?.skillMultiplier || 1.45 : 1.0;
 
-      soundFx.hit();
-      const nextUnits = all.map((u, i) => (i === idx ? { ...actor } : { ...u }));
-      nextUnits[idx].anim = useSpecial ? 'SKILL' : 'ATTACK';
+      const isEvoltoApex = isEvoltoBlackHoleBoss(actor.enemyDef);
+      const shouldPlayEvoltoCutscene = isEvoltoApex && useSpecial && !evoltoUltShownRef.current;
 
-      const enemyAtkPalette = resolveRiderAttackPalette(
-        actor.charDef,
-        actor.formMode || 'BASE',
-        actor.enemyDef?.element
-      );
-      const enemyAtkType: AttackVfxType = useSpecial
-        ? isAoe
-          ? 'AREA_ATTACK'
-          : actor.enemyDef?.isBoss
-            ? 'SPECIAL_ATTACK'
-            : 'SKILL_ATTACK'
-        : 'NORMAL_ATTACK';
+      const executeEnemyHit = () => {
+        if (outcomeRef.current !== 'FIGHTING') return;
+        soundFx.hit();
+        const nextUnits = unitsRef.current.map((u, i) => (i === idx ? { ...actor } : { ...u }));
+        nextUnits[idx].anim = useSpecial ? (isEvoltoApex ? 'FINISHER' : 'SKILL') : 'ATTACK';
 
-      spawnAttackPhase(actor.uid, enemyAtkType, enemyAtkPalette, 'START', true);
-      if (useSpecial) {
-        spawnArenaAttack(enemyAtkType, enemyAtkPalette, 'ENEMY_TO_HERO');
-        triggerArenaImpact({
-          shake: Boolean(actor.enemyDef?.isBoss),
-          flash: actor.enemyDef?.isBoss ? 'crimson' : undefined,
-        });
-      }
+        const enemyAtkPalette = resolveRiderAttackPalette(
+          actor.charDef,
+          actor.formMode || 'BASE',
+          actor.enemyDef?.element
+        );
+        const enemyAtkType: AttackVfxType = useSpecial
+          ? isAoe
+            ? 'AREA_ATTACK'
+            : actor.enemyDef?.isBoss
+              ? 'SPECIAL_ATTACK'
+              : 'SKILL_ATTACK'
+          : 'NORMAL_ATTACK';
 
-      if (nextUnits[idx].defDebuffTurns > 0) {
-        nextUnits[idx].defDebuffTurns -= 1;
-        if (nextUnits[idx].defDebuffTurns === 0) nextUnits[idx].defDebuffPct = 0;
-      }
-      nextUnits[idx] = decayExtendedTrackers(nextUnits[idx]);
+        spawnAttackPhase(actor.uid, enemyAtkType, enemyAtkPalette, 'START', true);
+        if (useSpecial) {
+          spawnArenaAttack(enemyAtkType, enemyAtkPalette, 'ENEMY_TO_HERO');
+          triggerArenaImpact({
+            shake: Boolean(actor.enemyDef?.isBoss),
+            flash: actor.enemyDef?.isBoss ? 'crimson' : undefined,
+          });
+        }
 
-      const enemyHitTeamAuras = computeTeamAuraSummary(aliveHeroes);
-      targets.forEach((t) => {
+        if (nextUnits[idx].defDebuffTurns > 0) {
+          nextUnits[idx].defDebuffTurns -= 1;
+          if (nextUnits[idx].defDebuffTurns === 0) nextUnits[idx].defDebuffPct = 0;
+        }
+        nextUnits[idx] = decayExtendedTrackers(nextUnits[idx]);
+
+        const enemyHitTeamAuras = computeTeamAuraSummary(aliveHeroes);
+        targets.forEach((t) => {
         const tIdx = nextUnits.findIndex((u) => u.uid === t.uid);
         if (tIdx === -1) return;
         const heroTarget = nextUnits[tIdx];
@@ -1287,25 +1304,50 @@ export const ModeBattleModal: React.FC<{
         }
       });
 
-      pushLog(`💥 ${actor.name} โจมตี${isAoe ? 'หมู่' : ''}!`);
-      unitsRef.current = nextUnits;
-      setUnits(nextUnits);
+        pushLog(`💥 ${actor.name} โจมตี${isAoe ? 'หมู่' : ''}!`);
+        unitsRef.current = nextUnits;
+        setUnits(nextUnits);
 
-      const enemiesLeft = nextUnits.some((u) => u.side === 'ENEMY' && u.hp > 0);
-      const heroesLeft = nextUnits.some((u) => u.side === 'HERO' && u.hp > 0);
-      timerRef.current = window.setTimeout(() => {
-        unitsRef.current = unitsRef.current.map((u) => ({ ...u, anim: 'IDLE' }));
-        setUnits(unitsRef.current);
-        if (!enemiesLeft) {
-          finishBattle('VICTORY');
-          return;
-        }
-        if (!heroesLeft) {
-          finishBattle('DEFEAT');
-          return;
-        }
-        next();
-      }, Math.round(460 / speedRef.current));
+        const enemiesLeft = nextUnits.some((u) => u.side === 'ENEMY' && u.hp > 0);
+        const heroesLeft = nextUnits.some((u) => u.side === 'HERO' && u.hp > 0);
+        timerRef.current = window.setTimeout(() => {
+          unitsRef.current = unitsRef.current.map((u) => ({ ...u, anim: 'IDLE' }));
+          setUnits(unitsRef.current);
+          if (!enemiesLeft) {
+            finishBattle('VICTORY');
+            return;
+          }
+          if (!heroesLeft) {
+            finishBattle('DEFEAT');
+            return;
+          }
+          next();
+        }, Math.round(460 / speedRef.current));
+      };
+
+      if (shouldPlayEvoltoCutscene && actor.enemyDef) {
+        evoltoUltShownRef.current = true;
+        const primaryHero = targets[0] || aliveHeroes[0];
+        setEvoltoCutscene({
+          bossName: actor.name,
+          skillName: 'SINGULARITY COLLAPSE',
+          enemyDef: actor.enemyDef,
+          targetHeroes: [
+            {
+              name: primaryHero.name,
+              charDef: primaryHero.charDef,
+              formMode: primaryHero.formMode,
+              customImageUrl: primaryHero.customImageUrl,
+            },
+          ],
+          onDone: () => {
+            setEvoltoCutscene(null);
+            executeEnemyHit();
+          },
+        });
+      } else {
+        executeEnemyHit();
+      }
     },
     [
       finishBattle,
@@ -2196,6 +2238,17 @@ export const ModeBattleModal: React.FC<{
           targetEnemies={ultimateCutscene.targetEnemies}
           allowAudio={ultimateCutscene.allowAudio}
           onComplete={ultimateCutscene.onDone}
+        />
+      )}
+      {evoltoCutscene && (
+        <EvoltoUltimateCutscene
+          bossName={evoltoCutscene.bossName}
+          skillName={evoltoCutscene.skillName}
+          enemyDef={evoltoCutscene.enemyDef}
+          targetHeroes={evoltoCutscene.targetHeroes}
+          speedMultiplier={speedMult}
+          allowAudio
+          onComplete={evoltoCutscene.onDone}
         />
       )}
       {inspectBuffTarget && (() => {

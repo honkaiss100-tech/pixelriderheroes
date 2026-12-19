@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { AuthSession } from '../services/authService';
 import { getCurrentGraphicsSettings, subscribeGraphicsSettings } from '../utils/graphicsSettings';
-import { soundFx } from '../utils/soundFx';
+import { getMainThemeBgmUrl, soundFx } from '../utils/soundFx';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleScreenProps {
@@ -87,6 +87,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       particlesRef.current.style.transform = `translate3d(${x * -0.8}px, ${y * -0.7}px, 0)`;
     }
   };
+
+  useEffect(() => {
+    soundFx.playBgm('title-screen', getMainThemeBgmUrl(), { baseGain: 0.56, fadeInMs: 650 });
+    return () => {
+      soundFx.releaseBgm('title-screen', 480);
+    };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = subscribeGraphicsSettings((next) => {

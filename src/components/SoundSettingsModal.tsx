@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Music,
   Repeat,
   RotateCcw,
   SkipForward,
@@ -217,6 +218,19 @@ export const SoundSettingsModal: React.FC<SoundSettingsModalProps> = ({
             onChangeValue={(v) =>
               updateField({ masterVolume: v, masterEnabled: v > 0 ? true : settings.masterEnabled })
             }
+          />
+
+          {/* 1.5. Background Music (BGM) Volume */}
+          <VolumeSliderRow
+            id="vol-bgm"
+            title="เสียงเพลงประกอบ (Title & Event BGM)"
+            subtitle="เพลงธีมหน้าจอหลักและกิจกรรมพิเศษ Kamen Rider My-th"
+            value={settings.bgmVolume ?? DEFAULT_SOUND_SETTINGS.bgmVolume ?? 0.65}
+            disabled={masterOff}
+            accentClass="accent-emerald-400"
+            badgeColor="bg-emerald-500/20 text-emerald-200 border-emerald-400/60"
+            icon={<Music className="w-4 h-4 text-emerald-300" />}
+            onChangeValue={(v) => updateField({ bgmVolume: v })}
           />
 
           {/* 2. Ultimate & Henshin Volume */}

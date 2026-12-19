@@ -376,18 +376,29 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
   }, [results]);
 
   useEffect(() => {
-    if (phase === 'RESULT') return;
+    return () => {
+      soundFx.stopGachaPhaseSfx(60);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (phase === 'RESULT') {
+      if (isHighRarity || isSinglePull) {
+        soundFx.gachaConfettiBurst(highestRarity);
+      }
+      return;
+    }
 
     if (phase === 'VORTEX') {
-      soundFx.transitionCue();
+      soundFx.gachaVortex(PHASE_DURATION_MS.VORTEX);
     } else if (phase === 'PORTAL') {
-      soundFx.skill();
+      soundFx.gachaPortal(isHighRarity, PHASE_DURATION_MS.PORTAL);
     } else if (phase === 'BEAM') {
-      soundFx.explosion();
+      soundFx.gachaBeam(highestRarity, PHASE_DURATION_MS.BEAM);
     } else if (phase === 'SILHOUETTE') {
-      soundFx.sparkle();
+      soundFx.gachaSilhouette(highestRarity, PHASE_DURATION_MS.SILHOUETTE);
     } else if (phase === 'FLIP') {
-      soundFx.summon(isHighRarity);
+      soundFx.gachaFlip(highestRarity, PHASE_DURATION_MS.FLIP);
     }
 
     const timer = window.setTimeout(() => {
@@ -402,17 +413,15 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
     }, PHASE_DURATION_MS[phase]);
 
     return () => window.clearTimeout(timer);
-  }, [phase, isHighRarity, isSinglePull]);
+  }, [phase, highestRarity, isHighRarity, isSinglePull]);
 
   useEffect(() => {
     if (phase !== 'RESULT' || isSinglePull) return;
     if (revealedCount >= results.length) return;
     const timer = window.setTimeout(() => {
       const next = results[revealedCount];
-      if (next && (next.char.rarity === 'UR' || next.char.rarity === 'SECRET' || next.char.rarity === 'SSR')) {
-        soundFx.buff();
-      } else {
-        soundFx.tap();
+      if (next) {
+        soundFx.gachaCardReveal(next.char.rarity, revealedCount);
       }
       setRevealedCount((c) => Math.min(results.length, c + 1));
     }, 150);
@@ -420,12 +429,12 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
   }, [phase, isSinglePull, revealedCount, results]);
 
   const handleSkip = () => {
-    soundFx.tap();
     if (phase !== 'RESULT') {
-      soundFx.summon(isHighRarity);
+      soundFx.gachaFlip(highestRarity, 600);
       setRevealedCount(results.length);
       setPhase('RESULT');
     } else if (revealedCount < results.length) {
+      soundFx.gachaCardReveal(highestRarity, results.length);
       setRevealedCount(results.length);
     }
   };
@@ -729,7 +738,7 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
                   style={{ borderColor: meta.accentHex }}
                 />
 
-                {/* Rider Silhouette with crisp square pixel eyes */}
+                {/* Rider Silhouette */}
                 <div className="relative gacha-silhouette-figure">
                   <div
                     style={{
@@ -741,22 +750,6 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
                       mode="FULL_BODY"
                       anim="IDLE"
                       size={146}
-                    />
-                  </div>
-                  <div className="pointer-events-none absolute top-[21%] left-1/2 -translate-x-1/2 flex gap-2">
-                    <span
-                      className="w-2.5 h-2 border border-[#07090F]"
-                      style={{
-                        backgroundColor: meta.eyeHex,
-                        boxShadow: `0 0 8px 2px ${meta.eyeHex}`,
-                      }}
-                    />
-                    <span
-                      className="w-2.5 h-2 border border-[#07090F]"
-                      style={{
-                        backgroundColor: meta.eyeHex,
-                        boxShadow: `0 0 8px 2px ${meta.eyeHex}`,
-                      }}
                     />
                   </div>
                 </div>
@@ -924,7 +917,7 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
                         key={`back-${idx}`}
                         type="button"
                         onClick={() => {
-                          soundFx.tap();
+                          soundFx.gachaCardReveal(item.char.rarity, idx);
                           setRevealedCount((c) => Math.max(c, idx + 1));
                         }}
                         className="gacha-ten-card pixel-frame min-h-[144px] sm:min-h-[168px] bg-[#131B36] flex flex-col items-center justify-center gap-2 cursor-pointer"

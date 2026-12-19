@@ -1,4 +1,17 @@
 import { EVOLTO_BOSS_HEIGHT, EVOLTO_BOSS_SPRITE, EVOLTO_BOSS_WIDTH } from '../data/bossSprites';
+import {
+  DECADE_ANIM_SPRITES,
+  DecadeAnimPose,
+  isDecadeBaseHero,
+  mapAnimStateToDecadePose,
+} from '../data/decadeAnimSprites';
+import {
+  EVOLTO_POSE_META,
+  EvoltoAnimPose,
+  getEvoltoPoseCanvases,
+  isEvoltoBlackHoleBoss,
+  mapAnimStateToEvoltoPose,
+} from '../data/evoltoAnimSprites';
 import { MONSTER_SPRITES, MonsterModelId } from '../data/monsterSprites';
 import { MYTHIC_SPRITES } from '../data/mythicEventData';
 import { REIWA_SPRITES } from '../data/reiwaSprites';
@@ -46,6 +59,7 @@ const riderCanvasCache = new Map<string, CachedSpritePair>();
 const zeztzAnimCache = new Map<ZeztzAnimPose, CachedSpritePair>();
 const exAidAnimCache = new Map<ExAidAnimPose, CachedSpritePair>();
 const buildAnimCache = new Map<BuildAnimPose, CachedSpritePair>();
+const decadeAnimCache = new Map<DecadeAnimPose, CachedSpritePair>();
 const oooAnimCache = new Map<OooAnimPose, CachedSpritePair>();
 
 const NORMAL_FALLBACK_IDS: MonsterModelId[] = [
@@ -164,6 +178,16 @@ function getOooAnimCanvases(pose: OooAnimPose): CachedSpritePair | null {
   if (!s) return null;
   const built = buildCanvasPair(s.matrix, s.width, s.height, '#22C55E', s.bottomGapPx);
   if (built) oooAnimCache.set(pose, built);
+  return built;
+}
+
+function getDecadeAnimCanvases(pose: DecadeAnimPose): CachedSpritePair | null {
+  const existing = decadeAnimCache.get(pose);
+  if (existing) return existing;
+  const s = DECADE_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#EC4899', s.bottomGapPx);
+  if (built) decadeAnimCache.set(pose, built);
   return built;
 }
 
@@ -503,6 +527,100 @@ export function drawCharacterPixelFrame(
   if (char.id === 'PR-020M' || (char.id === 'PR-020' && formMode === 'FINAL')) {
     drawHyperMutekiPixelFrame(ctx, mode, anim, frame, width, height);
     return;
+  }
+
+  // =========================================================================
+  // PATH A0b: Authentic 8-Pose Pixel-Art Animation Sprites for Kamen Rider Decade (PR-011)
+  // Scaled and animated identically to Kamen Rider Ex-Aid (PR-020).
+  // =========================================================================
+  if (isDecadeBaseHero(char.id, formMode)) {
+    const pose: DecadeAnimPose =
+      mode === 'FULL_BODY' ? 'IDLE' : mapAnimStateToDecadePose(anim, f);
+    const decadeCanvases = getDecadeAnimCanvases(pose);
+    if (decadeCanvases) {
+      // Scale uniformly relative to IDLE height (64 grid units) — exact Ex-Aid parity
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(decadeCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(decadeCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 2))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((decadeCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Clean Ex-Aid-style rectangular pixel ground shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.74, Math.max(drawW * 0.62, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Dash afterimage ghost (only during active DASH, matching Ex-Aid)
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(decadeCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Crisp pixel-art aura strips for SKILL / FINISHER / VICTORY (matching Ex-Aid)
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#EC4899';
+        ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+        ctx.fillStyle = '#22C55E';
+        ctx.fillRect(Math.round(drawX - 2), Math.round(drawY + drawH * 0.22 - shift * 3), 2, Math.round(drawH * 0.42));
+        ctx.fillRect(Math.round(drawX + drawW), Math.round(drawY + drawH * 0.22 + shift * 3), 2, Math.round(drawH * 0.42));
+      }
+
+      const src = isDamageFlash ? decadeCanvases.flash : decadeCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#F472B6';
+        ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+        ctx.fillStyle = '#4ADE80';
+        ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
   }
 
   // =========================================================================
@@ -1248,6 +1366,235 @@ export function drawCharacterPixelFrame(
   }
 }
 
+export function drawDecadePoseFrame(
+  ctx: CanvasRenderingContext2D,
+  pose: DecadeAnimPose,
+  frame: number,
+  width: number,
+  height: number,
+  options?: { isDamageFlash?: boolean; showGroundShadow?: boolean; showMagentaAura?: boolean }
+): boolean {
+  const canvases = getDecadeAnimCanvases(pose);
+  if (!canvases) return false;
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, width, height);
+
+  const f = frame % 4;
+  const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(12, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(12, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+
+  const groundY = Math.round(height * 0.92);
+  const bobY =
+    pose === 'IDLE'
+      ? f === 1 || f === 2
+        ? -Math.max(1, Math.round(px * 0.45))
+        : 0
+      : pose === 'RUN'
+        ? f % 2 === 0
+          ? -Math.max(1, Math.round(px * 0.8))
+          : 0
+        : pose === 'FINISHER'
+          ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+          : 0;
+  const shakeX =
+    pose === 'HURT'
+      ? f % 2 === 0
+        ? -Math.max(2, Math.round(px * 1.4))
+        : Math.max(1, Math.round(px * 0.6))
+      : pose === 'DODGE'
+        ? f % 2 === 0
+          ? 3
+          : 1
+        : 0;
+
+  const drawX = Math.round((width - drawW) / 2) + shakeX;
+  const gapOffset = Math.round((canvases.bottomGapPx || 0) * unitScale);
+  const drawY = groundY - drawH - gapOffset + bobY;
+
+  if (options?.showGroundShadow !== false) {
+    ctx.fillStyle = pose === 'FINISHER' ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+    const shadowW = Math.round(Math.min(width * 0.74, Math.max(drawW * 0.62, width * 0.36)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.2))
+    );
+  }
+
+  if (pose === 'DODGE') {
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.drawImage(canvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+    ctx.restore();
+  }
+
+  if (options?.showMagentaAura && (pose === 'SKILL' || pose === 'FINISHER')) {
+    const shift = f % 2;
+    ctx.fillStyle = '#EC4899';
+    ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+    ctx.fillStyle = '#22C55E';
+    ctx.fillRect(Math.round(drawX - 2), Math.round(drawY + drawH * 0.22 - shift * 3), 2, Math.round(drawH * 0.42));
+    ctx.fillRect(Math.round(drawX + drawW), Math.round(drawY + drawH * 0.22 + shift * 3), 2, Math.round(drawH * 0.42));
+  }
+
+  const src = options?.isDamageFlash ? canvases.flash : canvases.normal;
+  ctx.drawImage(src, drawX, drawY, drawW, drawH);
+  return true;
+}
+
+export function drawEvoltoPoseFrame(
+  ctx: CanvasRenderingContext2D,
+  pose: EvoltoAnimPose,
+  frame: number,
+  width: number,
+  height: number,
+  options?: { isDamageFlash?: boolean; showGroundShadow?: boolean; showVoidAura?: boolean }
+): boolean {
+  const canvases = getEvoltoPoseCanvases(pose);
+  if (!canvases) return false;
+
+  const f = frame % 4;
+  const meta = EVOLTO_POSE_META[pose];
+  const groundY = Math.round(height * 0.93);
+  const px = Math.max(1, Math.floor(Math.min(width / 36, height / 36)));
+
+  const maxH = Math.max(24, Math.floor(height * meta.heightRatio));
+  const maxW = Math.max(24, Math.floor(width * 0.96));
+  let drawH = maxH;
+  let drawW = Math.round((canvases.width / canvases.height) * drawH);
+  if (drawW > maxW) {
+    drawW = maxW;
+    drawH = Math.round((canvases.height / canvases.width) * drawW);
+  }
+
+  const floatLift = Math.round(height * meta.floatRatio);
+  const bobY =
+    pose === 'IDLE' || pose === 'HOVER' || pose === 'CHARGE'
+      ? Math.round(Math.sin((f / 4) * Math.PI * 2) * Math.max(2, px * 1.15))
+      : pose === 'FINISH'
+        ? f % 2 === 0
+          ? -Math.max(1, px * 0.6)
+          : 0
+        : 0;
+  const lungeX =
+    pose === 'ATTACK' || pose === 'FINISH'
+      ? f === 1 || f === 2
+        ? -Math.max(2, px * 1.4)
+        : -Math.max(1, px * 0.5)
+      : pose === 'SLAM'
+        ? f >= 2
+          ? -Math.max(2, px * 1.6)
+          : Math.max(1, px * 0.4)
+        : pose === 'WARP'
+          ? f % 2 === 0
+            ? -Math.max(3, px * 1.8)
+            : -Math.max(1, px * 0.6)
+          : pose === 'HURT'
+            ? f % 2 === 0
+              ? Math.max(3, px * 1.8)
+              : Math.max(1, px * 0.6)
+            : 0;
+
+  const drawX = Math.round((width - drawW) / 2) + lungeX;
+  const drawY = Math.max(1, groundY - drawH - floatLift + bobY);
+
+  if (options?.showGroundShadow !== false) {
+    // Cosmic gravity well shadow under Evolto
+    const shadowW = Math.round(Math.min(width * 0.78, Math.max(drawW * 0.62, width * 0.42)));
+    const shadowH = Math.max(4, Math.round(px * 1.6));
+    const shadowX = Math.round(width / 2);
+    const shadowY = groundY - Math.round(shadowH / 2);
+    ctx.save();
+    ctx.fillStyle =
+      pose === 'CHARGE' || pose === 'FINISH' || pose === 'SLAM'
+        ? 'rgba(139, 92, 246, 0.34)'
+        : 'rgba(15, 10, 30, 0.56)';
+    ctx.beginPath();
+    ctx.ellipse(shadowX, shadowY, shadowW / 2, shadowH * 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.68)';
+    ctx.beginPath();
+    ctx.ellipse(shadowX, shadowY, shadowW * 0.34, shadowH * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Cosmic void aura & accretion sparks behind boss
+  if (options?.showVoidAura !== false) {
+    const isHighEnergy = pose === 'CHARGE' || pose === 'FINISH' || pose === 'SLAM' || pose === 'ATTACK';
+    if (isHighEnergy) {
+      ctx.save();
+      const pulse = f % 2 === 0 ? 1 : 1.08;
+      const cx = Math.round(width / 2) + lungeX;
+      const cy = Math.round(drawY + drawH * 0.52);
+      const rOuter = Math.round(Math.min(width, height) * 0.42 * pulse);
+      const grad = ctx.createRadialGradient(cx, cy, rOuter * 0.15, cx, cy, rOuter);
+      grad.addColorStop(0, pose === 'ATTACK' ? 'rgba(244, 63, 94, 0.32)' : 'rgba(192, 132, 252, 0.34)');
+      grad.addColorStop(0.55, pose === 'FINISH' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(126, 34, 206, 0.16)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Subtle floating void embers for IDLE / HOVER / CHARGE
+    if (pose === 'IDLE' || pose === 'HOVER' || pose === 'CHARGE' || pose === 'FINISH') {
+      const emberCount = pose === 'CHARGE' || pose === 'FINISH' ? 4 : 2;
+      for (let i = 0; i < emberCount; i++) {
+        const angle = ((f + i * (4 / emberCount)) / 4) * Math.PI * 2;
+        const ex = Math.round(width / 2 + Math.cos(angle) * (width * 0.31));
+        const ey = Math.round(drawY + drawH * 0.55 + Math.sin(angle) * (height * 0.22));
+        ctx.fillStyle = i % 2 === 0 ? '#E879F9' : pose === 'FINISH' ? '#FBBF24' : '#F43F5E';
+        ctx.fillRect(ex, ey, Math.max(2, px * 0.8), Math.max(2, px * 0.8));
+      }
+    }
+  }
+
+  // Phase Warp cosmic afterimage ghosts
+  if (pose === 'WARP' || pose === 'HOVER') {
+    ctx.save();
+    ctx.globalAlpha = pose === 'WARP' ? 0.36 : 0.18;
+    ctx.drawImage(canvases.tint, drawX + Math.round(width * 0.1), drawY, drawW, drawH);
+    if (pose === 'WARP') {
+      ctx.globalAlpha = 0.2;
+      ctx.drawImage(canvases.tint, drawX + Math.round(width * 0.19), drawY - 1, drawW, drawH);
+    }
+    ctx.restore();
+  }
+
+  const src = options?.isDamageFlash ? canvases.flash : canvases.normal;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, drawX, drawY, drawW, drawH);
+  ctx.restore();
+
+  if (pose === 'HURT') {
+    drawPixelBurst(
+      ctx,
+      drawX + Math.round(drawW * 0.36),
+      drawY + Math.round(drawH * 0.42),
+      Math.round(width * 0.16),
+      px * 0.85,
+      '#F43F5E',
+      '#FDE047',
+      f
+    );
+  }
+
+  return true;
+}
+
 export function drawEnemyPixelFrame(
   ctx: CanvasRenderingContext2D,
   enemy: EnemyDefinition,
@@ -1259,17 +1606,32 @@ export function drawEnemyPixelFrame(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, width, height);
 
+  const f = frame % 4;
+  const hitFlash = anim === 'DAMAGE' && (f === 0 || f === 2);
+
+  // Upgraded 8-pose animation sprite sheet for Evolto Black Hole Apex
+  if (isEvoltoBlackHoleBoss(enemy)) {
+    const evoltoPose = mapAnimStateToEvoltoPose(anim, f);
+    if (
+      drawEvoltoPoseFrame(ctx, evoltoPose, f, width, height, {
+        isDamageFlash: hitFlash,
+        showGroundShadow: true,
+        showVoidAura: true,
+      })
+    ) {
+      return;
+    }
+  }
+
   const gridW = 36;
   const gridH = 36;
   const px = Math.max(1, Math.floor(Math.min(width / gridW, height / gridH)));
   const offsetX = Math.floor((width - gridW * px) / 2);
   const offsetY = Math.floor((height - gridH * px) / 2);
 
-  const f = frame % 4;
   const bobY = anim === 'IDLE' ? (f === 1 || f === 2 ? -1 : 0) : 0;
   const isAttacking = anim === 'ATTACK' || anim === 'SLASH' || anim === 'SKILL' || anim === 'FINISHER';
   let lungeX = isAttacking ? (f === 1 || f === 2 ? -7 : -2) : 0;
-  const hitFlash = anim === 'DAMAGE' && (f === 0 || f === 2);
   if (anim === 'DAMAGE') {
     lungeX = f % 2 === 0 ? 5 : 1;
   }

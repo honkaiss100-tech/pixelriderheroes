@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useRef } from 'react';
+import { isEvoltoBlackHoleBoss, subscribeEvoltoSpritesLoaded } from '../data/evoltoAnimSprites';
 import { AnimState, CharacterDefinition, EnemyDefinition, RiderFormMode, SpriteMode } from '../types/game';
 import { drawCharacterPixelFrame, drawEnemyPixelFrame } from '../utils/pixelSpriteRenderer';
 import { registerSpriteTicker } from '../utils/spriteTicker';
@@ -57,10 +58,15 @@ const PixelSpriteInner: React.FC<PixelSpriteProps> = ({
     };
 
     render();
-    return registerSpriteTicker(canvas, effectiveFps, anim === 'IDLE', () => {
+    const unsubEvolto = enemy && isEvoltoBlackHoleBoss(enemy) ? subscribeEvoltoSpritesLoaded(render) : undefined;
+    const unsubTicker = registerSpriteTicker(canvas, effectiveFps, anim === 'IDLE', () => {
       frame = (frame + 1) % 4;
       render();
     });
+    return () => {
+      unsubTicker();
+      if (unsubEvolto) unsubEvolto();
+    };
   }, [character, enemy, mode, anim, size, effectiveFps, customImageUrl, formMode]);
 
   if (customImageUrl) {

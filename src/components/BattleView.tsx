@@ -35,7 +35,9 @@ import { soundFx } from '../utils/soundFx';
 import { ArenaBeamFx, ArenaBeamFxProps, PixelImpactVfx, PixelSprite, VfxKind } from './PixelSprite';
 import { resolveOooAttackAnim, resolveOooOnHitVfxKind } from './OooImpactVfx';
 import { BattleResultSummary, SquadBattleReport, StageResultsScreen } from './StageResultsScreen';
+import { isEvoltoBlackHoleBoss } from '../data/evoltoAnimSprites';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
+import { EvoltoUltimateCutscene, EvoltoUltimateTargetHero } from './EvoltoUltimateCutscene';
 import { PixelExplosionEffect, UltimateTargetEnemy } from './CutsceneEffects';
 import { BattleBuffStrip, HeroBuffDetailModal, HeroBuffInspectorTarget } from './BuffIcon';
 import { RoleIcon } from './RoleBadge';
@@ -261,6 +263,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
     allowAudio?: boolean;
     onDone: () => void;
   } | null>(null);
+  const [evoltoCutscene, setEvoltoCutscene] = useState<{
+    bossName: string;
+    skillName: string;
+    enemyDef: EnemyDefinition;
+    targetHeroes: EvoltoUltimateTargetHero[];
+    onDone: () => void;
+  } | null>(null);
+  const evoltoUltShownRef = useRef(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [showStatsDrawer, setShowStatsDrawer] = useState(false);
   const [teamAp, setTeamAp] = useState(START_TEAM_AP);
@@ -1366,7 +1376,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           charDef.id === 'PR-L01' ||
           (charDef.id === 'PR-020' && actorForm !== 'FINAL') ||
           (charDef.id === 'PR-019' && actorForm !== 'FINAL') ||
-          (charDef.id === 'PR-005' && actorForm !== 'FINAL');
+          (charDef.id === 'PR-005' && actorForm !== 'FINAL') ||
+          charDef.id === 'PR-011';
 
         setUltimateCutscene({
           charDef,
@@ -1467,18 +1478,23 @@ export const BattleView: React.FC<BattleViewProps> = ({
           : 'SKILL_ATTACK'
         : 'NORMAL_ATTACK';
 
-      setUnitAnim(actor.uid, useSkill ? 'SKILL' : 'ATTACK', 600);
+      const isEvoltoApex = isEvoltoBlackHoleBoss(enemyDef);
+      const shouldPlayEvoltoCutscene = isEvoltoApex && useSkill && !evoltoUltShownRef.current;
+
+      setUnitAnim(actor.uid, useSkill ? (isEvoltoApex ? 'FINISHER' : 'SKILL') : 'ATTACK', 600);
       spawnAttackPhase(actor.uid, enemyAtkType, enemyAtkPalette, 'START', true);
-      soundFx.attack();
-      if (useSkill) {
-        spawnArenaAttack(enemyAtkType, enemyAtkPalette, 'ENEMY_TO_HERO');
-        triggerArenaImpact({
-          shake: enemyDef.isBoss,
-          flash: enemyDef.isBoss ? 'crimson' : undefined,
-        });
+      if (!shouldPlayEvoltoCutscene) {
+        soundFx.attack();
+        if (useSkill) {
+          spawnArenaAttack(enemyAtkType, enemyAtkPalette, 'ENEMY_TO_HERO');
+          triggerArenaImpact({
+            shake: enemyDef.isBoss,
+            flash: enemyDef.isBoss ? 'crimson' : undefined,
+          });
+        }
       }
 
-      window.setTimeout(() => {
+      const resolveEnemyHit = () => {
         if (battleStateRef.current !== 'FIGHTING') return;
         const latest = [...unitsRef.current];
         const aliveHeroes = latest.filter((u) => u.side === 'HERO' && u.hp > 0);
@@ -1643,19 +1659,53 @@ export const BattleView: React.FC<BattleViewProps> = ({
         } else if (remainingHeroes.length === 0) {
           window.setTimeout(() => finishBattle('DEFEAT'), 520);
         }
-      }, 220);
+      };
 
       unitsRef.current = currentUnits;
       setUnits([...currentUnits]);
 
-      timerRef.current = window.setTimeout(() => {
-        if (
-          unitsRef.current.some((u) => u.side === 'HERO' && u.hp > 0) &&
-          unitsRef.current.some((u) => u.side === 'ENEMY' && u.hp > 0)
-        ) {
-          nextTurnCallback();
-        }
-      }, Math.round(840 / speedRef.current));
+      if (shouldPlayEvoltoCutscene) {
+        evoltoUltShownRef.current = true;
+        const primaryHero = heroesAlive[0];
+        setEvoltoCutscene({
+          bossName: actor.name,
+          skillName: 'SINGULARITY COLLAPSE',
+          enemyDef,
+          targetHeroes: [
+            {
+              name: primaryHero.name,
+              charDef: primaryHero.charDef,
+              formMode: primaryHero.formMode,
+              customImageUrl: primaryHero.customImageUrl,
+            },
+          ],
+          onDone: () => {
+            setEvoltoCutscene(null);
+            if (battleStateRef.current !== 'FIGHTING') return;
+            spawnArenaAttack(enemyAtkType, enemyAtkPalette, 'ENEMY_TO_HERO');
+            triggerArenaImpact({ shake: true, flash: 'crimson' });
+            resolveEnemyHit();
+            timerRef.current = window.setTimeout(() => {
+              if (
+                unitsRef.current.some((u) => u.side === 'HERO' && u.hp > 0) &&
+                unitsRef.current.some((u) => u.side === 'ENEMY' && u.hp > 0)
+              ) {
+                nextTurnCallback();
+              }
+            }, Math.round(760 / speedRef.current));
+          },
+        });
+      } else {
+        window.setTimeout(resolveEnemyHit, 220);
+        timerRef.current = window.setTimeout(() => {
+          if (
+            unitsRef.current.some((u) => u.side === 'HERO' && u.hp > 0) &&
+            unitsRef.current.some((u) => u.side === 'ENEMY' && u.hp > 0)
+          ) {
+            nextTurnCallback();
+          }
+        }, Math.round(840 / speedRef.current));
+      }
     },
     [finishBattle, pushLog, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnPopup, spawnVfx, triggerArenaImpact]
   );
@@ -1805,12 +1855,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
       heroDamageRef.current = {};
       heroHealRef.current = {};
       ultAudioUsedInStageRef.current = false;
+      evoltoUltShownRef.current = false;
       battleStartMsRef.current = Date.now();
       setIsPaused(false);
       isPausedRef.current = false;
       setWaitingManualHeroUid(null);
       setCutIn(null);
       setUltimateCutscene(null);
+      setEvoltoCutscene(null);
       setBeamFx(null);
       setArenaAttackFx(null);
       setAttackPhaseFx([]);
@@ -3078,6 +3130,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
           targetEnemies={ultimateCutscene.targetEnemies}
           allowAudio={ultimateCutscene.allowAudio}
           onComplete={ultimateCutscene.onDone}
+        />
+      )}
+      {evoltoCutscene && (
+        <EvoltoUltimateCutscene
+          bossName={evoltoCutscene.bossName}
+          skillName={evoltoCutscene.skillName}
+          enemyDef={evoltoCutscene.enemyDef}
+          targetHeroes={evoltoCutscene.targetHeroes}
+          speedMultiplier={speedMult}
+          allowAudio
+          onComplete={evoltoCutscene.onDone}
         />
       )}
       {inspectBuffTarget && (() => {

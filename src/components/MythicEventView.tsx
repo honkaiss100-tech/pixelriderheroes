@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -10,6 +10,8 @@ import {
   Sparkles,
   Swords,
   Ticket,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
@@ -21,7 +23,7 @@ import {
   MythicEventStage,
 } from '../data/mythicEventData';
 import { PlayerSaveState } from '../types/game';
-import { soundFx } from '../utils/soundFx';
+import { DEFAULT_SOUND_SETTINGS, getMainThemeBgmUrl, normalizeSoundSettings, soundFx } from '../utils/soundFx';
 
 interface MythicEventViewProps {
   save: PlayerSaveState;
@@ -43,6 +45,50 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
   const [activeTab, setActiveTab] = useState<EventTab>('STAGES');
   const [selectedStage, setSelectedStage] = useState<MythicEventStage>(MYTHIC_EVENT_STAGES[0]);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [isBgmMuted, setIsBgmMuted] = useState<boolean>(
+    () => soundFx.getEffectiveVolume('bgm') <= 0.001
+  );
+
+  useEffect(() => {
+    soundFx.playBgm('mythic-event', getMainThemeBgmUrl(), { baseGain: 0.52, fadeInMs: 650 });
+    const unsub = soundFx.subscribeSettings(() => {
+      setIsBgmMuted(soundFx.getEffectiveVolume('bgm') <= 0.001);
+    });
+    return () => {
+      unsub();
+      soundFx.releaseBgm('mythic-event', 460);
+    };
+  }, []);
+
+  const handleToggleEventBgm = () => {
+    const cur = soundFx.getSettings();
+    const currentlyMuted = soundFx.getEffectiveVolume('bgm') <= 0.001;
+    const nextSettings = normalizeSoundSettings(
+      {
+        ...cur,
+        masterEnabled: currentlyMuted ? true : cur.masterEnabled,
+        masterVolume:
+          currentlyMuted && cur.masterVolume <= 0
+            ? DEFAULT_SOUND_SETTINGS.masterVolume
+            : cur.masterVolume,
+        bgmVolume: currentlyMuted
+          ? cur.bgmVolume && cur.bgmVolume > 0
+            ? cur.bgmVolume
+            : DEFAULT_SOUND_SETTINGS.bgmVolume
+          : 0,
+      },
+      true
+    );
+    soundFx.applySettings(nextSettings);
+    onUpdateSave((prev) => ({
+      ...prev,
+      soundEnabled: nextSettings.masterEnabled && nextSettings.masterVolume > 0,
+      soundSettings: nextSettings,
+    }));
+    if (currentlyMuted) {
+      soundFx.tap();
+    }
+  };
 
   const eventState = save.mythicEvent || {
     tokens: 300,
@@ -248,6 +294,20 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
               <span>{save.gems.toLocaleString()} GEM</span>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleToggleEventBgm}
+            aria-label={isBgmMuted ? 'เปิดเพลงประกอบอีเวนต์' : 'ปิดเพลงประกอบอีเวนต์'}
+            title={isBgmMuted ? 'เปิดเพลงอีเวนต์' : 'ปิดเพลงอีเวนต์'}
+            className="w-9 h-9 bg-[#1A1F33] hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            {isBgmMuted ? (
+              <VolumeX className="w-4 h-4 text-slate-500" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-amber-300" />
+            )}
+          </button>
 
           <button
             onClick={() => {

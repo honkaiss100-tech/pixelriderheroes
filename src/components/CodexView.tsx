@@ -37,6 +37,7 @@ import { soundFx } from '../utils/soundFx';
 import { PixelSprite } from './PixelSprite';
 import { RelicIcon } from './RelicIcon';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
+import { EvoltoUltimateCutscene } from './EvoltoUltimateCutscene';
 import { BuffCodexPanel } from './BuffCodexPanel';
 import { AttackVfxCodexPanel } from './AttackVfxCodexPanel';
 import { BuffIcon } from './BuffIcon';
@@ -68,6 +69,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const [previewForm, setPreviewForm] = useState<RiderFormMode>('BASE');
   const [previewAnim, setPreviewAnim] = useState<AnimState>('IDLE');
   const [previewUltimate, setPreviewUltimate] = useState(false);
+  const [previewEvoltoUlt, setPreviewEvoltoUlt] = useState(false);
 
   const unlockedRiderCount = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked).length;
   const bossList = useMemo(() => CODEX_ENEMIES.filter((e) => e.category === 'BOSS'), []);
@@ -803,8 +805,11 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                       #{String(activeEntry.codexNumber).padStart(2, '0')}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    {(['IDLE', 'ATTACK', 'SKILL'] as AnimState[]).map((a) => (
+                  <div className="flex flex-wrap items-center justify-center gap-1 max-w-[180px]">
+                    {(activeEntry.spriteId === 'evolto-ultimate'
+                      ? (['IDLE', 'RUN', 'DASH', 'ATTACK', 'SLASH', 'SKILL', 'FINISHER', 'DAMAGE'] as AnimState[])
+                      : (['IDLE', 'ATTACK', 'SKILL'] as AnimState[])
+                    ).map((a) => (
                       <button
                         key={a}
                         onClick={() => {
@@ -817,10 +822,36 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                             : 'bg-[#090C16] text-slate-400 border-white/10'
                         }`}
                       >
-                        {a}
+                        {activeEntry.spriteId === 'evolto-ultimate'
+                          ? a === 'RUN'
+                            ? 'HOVER'
+                            : a === 'DASH'
+                              ? 'WARP'
+                              : a === 'SLASH'
+                                ? 'SLAM'
+                                : a === 'SKILL'
+                                  ? 'CHARGE'
+                                  : a === 'FINISHER'
+                                    ? 'FINISH'
+                                    : a === 'DAMAGE'
+                                      ? 'HURT'
+                                      : a
+                          : a}
                       </button>
                     ))}
                   </div>
+                  {activeEntry.spriteId === 'evolto-ultimate' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.tap();
+                        setPreviewEvoltoUlt(true);
+                      }}
+                      className="mt-1 px-2.5 py-1 text-[10px] font-mono font-bold bg-gradient-to-r from-fuchsia-700 via-rose-600 to-amber-500 text-white border border-amber-200/80 cursor-pointer hover:brightness-110"
+                    >
+                      PREVIEW ULTIMATE
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
@@ -1053,6 +1084,24 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           onComplete={() => setPreviewUltimate(false)}
         />
       )}
+      {previewEvoltoUlt && (() => {
+        const targetRider = CHARACTERS.find((c) => c.id === 'PR-019') || activeRider;
+        return (
+          <EvoltoUltimateCutscene
+            bossName="EVOLTO - BLACK HOLE APEX"
+            skillName="SINGULARITY COLLAPSE"
+            damageNumber={9999}
+            targetHeroes={[
+              {
+                name: targetRider?.name || 'Kamen Rider Build',
+                charDef: targetRider,
+              },
+            ]}
+            allowAudio
+            onComplete={() => setPreviewEvoltoUlt(false)}
+          />
+        );
+      })()}
     </div>
   );
 };

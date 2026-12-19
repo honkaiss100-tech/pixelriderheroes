@@ -11,6 +11,7 @@ import {
 } from './CutsceneEffects';
 import { PixelSprite } from './PixelSprite';
 import { BuildUltimateCutscene } from './BuildUltimateCutscene';
+import { DecadeUltimateCutscene, getDecadeUltimateDurationMs } from './DecadeUltimateCutscene';
 import { OooUltimateCutscene } from './OooUltimateCutscene';
 import { ZeztzUltimateCutscene } from './ZeztzUltimateCutscene';
 
@@ -28,7 +29,7 @@ export interface UltimateCutsceneProps {
   onComplete: () => void;
 }
 
-const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005']);
+const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
 
 export function hasCinematicUltimate(charId?: string): boolean {
   return Boolean(charId && CINEMATIC_ULTIMATE_IDS.has(charId));
@@ -56,6 +57,9 @@ export function getUltimateCutsceneDurationMs(
   if (charId === 'PR-005') {
     const oScale = speedMultiplier >= 2 ? 0.62 : 1;
     return Math.round(5400 * oScale);
+  }
+  if (charId === 'PR-011') {
+    return getDecadeUltimateDurationMs(speedMultiplier);
   }
   const isMuteki = charId === 'PR-020M' || (charId === 'PR-020' && formMode === 'FINAL');
   if (!isMuteki && charId === 'PR-020') {
@@ -98,6 +102,9 @@ export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
   }
   if (props.character.id === 'PR-005') {
     return <OooUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-011') {
+    return <DecadeUltimateCutscene {...props} />;
   }
   return <ExAidUltimateCutscene {...props} />;
 };

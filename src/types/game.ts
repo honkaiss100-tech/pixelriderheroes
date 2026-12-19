@@ -490,6 +490,7 @@ export type UltimateAudioMode = 'ALWAYS' | 'STAGE_START';
 export interface SoundSettings {
   masterEnabled: boolean;
   masterVolume: number;
+  bgmVolume?: number;
   uiVolume: number;
   sfxVolume: number;
   ultimateVolume: number;

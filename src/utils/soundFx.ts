@@ -1,10 +1,11 @@
-import { SoundSettings, UltimateAudioMode } from '../types/game';
+import { Rarity, SoundSettings, UltimateAudioMode } from '../types/game';
 
-export type SoundChannel = 'ui' | 'sfx' | 'ultimate';
+export type SoundChannel = 'ui' | 'sfx' | 'ultimate' | 'bgm';
 
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = {
   masterEnabled: true,
   masterVolume: 0.85,
+  bgmVolume: 0.65,
   uiVolume: 0.85,
   sfxVolume: 0.85,
   ultimateVolume: 0.9,
@@ -28,6 +29,7 @@ export function normalizeSoundSettings(
     masterEnabled:
       typeof raw?.masterEnabled === 'boolean' ? raw.masterEnabled : Boolean(legacyEnabled),
     masterVolume: clampVolume(raw?.masterVolume, DEFAULT_SOUND_SETTINGS.masterVolume),
+    bgmVolume: clampVolume(raw?.bgmVolume, DEFAULT_SOUND_SETTINGS.bgmVolume ?? 0.65),
     uiVolume: clampVolume(raw?.uiVolume, DEFAULT_SOUND_SETTINGS.uiVolume),
     sfxVolume: clampVolume(raw?.sfxVolume, DEFAULT_SOUND_SETTINGS.sfxVolume),
     ultimateVolume: clampVolume(raw?.ultimateVolume, DEFAULT_SOUND_SETTINGS.ultimateVolume),
@@ -35,28 +37,29 @@ export function normalizeSoundSettings(
   };
 }
 
-function getZeztzAudioUrl(file: string): string {
+function getBasePath(): string {
   const rawBase = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
-  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  return `${base}assets/zeztz/${file}`;
+  return rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+}
+
+function getZeztzAudioUrl(file: string): string {
+  return `${getBasePath()}assets/zeztz/${file}`;
+}
+
+export function getMainThemeBgmUrl(): string {
+  return `${getBasePath()}assets/aistudio/5190714Klu9RGuiF7jUNkp2tke2oxLTyZDS-8bjKzBZ0xuQ_Jw_cb65e112.mp3`;
 }
 
 export function getExAidFinisherAudioUrl(): string {
-  const rawBase = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
-  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  return `${base}assets/aistudio/Ex-aid_finisher_sound_effect_4febbb28.mp3`;
+  return `${getBasePath()}assets/aistudio/Ex-aid_finisher_sound_effect_4febbb28.mp3`;
 }
 
 export function getBuildFinisherAudioUrl(): string {
-  const rawBase = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
-  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  return `${base}assets/aistudio/build_vortex_finish.mp3`;
+  return `${getBasePath()}assets/aistudio/build_vortex_finish.mp3`;
 }
 
 export function getOooFinisherAudioUrl(): string {
-  const rawBase = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
-  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  return `${base}assets/aistudio/ooo_tatoba_kick.mp3`;
+  return `${getBasePath()}assets/aistudio/ooo_tatoba_kick.mp3`;
 }
 
 const SILENT_WAV_DATA_URI =
@@ -110,8 +113,24 @@ interface ManagedHtmlClip {
 
 type ActiveClipEntry = ManagedWebClip | ManagedHtmlClip;
 
+interface BgmState {
+  key: string;
+  url: string;
+  audio: HTMLAudioElement;
+  baseGain: number;
+  fadeTimer: number | null;
+  pendingGesture: boolean;
+  fadingOut: boolean;
+  owners: Set<string>;
+}
+
 class SoundFxEngine {
   private ctx: AudioContext | null = null;
+  private masterBus: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private noiseCache: AudioBuffer | null = null;
+  private activeGachaBus: GainNode | null = null;
+  private activeGachaNodes: Set<AudioNode> = new Set();
   private ctxUnlocked = false;
   private corePreloaded = false;
   private settings: SoundSettings = { ...DEFAULT_SOUND_SETTINGS };
@@ -123,6 +142,8 @@ class SoundFxEngine {
   private bufferLoads = new Map<string, Promise<AudioBuffer | null>>();
   private htmlPool: HtmlAudioPoolSlot[] = [];
   private nextClipToken = 1;
+  private bgm: BgmState | null = null;
+  private bgmPausedByMute = false;
 
   constructor() {
     this.installGestureUnlock();
@@ -213,6 +234,7 @@ class SoundFxEngine {
     }
 
     if (strictGesture) {
+      this.tryResumePendingBgm();
       const pool = this.ensureHtmlPool();
       pool.forEach((slot) => {
         if (slot.unlocked || slot.inUseToken !== null) return;
@@ -378,6 +400,8 @@ class SoundFxEngine {
       }
     });
 
+    this.syncBgmVolume();
+
     this.listeners.forEach((fn) => {
       try {
         fn(normalized);
@@ -401,8 +425,262 @@ class SoundFxEngine {
         ? this.settings.uiVolume
         : channel === 'ultimate'
           ? this.settings.ultimateVolume
-          : this.settings.sfxVolume;
+          : channel === 'bgm'
+            ? (this.settings.bgmVolume ?? DEFAULT_SOUND_SETTINGS.bgmVolume ?? 0.65)
+            : this.settings.sfxVolume;
     return Math.max(0, Math.min(1, this.settings.masterVolume * channelVal));
+  }
+
+  // ---- LOOPING STREAMING BGM (TITLE & MYTHIC EVENT) ----
+  private clearBgmFade(bgm: BgmState): void {
+    if (bgm.fadeTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(bgm.fadeTimer);
+      bgm.fadeTimer = null;
+    }
+  }
+
+  private animateBgmVolume(bgm: BgmState, targetVol: number, durationMs: number, onDone?: () => void): void {
+    this.clearBgmFade(bgm);
+    const clampedTarget = Math.max(0, Math.min(1, targetVol));
+    if (typeof window === 'undefined' || durationMs <= 16) {
+      try {
+        bgm.audio.volume = clampedTarget;
+      } catch {
+        // Ignore
+      }
+      onDone?.();
+      return;
+    }
+    const startVol = bgm.audio.volume;
+    const startTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    bgm.fadeTimer = window.setInterval(() => {
+      if (this.bgm !== bgm) {
+        this.clearBgmFade(bgm);
+        return;
+      }
+      const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const progress = Math.min(1, (nowTs - startTs) / durationMs);
+      const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+      const val = startVol + (clampedTarget - startVol) * eased;
+      try {
+        bgm.audio.volume = Math.max(0, Math.min(1, val));
+      } catch {
+        // Ignore
+      }
+      if (progress >= 1) {
+        this.clearBgmFade(bgm);
+        onDone?.();
+      }
+    }, 24);
+  }
+
+  private syncBgmVolume(): void {
+    const bgm = this.bgm;
+    if (!bgm || bgm.fadingOut) return;
+    const target = Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * bgm.baseGain));
+    if (target <= 0.001) {
+      this.clearBgmFade(bgm);
+      try {
+        bgm.audio.volume = 0;
+        bgm.audio.muted = true;
+        if (!bgm.audio.paused) {
+          bgm.audio.pause();
+          this.bgmPausedByMute = true;
+        }
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+    try {
+      bgm.audio.muted = false;
+    } catch {
+      // Ignore
+    }
+    if (this.bgmPausedByMute || (bgm.audio.paused && !bgm.pendingGesture && bgm.owners.size > 0)) {
+      this.bgmPausedByMute = false;
+      bgm.audio.volume = Math.min(0.05, target);
+      const p = bgm.audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (this.bgm === bgm && !bgm.fadingOut) {
+            bgm.pendingGesture = false;
+            this.animateBgmVolume(bgm, target, 240);
+          }
+        }).catch(() => {
+          if (this.bgm === bgm) bgm.pendingGesture = true;
+        });
+      }
+      return;
+    }
+    this.clearBgmFade(bgm);
+    try {
+      bgm.audio.volume = target;
+    } catch {
+      // Ignore
+    }
+  }
+
+  private tryResumePendingBgm(): void {
+    const bgm = this.bgm;
+    if (!bgm || bgm.fadingOut || bgm.owners.size === 0) return;
+    if (!bgm.pendingGesture && !bgm.audio.paused) return;
+    const target = Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * bgm.baseGain));
+    if (target <= 0.001) return;
+    this.ensurePlaybackAudioSession();
+    try {
+      bgm.audio.muted = false;
+      bgm.audio.volume = 0.01;
+    } catch {
+      // Ignore
+    }
+    const p = bgm.audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (this.bgm !== bgm || bgm.fadingOut || bgm.owners.size === 0) {
+          try {
+            bgm.audio.pause();
+          } catch {
+            // Ignore
+          }
+          return;
+        }
+        bgm.pendingGesture = false;
+        this.bgmPausedByMute = false;
+        this.animateBgmVolume(bgm, this.getEffectiveVolume('bgm') * bgm.baseGain, 550);
+      }).catch(() => {
+        // Still waiting for allowed gesture
+      });
+    }
+  }
+
+  public playBgm(
+    ownerId: string,
+    url: string,
+    options?: { baseGain?: number; fadeInMs?: number; restartIfDifferent?: boolean }
+  ): void {
+    if (typeof Audio === 'undefined') return;
+    const baseGain = options?.baseGain ?? 0.58;
+    const fadeInMs = options?.fadeInMs ?? 700;
+    const target = Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * baseGain));
+
+    if (this.bgm && this.bgm.url === url) {
+      const bgm = this.bgm;
+      bgm.owners.add(ownerId);
+      bgm.baseGain = baseGain;
+      bgm.fadingOut = false;
+      if (target <= 0.001) {
+        this.bgmPausedByMute = true;
+        return;
+      }
+      if (bgm.audio.paused) {
+        try {
+          bgm.audio.muted = false;
+          bgm.audio.volume = 0.01;
+        } catch {
+          // Ignore
+        }
+        const p = bgm.audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (this.bgm === bgm && !bgm.fadingOut && bgm.owners.size > 0) {
+              bgm.pendingGesture = false;
+              this.bgmPausedByMute = false;
+              this.animateBgmVolume(bgm, this.getEffectiveVolume('bgm') * bgm.baseGain, fadeInMs);
+            }
+          }).catch(() => {
+            if (this.bgm === bgm) bgm.pendingGesture = true;
+          });
+        }
+      } else {
+        this.animateBgmVolume(bgm, target, fadeInMs);
+      }
+      return;
+    }
+
+    if (this.bgm) {
+      this.stopBgmImmediate();
+    }
+
+    const audio = new Audio(url);
+    audio.loop = true;
+    audio.preload = 'auto';
+    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    audio.volume = 0.01;
+    audio.muted = target <= 0.001;
+
+    const bgm: BgmState = {
+      key: url,
+      url,
+      audio,
+      baseGain,
+      fadeTimer: null,
+      pendingGesture: false,
+      fadingOut: false,
+      owners: new Set([ownerId]),
+    };
+    this.bgm = bgm;
+    this.bgmPausedByMute = target <= 0.001;
+
+    if (target <= 0.001) {
+      return;
+    }
+
+    this.ensurePlaybackAudioSession();
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (this.bgm !== bgm || bgm.fadingOut || bgm.owners.size === 0) {
+          try {
+            audio.pause();
+          } catch {
+            // Ignore
+          }
+          return;
+        }
+        bgm.pendingGesture = false;
+        this.animateBgmVolume(bgm, this.getEffectiveVolume('bgm') * bgm.baseGain, fadeInMs);
+      }).catch(() => {
+        if (this.bgm === bgm) {
+          bgm.pendingGesture = true;
+        }
+      });
+    }
+  }
+
+  public releaseBgm(ownerId: string, fadeOutMs = 500): void {
+    const bgm = this.bgm;
+    if (!bgm) return;
+    bgm.owners.delete(ownerId);
+    if (bgm.owners.size > 0) return;
+
+    bgm.fadingOut = true;
+    bgm.pendingGesture = false;
+    this.bgmPausedByMute = false;
+    this.animateBgmVolume(bgm, 0, fadeOutMs, () => {
+      if (this.bgm === bgm && bgm.owners.size === 0) {
+        this.stopBgmImmediate();
+      }
+    });
+  }
+
+  public stopBgmImmediate(): void {
+    const bgm = this.bgm;
+    if (!bgm) return;
+    this.clearBgmFade(bgm);
+    this.bgm = null;
+    this.bgmPausedByMute = false;
+    try {
+      bgm.audio.pause();
+      bgm.audio.currentTime = 0;
+      bgm.audio.src = '';
+    } catch {
+      // Ignore
+    }
+  }
+
+  public isBgmActive(): boolean {
+    return Boolean(this.bgm && this.bgm.owners.size > 0 && !this.bgm.fadingOut);
   }
 
   private ensureContext(channel: SoundChannel): AudioContext | null {
@@ -424,31 +702,196 @@ class SoundFxEngine {
     return ctx;
   }
 
-  private tone(
-    freq: number,
-    duration: number,
-    type: OscillatorType = 'square',
-    baseVolume = 0.05,
-    delay = 0,
-    channel: SoundChannel = 'sfx'
-  ) {
+  // ---- SHARED WEBAUDIO MASTER BUS & UPGRADED SYNTH PRIMITIVES ----
+  private getOutputBus(ctx: AudioContext): AudioNode {
+    if (!this.masterBus || this.masterBus.context !== ctx) {
+      const bus = ctx.createGain();
+      bus.gain.value = 1;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-16, ctx.currentTime);
+      comp.knee.setValueAtTime(18, ctx.currentTime);
+      comp.ratio.setValueAtTime(5, ctx.currentTime);
+      comp.attack.setValueAtTime(0.004, ctx.currentTime);
+      comp.release.setValueAtTime(0.14, ctx.currentTime);
+      bus.connect(comp);
+      comp.connect(ctx.destination);
+      this.masterBus = bus;
+      this.compressor = comp;
+    }
+    return this.masterBus;
+  }
+
+  private getGachaBus(ctx: AudioContext): GainNode {
+    if (!this.activeGachaBus || this.activeGachaBus.context !== ctx) {
+      const bus = ctx.createGain();
+      bus.gain.value = 1;
+      bus.connect(this.getOutputBus(ctx));
+      this.activeGachaBus = bus;
+      this.activeGachaNodes = new Set();
+    }
+    return this.activeGachaBus;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseCache && this.noiseCache.sampleRate === ctx.sampleRate) {
+      return this.noiseCache;
+    }
+    const len = Math.floor(ctx.sampleRate * 1.6);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseCache = buf;
+    return buf;
+  }
+
+  private envTone(options: {
+    freq: number;
+    freqEnd?: number;
+    duration: number;
+    type?: OscillatorType;
+    volume?: number;
+    delay?: number;
+    attack?: number;
+    channel?: SoundChannel;
+    filterFreq?: number;
+    filterFreqEnd?: number;
+    filterType?: BiquadFilterType;
+    Q?: number;
+    detune?: number;
+    toGachaBus?: boolean;
+  }) {
+    const channel = options.channel ?? 'sfx';
     const effective = this.getEffectiveVolume(channel);
     if (effective <= 0.001) return;
     const ctx = this.ensureContext(channel);
     if (!ctx) return;
 
-    const scaledVol = Math.max(0.0005, Math.min(0.28, baseVolume * effective * 1.45));
-    const now = ctx.currentTime + delay;
+    const baseVol = options.volume ?? 0.08;
+    const scaledVol = Math.max(0.0006, Math.min(0.42, baseVol * effective * 1.4));
+    const start = ctx.currentTime + (options.delay ?? 0);
+    const attack = Math.min(options.duration * 0.4, options.attack ?? 0.008);
+    const end = start + Math.max(0.025, options.duration);
+
     const osc = ctx.createOscillator();
+    osc.type = options.type ?? 'triangle';
+    osc.frequency.setValueAtTime(Math.max(20, options.freq), start);
+    if (options.freqEnd !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, options.freqEnd), end);
+    }
+    if (options.detune) {
+      osc.detune.setValueAtTime(options.detune, start);
+    }
+
     const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(scaledVol, now);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(scaledVol, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    let tail: AudioNode = osc;
+    if (options.filterFreq) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = options.filterType ?? 'lowpass';
+      filter.frequency.setValueAtTime(Math.max(60, options.filterFreq), start);
+      if (options.filterFreqEnd) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(60, options.filterFreqEnd), end);
+      }
+      if (options.Q) filter.Q.setValueAtTime(options.Q, start);
+      tail.connect(filter);
+      tail = filter;
+    }
+
+    tail.connect(gain);
+    const dest = options.toGachaBus ? this.getGachaBus(ctx) : this.getOutputBus(ctx);
+    gain.connect(dest);
+
+    const activeNodesSet = options.toGachaBus ? this.activeGachaNodes : null;
+    if (options.toGachaBus) {
+      activeNodesSet?.add(osc);
+      osc.onended = () => {
+        activeNodesSet?.delete(osc);
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore
+        }
+      };
+    }
+
+    osc.start(start);
+    osc.stop(end + 0.02);
+  }
+
+  private noiseBurst(options: {
+    duration: number;
+    volume?: number;
+    delay?: number;
+    attack?: number;
+    channel?: SoundChannel;
+    filterType?: BiquadFilterType;
+    filterFreq?: number;
+    filterFreqEnd?: number;
+    Q?: number;
+    playbackRate?: number;
+    toGachaBus?: boolean;
+  }) {
+    const channel = options.channel ?? 'sfx';
+    const effective = this.getEffectiveVolume(channel);
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext(channel);
+    if (!ctx) return;
+
+    const scaledVol = Math.max(0.0006, Math.min(0.45, (options.volume ?? 0.12) * effective * 1.25));
+    const start = ctx.currentTime + (options.delay ?? 0);
+    const attack = Math.min(options.duration * 0.45, options.attack ?? 0.006);
+    const end = start + Math.max(0.03, options.duration);
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    src.loop = true;
+    if (options.playbackRate) {
+      src.playbackRate.setValueAtTime(options.playbackRate, start);
+    }
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = options.filterType ?? 'bandpass';
+    filter.frequency.setValueAtTime(Math.max(60, options.filterFreq ?? 1200), start);
+    if (options.filterFreqEnd) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(60, options.filterFreqEnd), end);
+    }
+    if (options.Q !== undefined) {
+      filter.Q.setValueAtTime(options.Q, start);
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(scaledVol, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    src.connect(filter);
+    filter.connect(gain);
+    const dest = options.toGachaBus ? this.getGachaBus(ctx) : this.getOutputBus(ctx);
+    gain.connect(dest);
+
+    const activeNodesSet = options.toGachaBus ? this.activeGachaNodes : null;
+    if (options.toGachaBus) {
+      activeNodesSet?.add(src);
+      src.onended = () => {
+        activeNodesSet?.delete(src);
+        try {
+          src.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore
+        }
+      };
+    }
+
+    src.start(start, Math.random() * 0.5);
+    src.stop(end + 0.02);
   }
 
   private canFireThrottled(key: string, throttleMs: number): boolean {
@@ -460,53 +903,601 @@ class SoundFxEngine {
     return true;
   }
 
-  // ---- UI / MENU / GACHA ----
+  // ---- UI / MENU / UPGRADE (UPGRADED LAYERED AUDIO) ----
   tap() {
     this.unlockAudio(true);
-    this.tone(540, 0.05, 'square', 0.032, 0, 'ui');
+    this.envTone({
+      freq: 760,
+      freqEnd: 460,
+      duration: 0.048,
+      type: 'triangle',
+      volume: 0.055,
+      attack: 0.003,
+      channel: 'ui',
+      filterFreq: 2400,
+    });
+    this.envTone({
+      freq: 1480,
+      freqEnd: 1120,
+      duration: 0.022,
+      type: 'sine',
+      volume: 0.028,
+      attack: 0.002,
+      channel: 'ui',
+    });
   }
 
   summon(isHighRarity: boolean) {
     this.unlockAudio(true);
     if (isHighRarity) {
-      this.tone(523, 0.1, 'triangle', 0.06, 0, 'ui');
-      this.tone(659, 0.1, 'triangle', 0.06, 0.09, 'ui');
-      this.tone(784, 0.12, 'triangle', 0.06, 0.18, 'ui');
-      this.tone(1046, 0.3, 'square', 0.065, 0.28, 'ui');
+      this.gachaFlip('UR');
     } else {
-      this.tone(440, 0.1, 'triangle', 0.05, 0, 'ui');
-      this.tone(587, 0.16, 'triangle', 0.05, 0.08, 'ui');
+      this.gachaFlip('R');
     }
   }
 
   sparkle() {
-    this.tone(784, 0.08, 'triangle', 0.05, 0, 'ui');
-    this.tone(1046, 0.12, 'square', 0.05, 0.06, 'ui');
+    this.unlockAudio(false);
+    this.envTone({ freq: 880, duration: 0.14, type: 'triangle', volume: 0.055, attack: 0.005, channel: 'ui' });
+    this.envTone({ freq: 1318.5, duration: 0.18, type: 'sine', volume: 0.055, delay: 0.045, attack: 0.005, channel: 'ui' });
+    this.envTone({ freq: 1760, duration: 0.24, type: 'sine', volume: 0.045, delay: 0.095, attack: 0.005, channel: 'ui' });
+    this.noiseBurst({ duration: 0.12, volume: 0.025, delay: 0.04, filterType: 'highpass', filterFreq: 4800, channel: 'ui' });
   }
 
   error() {
-    this.tone(180, 0.15, 'sawtooth', 0.06, 0, 'ui');
-    this.tone(140, 0.2, 'sawtooth', 0.06, 0.1, 'ui');
+    this.envTone({
+      freq: 210,
+      freqEnd: 155,
+      duration: 0.12,
+      type: 'sawtooth',
+      volume: 0.075,
+      channel: 'ui',
+      filterFreq: 900,
+      filterFreqEnd: 420,
+    });
+    this.envTone({
+      freq: 155,
+      freqEnd: 110,
+      duration: 0.19,
+      type: 'sawtooth',
+      volume: 0.08,
+      delay: 0.11,
+      channel: 'ui',
+      filterFreq: 760,
+      filterFreqEnd: 320,
+    });
   }
 
   upgrade() {
-    this.tone(523, 0.08, 'triangle', 0.05, 0, 'ui');
-    this.tone(659, 0.08, 'triangle', 0.05, 0.06, 'ui');
-    this.tone(784, 0.12, 'square', 0.06, 0.12, 'ui');
+    this.unlockAudio(false);
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        duration: idx === notes.length - 1 ? 0.34 : 0.13,
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        volume: 0.068,
+        delay: idx * 0.055,
+        attack: 0.006,
+        channel: 'ui',
+      });
+    });
+    this.envTone({
+      freq: 2093,
+      duration: 0.28,
+      type: 'sine',
+      volume: 0.032,
+      delay: 0.17,
+      attack: 0.005,
+      channel: 'ui',
+    });
+    this.noiseBurst({
+      duration: 0.16,
+      volume: 0.028,
+      delay: 0.15,
+      filterType: 'highpass',
+      filterFreq: 4200,
+      channel: 'ui',
+    });
   }
 
   transitionCue() {
     this.unlockAudio(true);
-    this.tone(392, 0.07, 'triangle', 0.036, 0, 'ui');
-    this.tone(523, 0.07, 'triangle', 0.038, 0.07, 'ui');
-    this.tone(659, 0.09, 'triangle', 0.04, 0.14, 'ui');
-    this.tone(784, 0.14, 'square', 0.035, 0.21, 'ui');
+    this.noiseBurst({
+      duration: 0.32,
+      volume: 0.07,
+      attack: 0.05,
+      filterType: 'bandpass',
+      filterFreq: 420,
+      filterFreqEnd: 2600,
+      Q: 1.8,
+      channel: 'ui',
+    });
+    const notes = [392, 523.25, 659.25, 783.99];
+    notes.forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        duration: idx === notes.length - 1 ? 0.22 : 0.11,
+        type: 'triangle',
+        volume: 0.05,
+        delay: idx * 0.055,
+        attack: 0.008,
+        channel: 'ui',
+        filterFreq: 2800,
+      });
+    });
   }
 
-  // ---- BATTLE COMBAT SFX ----
+  // ---- SYNCHRONIZED GACHA SUMMON CUTSCENE SFX ----
+  stopGachaPhaseSfx(fadeMs = 55) {
+    const ctx = this.ctx;
+    const bus = this.activeGachaBus;
+    if (!ctx || !bus) return;
+    const nodes = Array.from(this.activeGachaNodes);
+    this.activeGachaBus = null;
+    this.activeGachaNodes = new Set();
+
+    const now = ctx.currentTime;
+    try {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+      bus.gain.exponentialRampToValueAtTime(0.0001, now + fadeMs / 1000);
+    } catch {
+      // Ignore
+    }
+
+    window.setTimeout(() => {
+      nodes.forEach((node) => {
+        try {
+          if ('stop' in node && typeof (node as AudioScheduledSourceNode).stop === 'function') {
+            (node as AudioScheduledSourceNode).stop();
+          }
+          node.disconnect();
+        } catch {
+          // Ignore already stopped
+        }
+      });
+      try {
+        bus.disconnect();
+      } catch {
+        // Ignore
+      }
+    }, fadeMs + 25);
+  }
+
+  gachaVortex(durationMs = 1250) {
+    this.unlockAudio(true);
+    this.stopGachaPhaseSfx(40);
+    const durSec = Math.max(0.7, durationMs / 1000);
+
+    // Swirling cosmic vortex wind
+    this.noiseBurst({
+      duration: durSec,
+      volume: 0.09,
+      attack: 0.22,
+      filterType: 'bandpass',
+      filterFreq: 220,
+      filterFreqEnd: 1650,
+      Q: 2.6,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+    // Deep rising wormhole bass drone
+    this.envTone({
+      freq: 68,
+      freqEnd: 148,
+      duration: durSec,
+      type: 'triangle',
+      volume: 0.11,
+      attack: 0.18,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+    // Stepping pixel cosmos arpeggio accelerating upward
+    const arp = [261.63, 329.63, 392, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.5];
+    arp.forEach((n, idx) => {
+      const t = idx * 0.115;
+      if (t >= durSec - 0.05) return;
+      this.envTone({
+        freq: n,
+        duration: 0.14,
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        volume: 0.042 + idx * 0.003,
+        delay: t,
+        attack: 0.008,
+        channel: 'ui',
+        filterFreq: 2200 + idx * 280,
+        toGachaBus: true,
+      });
+    });
+  }
+
+  gachaPortal(isHighRarity: boolean, durationMs = 1050) {
+    this.unlockAudio(true);
+    this.stopGachaPhaseSfx(40);
+    const durSec = Math.max(0.6, durationMs / 1000);
+
+    // Portal gate ignition punch
+    this.envTone({
+      freq: 280,
+      freqEnd: 72,
+      duration: 0.34,
+      type: 'sawtooth',
+      volume: 0.11,
+      attack: 0.008,
+      channel: 'ui',
+      filterFreq: 1800,
+      filterFreqEnd: 240,
+      toGachaBus: true,
+    });
+    // Shimmering dimensional ring swell
+    this.envTone({
+      freq: 440,
+      freqEnd: isHighRarity ? 1318.5 : 880,
+      duration: durSec * 0.9,
+      type: 'triangle',
+      volume: 0.072,
+      attack: 0.12,
+      channel: 'ui',
+      filterFreq: 3200,
+      toGachaBus: true,
+    });
+    this.envTone({
+      freq: 659.25,
+      freqEnd: isHighRarity ? 1975.5 : 1318.5,
+      duration: durSec * 0.9,
+      type: 'sine',
+      volume: 0.052,
+      attack: 0.14,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+    // Pixel staircase lightning crackles
+    const zaps = [0.06, 0.24, 0.44, 0.66, 0.84];
+    zaps.forEach((delay, idx) => {
+      if (delay >= durSec - 0.05) return;
+      this.noiseBurst({
+        duration: 0.075,
+        volume: isHighRarity ? 0.095 : 0.065,
+        delay,
+        attack: 0.003,
+        filterType: 'bandpass',
+        filterFreq: 2400 + idx * 450,
+        filterFreqEnd: 900,
+        Q: 2.2,
+        channel: 'ui',
+        toGachaBus: true,
+      });
+      this.envTone({
+        freq: 1450 + idx * 240,
+        freqEnd: 520,
+        duration: 0.065,
+        type: 'square',
+        volume: 0.032,
+        delay,
+        attack: 0.003,
+        channel: 'ui',
+        filterFreq: 2600,
+        toGachaBus: true,
+      });
+    });
+  }
+
+  gachaBeam(rarity: Rarity, durationMs = 1050) {
+    this.unlockAudio(true);
+    this.stopGachaPhaseSfx(35);
+    const durSec = Math.max(0.65, durationMs / 1000);
+    const rank =
+      rarity === 'SECRET' ? 5 : rarity === 'UR' ? 4 : rarity === 'SSR' ? 3 : rarity === 'SR' ? 2 : 1;
+
+    // Massive beam eruption boom
+    this.envTone({
+      freq: 150,
+      freqEnd: 42,
+      duration: 0.56,
+      type: 'triangle',
+      volume: 0.15 + rank * 0.015,
+      attack: 0.005,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+    this.envTone({
+      freq: 112,
+      freqEnd: 38,
+      duration: 0.44,
+      type: 'sawtooth',
+      volume: 0.095,
+      attack: 0.006,
+      channel: 'ui',
+      filterFreq: 950,
+      filterFreqEnd: 160,
+      toGachaBus: true,
+    });
+    // Sky-piercing noise pillar roar
+    this.noiseBurst({
+      duration: durSec * 0.88,
+      volume: 0.14 + rank * 0.018,
+      attack: 0.012,
+      filterType: 'lowpass',
+      filterFreq: 2600 + rank * 650,
+      filterFreqEnd: 420,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+    // Rising harmonic pillar chord scaled by rarity
+    const chords: Record<Rarity, number[]> = {
+      R: [392, 493.88, 587.33],
+      SR: [440, 554.37, 659.25],
+      SSR: [523.25, 659.25, 783.99, 1046.5],
+      UR: [523.25, 659.25, 783.99, 987.77, 1318.5],
+      SECRET: [587.33, 739.99, 880, 1174.66, 1479.98],
+    };
+    chords[rarity].forEach((n, idx) => {
+      this.envTone({
+        freq: n * 0.92,
+        freqEnd: n,
+        duration: durSec * 0.78,
+        type: idx === 0 ? 'sawtooth' : 'triangle',
+        volume: 0.044 + (rank >= 3 ? 0.01 : 0),
+        delay: 0.06 + idx * 0.035,
+        attack: 0.035,
+        channel: 'ui',
+        filterFreq: 2200 + rank * 420,
+        toGachaBus: true,
+      });
+    });
+    // Orbiting pixel card shimmer whooshes
+    if (rank >= 3) {
+      for (let i = 0; i < rank; i++) {
+        this.envTone({
+          freq: 1046.5 + i * 220,
+          duration: 0.16,
+          type: 'sine',
+          volume: 0.032,
+          delay: 0.18 + i * 0.11,
+          attack: 0.008,
+          channel: 'ui',
+          toGachaBus: true,
+        });
+      }
+    }
+  }
+
+  gachaSilhouette(rarity: Rarity, durationMs = 1150) {
+    this.unlockAudio(true);
+    this.stopGachaPhaseSfx(45);
+    const durSec = Math.max(0.65, durationMs / 1000);
+    const rank =
+      rarity === 'SECRET' ? 5 : rarity === 'UR' ? 4 : rarity === 'SSR' ? 3 : rarity === 'SR' ? 2 : 1;
+
+    // Winged silhouette ethereal swell
+    const chordMap: Record<Rarity, number[]> = {
+      R: [293.66, 440, 587.33],
+      SR: [329.63, 493.88, 659.25, 880],
+      SSR: [349.23, 523.25, 659.25, 880, 1046.5],
+      UR: [392, 493.88, 587.33, 783.99, 1174.66],
+      SECRET: [440, 554.37, 659.25, 880, 1318.5, 1760],
+    };
+    chordMap[rarity].forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        duration: durSec * 0.92,
+        type: idx < 2 ? 'triangle' : 'sine',
+        volume: 0.048,
+        delay: idx * 0.03,
+        attack: 0.18,
+        detune: idx % 2 === 0 ? -5 : 5,
+        channel: 'ui',
+        filterFreq: 1800 + rank * 420,
+        toGachaBus: true,
+      });
+    });
+    // Rising wind / angelic wing unfurl
+    this.noiseBurst({
+      duration: durSec * 0.72,
+      volume: 0.055 + rank * 0.008,
+      attack: 0.14,
+      filterType: 'bandpass',
+      filterFreq: 900,
+      filterFreqEnd: 4200,
+      Q: 1.5,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+    // Subtle crystalline sparkle accents
+    const sparkles = rank >= 4 ? [0.18, 0.34, 0.5, 0.68, 0.84] : [0.22, 0.48, 0.72];
+    sparkles.forEach((delay, idx) => {
+      if (delay >= durSec - 0.05) return;
+      this.envTone({
+        freq: 1318.5 + idx * 260,
+        duration: 0.16,
+        type: 'sine',
+        volume: 0.028,
+        delay,
+        attack: 0.006,
+        channel: 'ui',
+        toGachaBus: true,
+      });
+    });
+  }
+
+  gachaFlip(rarity: Rarity, durationMs = 850) {
+    this.unlockAudio(true);
+    this.stopGachaPhaseSfx(30);
+    const durSec = Math.max(0.45, durationMs / 1000);
+
+    // Crisp 3D card flip whoosh
+    this.noiseBurst({
+      duration: 0.18,
+      volume: 0.09,
+      attack: 0.02,
+      filterType: 'bandpass',
+      filterFreq: 700,
+      filterFreqEnd: 3200,
+      Q: 1.6,
+      channel: 'ui',
+      toGachaBus: true,
+    });
+
+    if (rarity === 'R') {
+      [523.25, 659.25, 783.99].forEach((n, idx) => {
+        this.envTone({
+          freq: n,
+          duration: idx === 2 ? 0.32 : 0.14,
+          type: 'triangle',
+          volume: 0.068,
+          delay: 0.04 + idx * 0.065,
+          attack: 0.005,
+          channel: 'ui',
+          toGachaBus: true,
+        });
+      });
+    } else if (rarity === 'SR') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
+        this.envTone({
+          freq: n,
+          duration: idx === 3 ? 0.42 : 0.15,
+          type: idx % 2 === 0 ? 'triangle' : 'sine',
+          volume: 0.072,
+          delay: 0.03 + idx * 0.06,
+          attack: 0.005,
+          channel: 'ui',
+          toGachaBus: true,
+        });
+      });
+    } else if (rarity === 'SSR') {
+      // Golden radiant brass fanfare
+      this.envTone({ freq: 130.81, duration: 0.52, type: 'triangle', volume: 0.1, delay: 0.03, channel: 'ui', toGachaBus: true });
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, idx) => {
+        this.envTone({
+          freq: n,
+          duration: idx >= 3 ? 0.52 : 0.18,
+          type: idx === 0 ? 'sawtooth' : 'triangle',
+          volume: 0.075,
+          delay: 0.02 + idx * 0.055,
+          attack: 0.005,
+          filterFreq: 3200,
+          channel: 'ui',
+          toGachaBus: true,
+        });
+      });
+      this.noiseBurst({ duration: 0.24, volume: 0.04, delay: 0.22, filterType: 'highpass', filterFreq: 4600, channel: 'ui', toGachaBus: true });
+    } else if (rarity === 'UR') {
+      // Grand cosmic UR fanfare
+      this.envTone({ freq: 130.81, duration: 0.72, type: 'sawtooth', volume: 0.095, delay: 0.02, filterFreq: 900, channel: 'ui', toGachaBus: true });
+      this.envTone({ freq: 65.41, freqEnd: 55, duration: 0.58, type: 'triangle', volume: 0.14, delay: 0.01, channel: 'ui', toGachaBus: true });
+      [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5, 1567.98].forEach((n, idx) => {
+        this.envTone({
+          freq: n,
+          duration: idx >= 4 ? Math.max(0.45, durSec * 0.75) : 0.2,
+          type: idx % 2 === 0 ? 'sawtooth' : 'triangle',
+          volume: 0.068,
+          delay: 0.02 + idx * 0.05,
+          attack: 0.006,
+          detune: idx >= 4 ? 6 : 0,
+          filterFreq: 3800,
+          channel: 'ui',
+          toGachaBus: true,
+        });
+      });
+      this.noiseBurst({ duration: 0.36, volume: 0.055, delay: 0.16, filterType: 'highpass', filterFreq: 4200, channel: 'ui', toGachaBus: true });
+    } else {
+      // SECRET mythic overdrive drop
+      this.envTone({ freq: 146.83, duration: 0.78, type: 'sawtooth', volume: 0.105, delay: 0.01, filterFreq: 1100, channel: 'ui', toGachaBus: true });
+      this.envTone({ freq: 73.42, freqEnd: 58, duration: 0.62, type: 'triangle', volume: 0.15, delay: 0.0, channel: 'ui', toGachaBus: true });
+      [587.33, 739.99, 880, 1174.66, 1479.98, 1760, 2349.32].forEach((n, idx) => {
+        this.envTone({
+          freq: n,
+          duration: idx >= 4 ? 0.68 : 0.22,
+          type: idx < 3 ? 'sawtooth' : 'triangle',
+          volume: 0.068,
+          delay: 0.02 + idx * 0.048,
+          attack: 0.005,
+          detune: idx % 2 === 0 ? -7 : 7,
+          filterFreq: 4400,
+          channel: 'ui',
+          toGachaBus: true,
+        });
+      });
+      this.noiseBurst({ duration: 0.42, volume: 0.065, delay: 0.14, filterType: 'highpass', filterFreq: 3800, channel: 'ui', toGachaBus: true });
+    }
+  }
+
+  gachaCardReveal(rarity: Rarity, index = 0) {
+    this.unlockAudio(false);
+    const pitchBoost = Math.pow(1.022, index % 6);
+    if (rarity === 'SECRET' || rarity === 'UR') {
+      this.envTone({ freq: 587.33 * pitchBoost, duration: 0.18, type: 'triangle', volume: 0.068, channel: 'ui' });
+      this.envTone({ freq: 880 * pitchBoost, duration: 0.22, type: 'triangle', volume: 0.068, delay: 0.04, channel: 'ui' });
+      this.envTone({ freq: 1174.66 * pitchBoost, duration: 0.34, type: 'sine', volume: 0.072, delay: 0.08, channel: 'ui' });
+      this.noiseBurst({ duration: 0.12, volume: 0.036, delay: 0.04, filterType: 'highpass', filterFreq: 4800, channel: 'ui' });
+    } else if (rarity === 'SSR') {
+      this.envTone({ freq: 523.25 * pitchBoost, duration: 0.16, type: 'triangle', volume: 0.065, channel: 'ui' });
+      this.envTone({ freq: 783.99 * pitchBoost, duration: 0.24, type: 'sine', volume: 0.065, delay: 0.045, channel: 'ui' });
+      this.envTone({ freq: 1046.5 * pitchBoost, duration: 0.28, type: 'sine', volume: 0.055, delay: 0.09, channel: 'ui' });
+    } else if (rarity === 'SR') {
+      this.envTone({ freq: 493.88 * pitchBoost, duration: 0.11, type: 'triangle', volume: 0.052, channel: 'ui' });
+      this.envTone({ freq: 659.25 * pitchBoost, duration: 0.16, type: 'sine', volume: 0.048, delay: 0.04, channel: 'ui' });
+    } else {
+      this.envTone({ freq: 620 * pitchBoost, freqEnd: 780 * pitchBoost, duration: 0.07, type: 'triangle', volume: 0.042, attack: 0.004, channel: 'ui' });
+    }
+  }
+
+  gachaConfettiBurst(rarity: Rarity) {
+    const isHigh = rarity === 'SSR' || rarity === 'UR' || rarity === 'SECRET';
+    const notes = isHigh ? [1046.5, 1318.5, 1567.98, 2093] : [880, 1174.66];
+    notes.forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        duration: 0.22,
+        type: 'sine',
+        volume: 0.032,
+        delay: idx * 0.065,
+        attack: 0.006,
+        channel: 'ui',
+      });
+    });
+    this.noiseBurst({
+      duration: 0.18,
+      volume: isHigh ? 0.038 : 0.02,
+      filterType: 'highpass',
+      filterFreq: 5200,
+      channel: 'ui',
+    });
+  }
+
+  // ---- BATTLE COMBAT SFX (UPGRADED PUNCHY ARCADE DESIGN) ----
   attack() {
-    this.tone(240, 0.06, 'sawtooth', 0.05, 0, 'sfx');
-    this.tone(160, 0.08, 'square', 0.04, 0.04, 'sfx');
+    this.noiseBurst({
+      duration: 0.11,
+      volume: 0.11,
+      attack: 0.008,
+      filterType: 'bandpass',
+      filterFreq: 2100,
+      filterFreqEnd: 460,
+      Q: 1.4,
+      channel: 'sfx',
+    });
+    this.envTone({
+      freq: 290,
+      freqEnd: 88,
+      duration: 0.11,
+      type: 'sawtooth',
+      volume: 0.08,
+      attack: 0.004,
+      filterFreq: 1400,
+      filterFreqEnd: 320,
+      channel: 'sfx',
+    });
+    this.envTone({
+      freq: 145,
+      freqEnd: 58,
+      duration: 0.08,
+      type: 'triangle',
+      volume: 0.095,
+      attack: 0.003,
+      channel: 'sfx',
+    });
   }
 
   attackThrottled(throttleMs = 240) {
@@ -515,36 +1506,147 @@ class SoundFxEngine {
   }
 
   skill() {
-    this.tone(360, 0.08, 'triangle', 0.06, 0, 'sfx');
-    this.tone(520, 0.1, 'square', 0.05, 0.06, 'sfx');
-    this.tone(720, 0.14, 'triangle', 0.05, 0.12, 'sfx');
+    this.noiseBurst({
+      duration: 0.22,
+      volume: 0.095,
+      attack: 0.02,
+      filterType: 'bandpass',
+      filterFreq: 580,
+      filterFreqEnd: 3200,
+      Q: 2.0,
+      channel: 'sfx',
+    });
+    this.envTone({
+      freq: 330,
+      freqEnd: 660,
+      duration: 0.16,
+      type: 'sawtooth',
+      volume: 0.068,
+      filterFreq: 1800,
+      filterFreqEnd: 3400,
+      channel: 'sfx',
+    });
+    this.envTone({
+      freq: 659.25,
+      duration: 0.18,
+      type: 'triangle',
+      volume: 0.065,
+      delay: 0.06,
+      channel: 'sfx',
+    });
+    this.envTone({
+      freq: 987.77,
+      duration: 0.24,
+      type: 'sine',
+      volume: 0.06,
+      delay: 0.12,
+      channel: 'sfx',
+    });
   }
 
   hit() {
-    this.tone(120, 0.09, 'sawtooth', 0.06, 0, 'sfx');
+    this.envTone({
+      freq: 155,
+      freqEnd: 48,
+      duration: 0.12,
+      type: 'triangle',
+      volume: 0.13,
+      attack: 0.002,
+      channel: 'sfx',
+    });
+    this.noiseBurst({
+      duration: 0.075,
+      volume: 0.11,
+      attack: 0.002,
+      filterType: 'bandpass',
+      filterFreq: 1350,
+      filterFreqEnd: 380,
+      Q: 1.2,
+      channel: 'sfx',
+    });
   }
 
   buff(channel: SoundChannel = 'ui') {
-    this.tone(440, 0.09, 'sine', 0.05, 0, channel);
-    this.tone(587, 0.14, 'triangle', 0.05, 0.07, channel);
+    const notes = [440, 587.33, 880];
+    notes.forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        duration: idx === 2 ? 0.28 : 0.14,
+        type: idx === 2 ? 'sine' : 'triangle',
+        volume: 0.058,
+        delay: idx * 0.055,
+        attack: 0.01,
+        channel,
+      });
+    });
+    this.noiseBurst({
+      duration: 0.14,
+      volume: 0.025,
+      delay: 0.06,
+      filterType: 'highpass',
+      filterFreq: 4200,
+      channel,
+    });
   }
 
   victory() {
-    const notes = [523, 659, 784, 1046];
-    notes.forEach((n, idx) => this.tone(n, 0.16, 'square', 0.055, idx * 0.11, 'sfx'));
+    this.envTone({ freq: 130.81, duration: 0.48, type: 'triangle', volume: 0.095, delay: 0, channel: 'sfx' });
+    this.envTone({ freq: 196.0, duration: 0.52, type: 'triangle', volume: 0.09, delay: 0.22, channel: 'sfx' });
+    const melody = [
+      { n: 523.25, d: 0.12, t: 0 },
+      { n: 659.25, d: 0.12, t: 0.11 },
+      { n: 783.99, d: 0.14, t: 0.22 },
+      { n: 1046.5, d: 0.44, t: 0.34 },
+    ];
+    melody.forEach(({ n, d, t }) => {
+      this.envTone({ freq: n, duration: d, type: 'sawtooth', volume: 0.058, delay: t, filterFreq: 2600, channel: 'sfx' });
+      this.envTone({ freq: n, duration: d, type: 'triangle', volume: 0.06, delay: t, channel: 'sfx' });
+    });
+    this.envTone({ freq: 1318.5, duration: 0.42, type: 'sine', volume: 0.04, delay: 0.34, channel: 'sfx' });
   }
 
   defeat() {
-    const notes = [330, 293, 247, 196];
-    notes.forEach((n, idx) => this.tone(n, 0.18, 'sawtooth', 0.055, idx * 0.13, 'sfx'));
+    this.envTone({ freq: 110, freqEnd: 55, duration: 0.72, type: 'triangle', volume: 0.1, delay: 0, channel: 'sfx' });
+    const notes = [329.63, 293.66, 246.94, 196];
+    notes.forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        freqEnd: n * 0.94,
+        duration: idx === 3 ? 0.46 : 0.22,
+        type: 'sawtooth',
+        volume: 0.058,
+        delay: idx * 0.13,
+        filterFreq: 1100 - idx * 140,
+        channel: 'sfx',
+      });
+    });
   }
 
   // ---- ULTIMATE & CUTSCENE AUDIO ----
   ultimate() {
-    this.tone(220, 0.1, 'sawtooth', 0.065, 0, 'ultimate');
-    this.tone(440, 0.12, 'square', 0.065, 0.08, 'ultimate');
-    this.tone(660, 0.14, 'square', 0.065, 0.16, 'ultimate');
-    this.tone(880, 0.26, 'triangle', 0.075, 0.24, 'ultimate');
+    this.envTone({ freq: 92, freqEnd: 48, duration: 0.44, type: 'triangle', volume: 0.15, attack: 0.006, channel: 'ultimate' });
+    this.noiseBurst({
+      duration: 0.38,
+      volume: 0.12,
+      attack: 0.02,
+      filterType: 'bandpass',
+      filterFreq: 420,
+      filterFreqEnd: 3800,
+      Q: 1.9,
+      channel: 'ultimate',
+    });
+    const notes = [261.63, 392, 523.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.envTone({
+        freq: n,
+        duration: idx === notes.length - 1 ? 0.48 : 0.16,
+        type: idx < 3 ? 'sawtooth' : 'triangle',
+        volume: 0.072,
+        delay: idx * 0.068,
+        filterFreq: 2400 + idx * 450,
+        channel: 'ultimate',
+      });
+    });
   }
 
   ultimateThrottled(throttleMs = 420) {
@@ -554,33 +1656,48 @@ class SoundFxEngine {
 
   cutsceneCue(kind: 'sparkle' | 'hit' | 'victory') {
     if (kind === 'sparkle') {
-      this.tone(784, 0.08, 'triangle', 0.055, 0, 'ultimate');
-      this.tone(1046, 0.12, 'square', 0.055, 0.06, 'ultimate');
+      this.envTone({ freq: 880, duration: 0.12, type: 'triangle', volume: 0.062, channel: 'ultimate' });
+      this.envTone({ freq: 1318.5, duration: 0.2, type: 'sine', volume: 0.06, delay: 0.055, channel: 'ultimate' });
+      this.noiseBurst({ duration: 0.1, volume: 0.032, delay: 0.04, filterType: 'highpass', filterFreq: 4600, channel: 'ultimate' });
     } else if (kind === 'hit') {
-      this.tone(120, 0.1, 'sawtooth', 0.07, 0, 'ultimate');
+      this.envTone({ freq: 165, freqEnd: 46, duration: 0.15, type: 'triangle', volume: 0.14, attack: 0.002, channel: 'ultimate' });
+      this.noiseBurst({ duration: 0.09, volume: 0.13, attack: 0.002, filterType: 'bandpass', filterFreq: 1200, filterFreqEnd: 320, channel: 'ultimate' });
     } else {
-      const notes = [523, 659, 784, 1046];
-      notes.forEach((n, idx) => this.tone(n, 0.16, 'square', 0.055, idx * 0.11, 'ultimate'));
+      this.envTone({ freq: 130.81, duration: 0.48, type: 'triangle', volume: 0.095, channel: 'ultimate' });
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
+        this.envTone({ freq: n, duration: idx === 3 ? 0.36 : 0.14, type: 'triangle', volume: 0.068, delay: idx * 0.09, channel: 'ultimate' });
+      });
     }
   }
 
   playOooScanStep(medalIndex: 1 | 2 | 3) {
-    const freqs = medalIndex === 1 ? [523, 659] : medalIndex === 2 ? [659, 784] : [784, 1046];
-    this.tone(freqs[0], 0.08, 'triangle', 0.065, 0, 'ultimate');
-    this.tone(freqs[1], 0.12, 'square', 0.055, 0.055, 'ultimate');
+    const freqs = medalIndex === 1 ? [523.25, 659.25] : medalIndex === 2 ? [659.25, 783.99] : [783.99, 1046.5];
+    this.envTone({ freq: freqs[0], duration: 0.1, type: 'triangle', volume: 0.075, channel: 'ultimate' });
+    this.envTone({ freq: freqs[1], duration: 0.14, type: 'sawtooth', volume: 0.055, delay: 0.055, filterFreq: 2600, channel: 'ultimate' });
+    this.noiseBurst({ duration: 0.05, volume: 0.04, delay: 0.02, filterType: 'highpass', filterFreq: 3400, channel: 'ultimate' });
   }
 
   playOooScanningCharge() {
-    const notes = [523, 659, 784, 1046, 1318];
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((n, idx) => {
-      this.tone(n, idx === notes.length - 1 ? 0.28 : 0.11, idx % 2 === 0 ? 'square' : 'triangle', 0.065, idx * 0.075, 'ultimate');
+      this.envTone({
+        freq: n,
+        duration: idx === notes.length - 1 ? 0.34 : 0.12,
+        type: idx % 2 === 0 ? 'sawtooth' : 'triangle',
+        volume: 0.068,
+        delay: idx * 0.07,
+        filterFreq: 2400 + idx * 420,
+        channel: 'ultimate',
+      });
     });
+    this.noiseBurst({ duration: 0.34, volume: 0.055, filterType: 'bandpass', filterFreq: 1200, filterFreqEnd: 3800, channel: 'ultimate' });
   }
 
   playOooTatobaKickImpact() {
-    this.tone(135, 0.14, 'sawtooth', 0.085, 0, 'ultimate');
-    this.tone(880, 0.09, 'square', 0.06, 0.02, 'ultimate');
-    this.tone(587, 0.14, 'triangle', 0.065, 0.08, 'ultimate');
+    this.envTone({ freq: 185, freqEnd: 40, duration: 0.28, type: 'triangle', volume: 0.17, attack: 0.002, channel: 'ultimate' });
+    this.noiseBurst({ duration: 0.24, volume: 0.16, attack: 0.002, filterType: 'lowpass', filterFreq: 2200, filterFreqEnd: 240, channel: 'ultimate' });
+    this.envTone({ freq: 880, freqEnd: 440, duration: 0.14, type: 'sawtooth', volume: 0.065, delay: 0.02, filterFreq: 2800, channel: 'ultimate' });
+    this.envTone({ freq: 587.33, duration: 0.22, type: 'triangle', volume: 0.07, delay: 0.075, channel: 'ultimate' });
   }
 
   explosion() {
@@ -589,35 +1706,25 @@ class SoundFxEngine {
     const ctx = this.ensureContext('ultimate');
     if (!ctx) return;
 
-    this.tone(110, 0.24, 'sawtooth', 0.11, 0, 'ultimate');
-    this.tone(58, 0.42, 'triangle', 0.12, 0.04, 'ultimate');
-
-    const duration = 0.55;
-    const sampleCount = Math.floor(ctx.sampleRate * duration);
-    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < sampleCount; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / sampleCount, 1.35);
-    }
-
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1400, ctx.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + duration);
-
-    const gain = ctx.createGain();
-    const peak = Math.max(0.01, Math.min(0.32, 0.24 * effective));
-    gain.gain.setValueAtTime(peak, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start();
-    noise.stop(ctx.currentTime + duration);
+    this.envTone({ freq: 135, freqEnd: 36, duration: 0.36, type: 'sawtooth', volume: 0.13, attack: 0.004, filterFreq: 900, filterFreqEnd: 140, channel: 'ultimate' });
+    this.envTone({ freq: 72, freqEnd: 30, duration: 0.56, type: 'triangle', volume: 0.16, attack: 0.004, channel: 'ultimate' });
+    this.noiseBurst({
+      duration: 0.62,
+      volume: 0.24,
+      attack: 0.004,
+      filterType: 'lowpass',
+      filterFreq: 2200,
+      filterFreqEnd: 150,
+      channel: 'ultimate',
+    });
+    this.noiseBurst({
+      duration: 0.14,
+      volume: 0.14,
+      attack: 0.002,
+      filterType: 'highpass',
+      filterFreq: 2800,
+      channel: 'ultimate',
+    });
   }
 
   private acquireHtmlAudio(
