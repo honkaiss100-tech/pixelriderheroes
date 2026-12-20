@@ -35,6 +35,18 @@ import denoHeadImg from '../assets/relics/deno_head.png';
 import denoArmorImg from '../assets/relics/deno_armor.png';
 import denoGlovesImg from '../assets/relics/deno_gloves.png';
 import denoBootsImg from '../assets/relics/deno_boots.png';
+import kabutoHeadImg from '../assets/relics/kabuto_head.png';
+import kabutoArmorImg from '../assets/relics/kabuto_armor.png';
+import kabutoGlovesImg from '../assets/relics/kabuto_gloves.png';
+import kabutoBootsImg from '../assets/relics/kabuto_boots.png';
+import decadeHeadImg from '../assets/relics/decade_head.png';
+import decadeArmorImg from '../assets/relics/decade_armor.png';
+import decadeGlovesImg from '../assets/relics/decade_gloves.png';
+import decadeBootsImg from '../assets/relics/decade_boots.png';
+import wHeadImg from '../assets/relics/w_head.png';
+import wArmorImg from '../assets/relics/w_armor.png';
+import wGlovesImg from '../assets/relics/w_gloves.png';
+import wBootsImg from '../assets/relics/w_boots.png';
 
 const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, string>>> = {
   'kuuga-arcle': {
@@ -73,6 +85,12 @@ const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, st
     weapon: hibikiGlovesImg,
     relic: hibikiBootsImg,
   },
+  'kabuto-zecter': {
+    helm: kabutoHeadImg,
+    armor: kabutoArmorImg,
+    weapon: kabutoGlovesImg,
+    relic: kabutoBootsImg,
+  },
   'deno-dengasher': {
     helm: denoHeadImg,
     armor: denoArmorImg,
@@ -84,6 +102,18 @@ const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, st
     armor: kivaArmorImg,
     weapon: kivaGlovesImg,
     relic: kivaBootsImg,
+  },
+  'decade-booker': {
+    helm: decadeHeadImg,
+    armor: decadeArmorImg,
+    weapon: decadeGlovesImg,
+    relic: decadeBootsImg,
+  },
+  'w-trigger': {
+    helm: wHeadImg,
+    armor: wArmorImg,
+    weapon: wGlovesImg,
+    relic: wBootsImg,
   },
   'ooo-medajalibur': {
     helm: oooHeadImg,
