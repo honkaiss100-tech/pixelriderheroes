@@ -24,6 +24,7 @@ import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { getConflictingTeamHeroId, sanitizeTeamMutualExclusion } from '../../utils/mutekiUnlock';
 import { soundFx } from '../../utils/soundFx';
 import { ItemAmount, ItemIcon } from '../ItemIcon';
+import { ArenaRankIcon } from '../ArenaRankIcon';
 import { ModeBattleConfig, RivalRiderEnemy } from '../ModeBattleModal';
 import { PixelSprite } from '../PixelSprite';
 
@@ -312,8 +313,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
-          <span className={`font-bold ${league.color.replace(/bg-\S+|border-\S+/g, '')}`}>
-            {league.league} · {save.arena.rating} pts
+          <span className={`font-bold inline-flex items-center gap-1.5 ${league.color.replace(/bg-\S+|border-\S+/g, '')}`}>
+            <ArenaRankIcon league={league.league} size={26} />
+            <span>{league.league} · {save.arena.rating} pts</span>
           </span>
           <ItemAmount id="arenaPoint" amount={save.arenaPoints} showLabel size={18} />
           <span className="text-slate-400">
@@ -420,8 +422,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                         {opp.isBot ? <Bot className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
                         <span>{opp.isBot ? 'BOT' : 'ONLINE'}</span>
                       </span>
-                      <span>
-                        {opp.league} · [{opp.cosmeticBadge}] · LV {opp.level}
+                      <span className="inline-flex items-center gap-1">
+                        <ArenaRankIcon league={opp.league} size={18} />
+                        <span>
+                          {opp.league} · [{opp.cosmeticBadge}] · LV {opp.level}
+                        </span>
                       </span>
                     </div>
                     <div className="text-sm font-bold text-white truncate mt-0.5">{opp.commanderName}</div>
@@ -530,7 +535,10 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   <span className="truncate">{row.displayName}</span>
                   <span className="hidden sm:inline text-[10px] text-slate-400 shrink-0">· {row.subLabel}</span>
                 </div>
-                <span className="tabular-nums text-sky-300 shrink-0">{row.score.toLocaleString()} PTS</span>
+                <span className="tabular-nums text-sky-300 shrink-0 inline-flex items-center gap-1.5">
+                  <ArenaRankIcon league={getArenaLeague(row.score).league} size={20} />
+                  <span>{row.score.toLocaleString()} PTS</span>
+                </span>
               </div>
             ))}
           </div>
@@ -637,20 +645,25 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               <span className="font-mono tabular-nums">+{league.seasonGems}</span>
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             {ARENA_LEAGUES.map((lg) => {
               const current = lg.league === league.league;
               return (
                 <div
                   key={lg.league}
-                  className={`p-3 border ${lg.color} ${current ? 'ring-2 ring-amber-300' : 'opacity-80'}`}
+                  className={`relative p-3 border flex flex-col items-center text-center gap-1.5 ${lg.color} ${current ? 'ring-2 ring-amber-300' : 'opacity-85'}`}
                 >
-                  <div className="text-sm font-bold flex items-center justify-between">
-                    <span>{lg.league}</span>
-                    {current && <Crown className="w-4 h-4 text-amber-300" />}
-                  </div>
-                  <div className="text-[11px] font-mono mt-1">{lg.minRating}+ PTS</div>
-                  <div className="text-[11px] font-mono text-sky-200 mt-1 inline-flex items-center gap-1 tabular-nums">
+                  {current && (
+                    <Crown className="absolute top-2 right-2 w-4 h-4 text-amber-300" />
+                  )}
+                  <ArenaRankIcon
+                    league={lg.league}
+                    size={56}
+                    className={`w-12 h-12 sm:w-14 sm:h-14 ${current ? 'drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]' : ''}`}
+                  />
+                  <div className="text-sm font-bold leading-tight">{lg.league}</div>
+                  <div className="text-[11px] font-mono opacity-90">{lg.minRating}+ PTS</div>
+                  <div className="text-[11px] font-mono text-sky-200 inline-flex items-center gap-1 tabular-nums">
                     <span>Season:</span>
                     <ItemIcon id="gemCluster" size={14} />
                     <span>+{lg.seasonGems}</span>

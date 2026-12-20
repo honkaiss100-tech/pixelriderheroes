@@ -21,6 +21,7 @@ import { RIDER_SPRITE_HEIGHT, RIDER_SPRITE_WIDTH, RIDER_SPRITES } from '../data/
 import { BUILD_ANIM_SPRITES, BuildAnimPose } from '../data/buildAnimSprites';
 import { EX_AID_ANIM_SPRITES, ExAidAnimPose } from '../data/exAidAnimSprites';
 import { KUUGA_ANIM_SPRITES, KuugaAnimPose } from '../data/kuugaAnimSprites';
+import { RYUKI_ANIM_SPRITES, RyukiAnimPose } from '../data/ryukiAnimSprites';
 import { OOO_ANIM_SPRITES, OooAnimPose } from '../data/oooAnimSprites';
 import { ZEZTZ_ANIM_SPRITES, ZeztzAnimPose } from '../data/zeztzAnimSprites';
 import { AnimState, CharacterDefinition, EnemyDefinition, RiderFormMode, SpriteMode } from '../types/game';
@@ -60,6 +61,7 @@ const riderCanvasCache = new Map<string, CachedSpritePair>();
 const zeztzAnimCache = new Map<ZeztzAnimPose, CachedSpritePair>();
 const exAidAnimCache = new Map<ExAidAnimPose, CachedSpritePair>();
 const kuugaAnimCache = new Map<KuugaAnimPose, CachedSpritePair>();
+const ryukiAnimCache = new Map<RyukiAnimPose, CachedSpritePair>();
 const buildAnimCache = new Map<BuildAnimPose, CachedSpritePair>();
 const decadeAnimCache = new Map<DecadeAnimPose, CachedSpritePair>();
 const oooAnimCache = new Map<OooAnimPose, CachedSpritePair>();
@@ -322,6 +324,16 @@ function getKuugaAnimCanvases(pose: KuugaAnimPose): CachedSpritePair | null {
   if (!s) return null;
   const built = buildCanvasPair(s.matrix, s.width, s.height, '#EF4444', s.bottomGapPx);
   if (built) kuugaAnimCache.set(pose, built);
+  return built;
+}
+
+function getRyukiAnimCanvases(pose: RyukiAnimPose): CachedSpritePair | null {
+  const existing = ryukiAnimCache.get(pose);
+  if (existing) return existing;
+  const s = RYUKI_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#DC2626', s.bottomGapPx);
+  if (built) ryukiAnimCache.set(pose, built);
   return built;
 }
 
@@ -744,6 +756,120 @@ export function drawCharacterPixelFrame(
         ctx.fillStyle = '#FDE047';
         ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
         ctx.fillStyle = '#EF4444';
+        ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-RYUKI: Authentic 8-Pose Animation Sprites for Kamen Rider Ryuki (PR-015)
+  // Downsampled to match Kamen Rider Ex-Aid (PR-020) and Kuuga (PR-001) 64px pixel grid
+  // =========================================================================
+  if (char.id === 'PR-015' && formMode !== 'FINAL') {
+    const pose: RyukiAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DASH'
+            : anim === 'ATTACK'
+              ? 'ATTACK'
+              : anim === 'SLASH'
+                ? 'SLASH'
+                : anim === 'SKILL'
+                  ? 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+    const ryukiCanvases = getRyukiAnimCanvases(pose);
+    if (ryukiCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(ryukiCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(ryukiCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 2))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((ryukiCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.74, Math.max(drawW * 0.62, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Dash afterimage ghost
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(ryukiCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Crimson-Orange dragon aura for SKILL / FINISHER / VICTORY
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#DC2626';
+        ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+        ctx.fillStyle = '#FDBA74';
+        ctx.fillRect(
+          Math.round(drawX - 2),
+          Math.round(drawY + drawH * 0.22 - shift * 3),
+          2,
+          Math.round(drawH * 0.42)
+        );
+        ctx.fillRect(
+          Math.round(drawX + drawW),
+          Math.round(drawY + drawH * 0.22 + shift * 3),
+          2,
+          Math.round(drawH * 0.42)
+        );
+      }
+
+      const src = isDamageFlash ? ryukiCanvases.flash : ryukiCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+        ctx.fillStyle = '#DC2626';
         ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
       }
       return;

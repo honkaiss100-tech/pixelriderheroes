@@ -206,15 +206,15 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/78 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pl-safe pr-safe">
-      <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col bg-[#101424] pixel-frame-gold overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/78 backdrop-blur-xs flex items-center justify-center p-1.5 sm:p-4 pl-safe pr-safe">
+      <div className="missions-modal-shell w-full max-w-3xl max-h-[94dvh] flex flex-col bg-[#101424] pixel-frame-gold overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between gap-2 shrink-0">
+        <div className="compact-modal-header px-3 sm:px-4 py-2 sm:py-3 bg-[#191636] border-b-2 border-[#090A0F] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <ClipboardCheck className="w-5 h-5 text-amber-300 shrink-0" />
+            <ClipboardCheck className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" />
             <div className="min-w-0">
               <h2
-                className="text-sm sm:text-base font-bold text-amber-300 tracking-wide truncate"
+                className="text-xs sm:text-base font-bold text-amber-300 tracking-wide truncate"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 MISSIONS · ภารกิจรายวัน / สัปดาห์ / เดือน
@@ -222,12 +222,12 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {hasAnyClaimable && (
               <button
                 type="button"
                 onClick={handleClaimAllInTab}
-                className="min-h-[34px] px-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-[#06140F] text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
+                className="compact-modal-btn min-h-[30px] sm:min-h-[34px] px-2.5 sm:px-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-[#06140F] text-[11px] sm:text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>รับทั้งหมด</span>
@@ -239,7 +239,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
                 soundFx.tap();
                 onClose();
               }}
-              className="min-h-[34px] px-3 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
+              className="compact-modal-btn min-h-[30px] sm:min-h-[34px] px-2.5 sm:px-3 bg-rose-700 hover:bg-rose-600 text-white text-[11px] sm:text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               <span>ปิด</span>
@@ -248,7 +248,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
         </div>
 
         {/* Cadence Tabs + Countdown */}
-        <div className="px-3.5 py-2.5 bg-[#0B0E1A] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="missions-tabs-bar px-3 sm:px-3.5 py-1.5 sm:py-2.5 bg-[#0B0E1A] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-1.5">
             {CADENCE_TABS.map((t) => {
               const active = tab === t.id;
@@ -286,20 +286,20 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
         </div>
 
         {/* Milestone Chest Progress Bar */}
-        <div className="px-4 py-3 bg-[#0E1325] border-b border-white/10 space-y-2 shrink-0">
-          <div className="flex items-center justify-between text-xs font-mono">
+        <div className="missions-milestone-bar px-3 sm:px-4 py-2 sm:py-3 bg-[#0E1325] border-b border-white/10 space-y-1.5 sm:space-y-2 shrink-0">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-mono">
             <span className="text-amber-300 font-bold">
               แต้มสะสม ({CADENCE_TABS.find((t) => t.id === tab)?.thLabel}): {earnedPoints} / {maxPoints}
             </span>
-            <span className="text-slate-400 text-[10.5px]">รับภารกิจเพื่อสะสมแต้มเปิดหีบ</span>
+            <span className="missions-milestone-hint text-slate-400 text-[10.5px]">รับภารกิจเพื่อสะสมแต้มเปิดหีบ</span>
           </div>
-          <div className="w-full h-2.5 bg-black/60 border border-white/10 overflow-hidden">
+          <div className="w-full h-2 sm:h-2.5 bg-black/60 border border-white/10 overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-300 transition-all"
               style={{ width: `${Math.min(100, Math.round((earnedPoints / maxPoints) * 100))}%` }}
             />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="missions-milestone-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
             {tabMilestones.map((ms) => {
               const claimed = claimedMilestoneSet.has(ms.id);
               const ready = !claimed && earnedPoints >= ms.pointsRequired;
@@ -309,7 +309,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
                   type="button"
                   disabled={!ready}
                   onClick={() => handleClaimMilestone(ms.id)}
-                  className={`p-2 border text-left transition-all flex flex-col gap-1 ${
+                  className={`missions-milestone-card p-1.5 sm:p-2 border text-left transition-all flex flex-col gap-0.5 sm:gap-1 ${
                     claimed
                       ? 'bg-[#101826] border-emerald-500/35 opacity-75 cursor-default'
                       : ready
@@ -341,7 +341,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
         )}
 
         {/* Mission List */}
-        <div className="p-4 space-y-2.5 overflow-y-auto flex-1 min-h-0">
+        <div className="missions-list-body p-2.5 sm:p-4 space-y-2 sm:space-y-2.5 overflow-y-auto flex-1 min-h-0">
           {tabMissions.map((m) => {
             const curVal = Math.min(m.target, progressMap[m.metric] || 0);
             const pct = Math.min(100, Math.round((curVal / m.target) * 100));
@@ -351,7 +351,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
             return (
               <div
                 key={m.id}
-                className={`p-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                className={`missions-row-card p-2 sm:p-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 ${
                   claimed
                     ? 'bg-[#0B0F1A]/75 border-emerald-500/25 opacity-70'
                     : ready

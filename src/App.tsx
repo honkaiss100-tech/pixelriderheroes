@@ -2265,7 +2265,7 @@ export default function App() {
                 >
                   <SpaceIcon className="w-3.5 h-3.5 text-white" />
                 </div>
-                <div className="min-w-0 hidden sm:block">
+                <div className="realm-title-text min-w-0 hidden sm:block">
                   <div
                     className={`text-xs font-bold tracking-wider truncate ${spaceMeta.accentText}`}
                     style={{ fontFamily: 'var(--font-display)' }}
@@ -2283,7 +2283,7 @@ export default function App() {
               {/* Center: Quick-Jump Area Tabs */}
               <nav
                 aria-label="Game Spaces"
-                className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0"
+                className="realm-nav flex-1 flex items-center justify-center sm:justify-start lg:justify-center gap-1 overflow-x-auto no-scrollbar min-w-0"
               >
                 {DOCK_ITEMS.filter((item) => item.id !== 'BATTLE').map((item) => {
                   const TabIcon = item.icon;

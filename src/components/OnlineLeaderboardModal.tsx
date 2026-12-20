@@ -21,6 +21,7 @@ import {
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { getArenaLeague } from '../data/modesData';
 import { getProfileFrame } from '../data/profileData';
+import { ArenaRankIcon } from './ArenaRankIcon';
 import { AuthSession } from '../services/authService';
 import {
   FriendOverviewData,
@@ -526,7 +527,10 @@ export const OnlineLeaderboardModal: React.FC<OnlineLeaderboardModalProps> = ({
                     {row.score.toLocaleString()} {activeMeta.unitLabel}
                   </div>
                   {leagueInfo && (
-                    <div className="text-[9.5px] text-sky-300">{leagueInfo.league}</div>
+                    <div className="text-[9.5px] text-sky-300 inline-flex items-center justify-end gap-1 mt-0.5">
+                      <ArenaRankIcon league={leagueInfo.league} size={18} />
+                      <span>{leagueInfo.league}</span>
+                    </div>
                   )}
                 </div>
               </div>

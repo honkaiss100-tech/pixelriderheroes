@@ -15,6 +15,7 @@ import { getArenaLeague } from '../data/modesData';
 import { getProfileBanner, getProfileFrame, getProfileTitleDef } from '../data/profileData';
 import { OnlinePlayerSnapshot } from '../services/onlineService';
 import { soundFx } from '../utils/soundFx';
+import { ArenaRankIcon } from './ArenaRankIcon';
 import { PixelSprite } from './PixelSprite';
 
 interface CommanderProfileCardProps {
@@ -194,7 +195,7 @@ export const CommanderProfileCard: React.FC<CommanderProfileCardProps> = ({
           </div>
           <div className="bg-[#0B0F1F]/90 border border-white/10 px-2 py-1.5 flex items-center justify-between">
             <span className="text-slate-400 inline-flex items-center gap-1">
-              <Trophy className="w-3 h-3 text-amber-300" /> {league.league}
+              <ArenaRankIcon league={league.league} size={18} /> {league.league}
             </span>
             <strong className="text-sky-300 tabular-nums">{player.arenaRating}</strong>
           </div>

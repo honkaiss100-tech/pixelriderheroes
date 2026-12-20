@@ -233,7 +233,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
 
       {/* Section Tabs + Search */}
       <section className="codex-toolbar bg-[#0B0E1A] pixel-frame p-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto">
+        <div className="codex-tabs-strip flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
           {(
             [
               { id: 'RIDERS' as const, label: `RIDERS (${CHARACTERS.length})`, icon: Shield },
@@ -270,14 +270,14 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           })}
         </div>
 
-        <div className="relative flex-1 min-w-[200px] max-w-xs">
+        <div className="codex-search-wrap relative flex-1 min-w-[200px] max-w-xs">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ค้นหาชื่อ, ธาตุ, ยุค, สกิล..."
-            className="w-full min-h-[36px] pl-8 pr-3 bg-[#111629] border border-[#2C3654] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+            className="codex-search-input w-full min-h-[36px] pl-8 pr-3 bg-[#111629] border border-[#2C3654] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
           />
         </div>
       </section>
@@ -404,7 +404,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                       soundFx.tap();
                       setSelectedRiderId(c.id);
                     }}
-                    className={`w-full p-2 sm:p-2.5 border text-left flex items-center gap-2.5 sm:gap-3 cursor-pointer transition-colors min-w-0 ${
+                    className={`codex-roster-card w-full p-2 sm:p-2.5 border text-left flex items-center gap-2.5 sm:gap-3 cursor-pointer transition-colors min-w-0 ${
                       selected
                         ? 'bg-[#17203A] border-[#D9B675]'
                         : 'bg-[#101424] border-white/10 hover:border-white/25'
