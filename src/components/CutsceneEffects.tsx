@@ -78,7 +78,12 @@ function getZoomCropRect(
     if (part === 'BELT') return { sx: 0.28, sy: 0.48, sw: 0.44, sh: 0.24 };
     return { sx: 0.36, sy: 0.42, sw: 0.58, sh: 0.55 };
   }
-  // Generic Rider sprites (PR-001 .. PR-019 FINAL, Reiwa, Mythic)
+  if (charId === 'PR-001' && formMode !== 'FINAL') {
+    if (part === 'FACE') return { sx: 0.26, sy: 0.05, sw: 0.48, sh: 0.36 };
+    if (part === 'BELT') return { sx: 0.30, sy: 0.45, sw: 0.40, sh: 0.22 };
+    return { sx: 0.42, sy: 0.42, sw: 0.54, sh: 0.54 };
+  }
+  // Generic Rider sprites (PR-001 FINAL .. PR-019 FINAL, Reiwa, Mythic)
   if (part === 'FACE') return { sx: 0.26, sy: 0.05, sw: 0.48, sh: 0.38 };
   if (part === 'BELT') return { sx: 0.29, sy: 0.49, sw: 0.42, sh: 0.25 };
   return { sx: 0.38, sy: 0.42, sw: 0.58, sh: 0.55 };

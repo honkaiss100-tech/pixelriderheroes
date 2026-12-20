@@ -91,6 +91,7 @@ export const CINEMATIC_RIDER_IDS = new Set<string>([
 ]);
 
 export const CINEMATIC_RIDER_ORDER: string[] = [
+  'PR-001',
   'PR-020',
   'PR-020M',
   'PR-L01',

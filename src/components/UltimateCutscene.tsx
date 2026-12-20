@@ -12,6 +12,7 @@ import {
 import { PixelSprite } from './PixelSprite';
 import { BuildUltimateCutscene } from './BuildUltimateCutscene';
 import { DecadeUltimateCutscene, getDecadeUltimateDurationMs } from './DecadeUltimateCutscene';
+import { getKuugaUltimateDurationMs, KuugaUltimateCutscene } from './KuugaUltimateCutscene';
 import { OooUltimateCutscene } from './OooUltimateCutscene';
 import { ZeztzUltimateCutscene } from './ZeztzUltimateCutscene';
 
@@ -29,7 +30,7 @@ export interface UltimateCutsceneProps {
   onComplete: () => void;
 }
 
-const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
+const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-001', 'PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
 
 export function hasCinematicUltimate(charId?: string): boolean {
   return Boolean(charId && CINEMATIC_ULTIMATE_IDS.has(charId));
@@ -41,6 +42,9 @@ export function getUltimateCutsceneDurationMs(
   formMode: RiderFormMode = 'BASE'
 ): number {
   if (!hasCinematicUltimate(charId)) return 0;
+  if (charId === 'PR-001') {
+    return getKuugaUltimateDurationMs(speedMultiplier);
+  }
   if (charId === 'PR-L01') {
     const zScale = speedMultiplier >= 2 ? 1 / 1.48 : 1;
     const baseMs = formMode === 'FINAL' ? 15760 : 12960;
@@ -94,6 +98,9 @@ const HIT_POPUPS_MUTEKI = [
 ];
 
 export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
+  if (props.character.id === 'PR-001') {
+    return <KuugaUltimateCutscene {...props} />;
+  }
   if (props.character.id === 'PR-L01') {
     return <ZeztzUltimateCutscene {...props} />;
   }
