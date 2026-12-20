@@ -2843,6 +2843,10 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     padding: 0.3rem max(0.45rem, env(safe-area-inset-right)) max(0.3rem, env(safe-area-inset-bottom)) max(0.45rem, env(safe-area-inset-left)) !important;
   }
 
+  .realm-main-locked {
+    overflow: hidden !important;
+  }
+
   /* 2. Heroes View (Compact Strip + iPad 2-Column Side-by-Side) */
   .heroes-root {
     gap: 0.35rem !important;
@@ -3358,6 +3362,8 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     height: 100% !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   .codex-root > :not(:first-child) {
@@ -3405,20 +3411,47 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     display: none !important;
   }
 
-  .codex-split-grid {
+  .codex-relics-wrap {
     flex: 1 1 auto !important;
     min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
     overflow: hidden !important;
   }
 
-  .codex-left-col,
+  .codex-split-grid {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    align-items: stretch !important;
+  }
+
+  .codex-left-col {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    padding: 0.35rem !important;
+  }
+
   .codex-right-col {
     display: flex !important;
     flex-direction: column !important;
+    height: 100% !important;
     min-height: 0 !important;
-    max-height: calc(100dvh - 86px) !important;
+    max-height: 100% !important;
     overflow-y: auto !important;
-    padding: 0.35rem !important;
+    padding: 0.4rem !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
+  }
+
+  .codex-right-col > * {
+    flex-shrink: 0 !important;
   }
 
   .codex-filter-row {
@@ -3442,6 +3475,15 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
     gap: 0.25rem !important;
     align-content: start !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .codex-enemy-list {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   .codex-roster-list > :not(:first-child) {
@@ -3458,9 +3500,9 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .codex-inspector-frame {
-    width: 82px !important;
-    min-height: 104px !important;
-    padding: 0.3rem 0.3rem 0.75rem !important;
+    width: 96px !important;
+    min-height: 124px !important;
+    padding: 0.35rem 0.35rem 0.85rem !important;
   }
 
   .codex-roster-frame {
@@ -3476,16 +3518,18 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .codex-inspector-hero {
+    flex-shrink: 0 !important;
+    overflow: visible !important;
     flex-direction: row !important;
     align-items: flex-start !important;
-    gap: 0.5rem !important;
-    padding: 0.4rem !important;
+    gap: 0.55rem !important;
+    padding: 0.45rem !important;
   }
 
   .codex-inspector-sprite canvas,
   .codex-inspector-sprite img:not(.ui-badge-icon) {
-    width: 56px !important;
-    height: 56px !important;
+    width: 66px !important;
+    height: 66px !important;
   }
 
   /* 7b. Gacha Cutscene Compact Mobile Landscape */
@@ -3679,17 +3723,125 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     grid-column: span 6 / span 6 !important;
   }
 
-  .inv-split-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  .inv-root {
+    flex-direction: row !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .inv-rail {
+    flex-direction: column !important;
+    width: 48px !important;
+    padding: 0.4rem 0 !important;
     gap: 0.45rem !important;
+    border-bottom: 0 !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+    overflow-x: visible !important;
+    overflow-y: auto !important;
+  }
+
+  .inv-rail-line {
+    display: block !important;
+    top: 2.6rem !important;
+    bottom: 0.75rem !important;
+  }
+
+  .inv-rail-emblem {
+    display: flex !important;
+    margin-bottom: 0.1rem !important;
+  }
+
+  .inv-rail-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .inv-rail-btn svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .inv-main {
+    padding: 0.35rem 0.55rem !important;
+    gap: 0.35rem !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .inv-header {
+    padding-bottom: 0 !important;
+  }
+
+  .inv-header h1 {
+    font-size: 13px !important;
+  }
+
+  .inv-slot-bar button {
+    padding: 0.25rem 0.65rem !important;
+  }
+
+  .inv-split-grid {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
   }
 
   .inv-left-col {
     grid-column: span 6 / span 6 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 0.3rem !important;
   }
 
   .inv-right-col {
     grid-column: span 6 / span 6 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 0.3rem !important;
+  }
+
+  .inv-gear-scroll {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .inv-gear-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0.3rem !important;
+  }
+
+  .inv-bottom-bar {
+    padding-top: 0.3rem !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .inv-banner {
+    min-height: 80px !important;
+    padding: 0.45rem 0.6rem !important;
+  }
+
+  .inv-banner-art > * {
+    transform: scale(0.76);
+    transform-origin: center;
+  }
+
+  .inv-equipped-bar {
+    padding: 0.25rem 0.5rem !important;
+  }
+
+  .inv-action-pills button {
+    min-height: 32px !important;
+    padding: 0.25rem 0.5rem !important;
+    font-size: 11px !important;
   }
 
   .codex-split-grid {
@@ -3736,7 +3888,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 }
 
-/* Widescreen Smartphone Landscape (680px+ wide x <540px tall): 2-column Codex roster matching 19.5:9 reference */
+/* Widescreen Smartphone Landscape (680px+ wide x <540px tall): 2-column Codex roster & HSR Bag ratio */
 @media (min-width: 680px) and (max-height: 539px) {
   .codex-roster-list {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -3748,6 +3900,18 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 
   .codex-right-col {
     grid-column: span 7 / span 7 !important;
+  }
+
+  .inv-left-col {
+    grid-column: span 7 / span 7 !important;
+  }
+
+  .inv-right-col {
+    grid-column: span 5 / span 5 !important;
+  }
+
+  .inv-gear-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
 }
 

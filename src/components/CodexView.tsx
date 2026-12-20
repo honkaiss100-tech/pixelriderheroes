@@ -471,8 +471,8 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           </div>
 
           {/* Right Rider Inspector */}
-          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] pixel-frame-gold p-2.5 sm:p-4 space-y-2.5 sm:space-y-4 min-w-0 overflow-hidden">
-            <div className="codex-inspector-hero flex flex-col sm:flex-row items-center sm:items-start gap-2.5 sm:gap-5 bg-[#12172B] pixel-frame p-2.5 sm:p-4 min-w-0 overflow-hidden">
+          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] pixel-frame-gold p-2.5 sm:p-4 space-y-2.5 sm:space-y-4 min-w-0">
+            <div className="codex-inspector-hero shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-2.5 sm:gap-5 bg-[#12172B] pixel-frame p-2.5 sm:p-4 min-w-0 overflow-visible">
               <div className="flex flex-col items-center gap-2.5 shrink-0">
                 <RarityCharacterFrame
                   rarity={activeRider.rarity}
@@ -602,7 +602,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             </div>
 
             {/* Base Stats Lv.1 */}
-            <div className="grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
+            <div className="shrink-0 grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
               {[
                 { label: 'BASE HP', val: activeRider.baseStats.hp, color: 'text-emerald-300' },
                 { label: 'BASE ATK', val: activeRider.baseStats.atk, color: 'text-rose-300' },
@@ -658,7 +658,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             )}
 
             {/* Skill Kit */}
-            <div className="space-y-2">
+            <div className="shrink-0 space-y-2">
               <div className="text-[11px] font-mono font-bold text-cyan-300 uppercase">
                 SKILL &amp; COMBAT KIT ({effectivePreviewForm === 'FINAL' && activeRiderForm ? activeRiderForm.badgeLabel : 'BASE'})
               </div>
@@ -830,7 +830,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 </div>
               )}
 
-              <div className="max-h-[540px] overflow-y-auto space-y-1.5 pr-1">
+              <div className="codex-enemy-list flex-1 min-h-0 max-h-[540px] overflow-y-auto space-y-1.5 pr-1">
                 {list.map((e) => {
                   const sel = e.id === activeEntry.id;
                   return (
@@ -892,8 +892,8 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             </div>
 
             {/* Right Enemy Inspector */}
-            <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-rose-500/45 p-4 space-y-4">
-              <div className="flex flex-col sm:flex-row items-center gap-4 bg-[#140F1C] border border-white/10 p-3.5">
+            <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-rose-500/45 p-4 space-y-4 min-w-0">
+              <div className="codex-inspector-hero shrink-0 flex flex-col sm:flex-row items-center gap-4 bg-[#140F1C] border border-white/10 p-3.5">
                 <div className="flex flex-col items-center gap-2 shrink-0">
                   <div className="codex-inspector-sprite w-32 h-32 bg-[#080B14] border border-rose-400/40 flex items-center justify-center relative">
                     <PixelSprite enemy={sampleEnemy} anim={previewAnim} size={104} />
@@ -1095,11 +1095,11 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
 
       {/* ==================== TAB 4: RELICS (22 SETS) ==================== */}
       {section === 'RELICS' && (
-        <div className="space-y-4">
-          <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="codex-relics-wrap space-y-4 min-w-0">
+          <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
             {/* Left Relic Set List */}
-            <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3">
-              <div className="max-h-[560px] overflow-y-auto space-y-1.5 pr-1">
+            <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] border border-[#28314D] p-3 min-w-0">
+              <div className="codex-roster-list max-h-[560px] overflow-y-auto space-y-1.5 pr-1">
                 {filteredRelics.map((setDef) => {
                   const sel = setDef.id === activeRelicSet.id;
                   const ownedCount = ownedCountBySet[setDef.id] || 0;
@@ -1160,7 +1160,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             </div>
 
             {/* Right Relic Set Inspector */}
-            <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-amber-500/45 p-4 space-y-4">
+            <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] border border-amber-500/45 p-4 space-y-4 min-w-0">
               {/* Themed Rider Equipment Set Header (inspired by IMG_3028 & IMG_3030) */}
               <div
                 style={{
@@ -1270,7 +1270,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           </div>
 
           {/* Rider Gear Enhancement Guide Card */}
-          <section className="bg-[#0B0E1A] border border-cyan-500/35 p-3.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+          <section className="codex-hide-compact bg-[#0B0E1A] border border-cyan-500/35 p-3.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
             <div>
               <strong className="text-cyan-300">กฎการอัปเกรดอุปกรณ์ไรเดอร์:</strong> อัปเกรดได้สูงสุด +15 · ทุกขั้น +3 / +6 / +9 / +12 / +15 จะปลดล็อกหรือสุ่มเพิ่มค่า Sub-Stat · หาอุปกรณ์ได้จากโหมด Crisis, Tower, Dimension, Arena และ Raid (หรือหลอมที่ Bag → Belt Forge)
             </div>

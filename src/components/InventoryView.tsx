@@ -422,22 +422,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div
-      className="inv-root relative flex flex-col lg:flex-row lg:h-full lg:min-h-0 lg:overflow-hidden text-[#F1EDE4]"
+      className="inv-root relative flex flex-col md:flex-row h-full min-h-0 md:overflow-hidden text-[#F1EDE4]"
       style={{
         backgroundImage:
           'radial-gradient(ellipse at 12% 18%, rgba(217, 182, 117, 0.12), transparent 46%), radial-gradient(ellipse at 85% 75%, rgba(99, 102, 241, 0.14), transparent 50%), linear-gradient(160deg, rgba(20, 24, 38, 0.96) 0%, rgba(12, 15, 26, 0.98) 100%)',
       }}
     >
       {/* ==================== HSR LEFT VERTICAL ICON RAIL ==================== */}
-      <aside className="shrink-0 relative flex lg:flex-col items-center justify-start lg:w-[74px] px-3 py-2 lg:px-0 lg:py-4 gap-2 lg:gap-4 border-b lg:border-b-0 lg:border-r border-white/10 overflow-x-auto lg:overflow-visible no-scrollbar">
-        {/* Celestial vertical connector line on desktop */}
+      <aside className="inv-rail shrink-0 relative flex md:flex-col items-center justify-start md:w-[58px] lg:w-[74px] px-3 py-2 md:px-0 md:py-3 lg:py-4 gap-2 md:gap-3 lg:gap-4 border-b md:border-b-0 md:border-r border-white/10 overflow-x-auto md:overflow-visible no-scrollbar">
+        {/* Celestial vertical connector line on desktop & landscape */}
         <div
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none absolute top-14 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-white/25 to-transparent"
+          className="inv-rail-line hidden md:block pointer-events-none absolute top-14 bottom-6 left-1/2 -translate-x-1/2 w-px bg-gradient-to-b from-transparent via-white/25 to-transparent"
         />
 
         {/* Top Bag Emblem */}
-        <div className="hidden lg:flex flex-col items-center gap-0.5 mb-1 shrink-0 relative z-10">
+        <div className="inv-rail-emblem hidden md:flex flex-col items-center gap-0.5 mb-1 shrink-0 relative z-10">
           <div className="w-8 h-8 flex items-center justify-center text-[#F3D89A]">
             <Backpack className="w-5 h-5" />
           </div>
@@ -456,10 +456,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               }}
               title={item.label}
               aria-label={item.label}
-              className={`relative z-10 shrink-0 flex items-center justify-center transition-all cursor-pointer rounded-full ${
+              className={`inv-rail-btn relative z-10 shrink-0 flex items-center justify-center transition-all cursor-pointer rounded-full ${
                 active
-                  ? 'w-11 h-11 lg:w-12 lg:h-12 bg-[#EAE6DC] text-[#141724] ring-4 ring-white/20 shadow-[0_0_20px_rgba(248,243,230,0.3)]'
-                  : 'w-10 h-10 bg-[#1A2034]/85 text-slate-300 hover:text-white hover:bg-[#252D47] border border-white/15'
+                  ? 'w-10 h-10 md:w-11 md:h-11 lg:w-12 lg:h-12 bg-[#EAE6DC] text-[#141724] ring-4 ring-white/20 shadow-[0_0_20px_rgba(248,243,230,0.3)]'
+                  : 'w-9 h-9 md:w-10 md:h-10 bg-[#1A2034]/85 text-slate-300 hover:text-white hover:bg-[#252D47] border border-white/15'
               }`}
             >
               <Icon className={active ? 'w-5 h-5' : 'w-4 h-4'} />
@@ -472,9 +472,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </aside>
 
       {/* ==================== MAIN CONTENT AREA ==================== */}
-      <div className="flex-1 min-w-0 flex flex-col lg:h-full lg:min-h-0 px-3 sm:px-5 py-3 gap-2.5">
+      <div className="inv-main flex-1 min-w-0 flex flex-col h-full min-h-0 px-3 sm:px-4 md:px-5 py-2.5 sm:py-3 gap-2">
         {/* Top HSR-style Inventory Header Row */}
-        <header className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-1">
+        <header className="inv-header shrink-0 flex flex-wrap items-center justify-between gap-2 pb-0.5">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <span className="text-[11px] text-[#E2C275]/90 font-semibold tracking-wide">
               Inventory
@@ -516,11 +516,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
         {/* ==================== 1. RIDER GEAR (HSR MAIN INVENTORY VIEW) ==================== */}
         {activeRail === 'GEAR' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:overflow-hidden items-stretch">
-            {/* LEFT 8 COLS: Sub-slot icon bar + Square Gear Grid + Bottom Toolbar */}
-            <div className="lg:col-span-7 xl:col-span-8 flex flex-col lg:h-full lg:min-h-0 gap-2.5">
+          <div className="inv-split-grid flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 md:overflow-hidden items-stretch">
+            {/* LEFT 7-8 COLS: Sub-slot icon bar + Square Gear Grid + Bottom Toolbar */}
+            <div className="inv-left-col md:col-span-7 xl:col-span-8 flex flex-col h-full min-h-0 min-w-0 gap-2">
               {/* Sub-slot horizontal icon tab bar with HSR brackets [ ] */}
-              <div className="shrink-0 flex items-center gap-1 border-b border-white/15 pb-0 overflow-x-auto no-scrollbar">
+              <div className="inv-slot-bar shrink-0 flex items-center gap-1 border-b border-white/15 pb-0 overflow-x-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={() => {
@@ -657,9 +657,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               )}
 
               {/* Dense HSR-Style Square Gear Grid */}
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+              <div className="inv-gear-scroll flex-1 min-h-0 overflow-y-auto pr-1">
                 {filteredItems.length === 0 ? (
-                  <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center gap-3 text-slate-400 px-4">
+                  <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center gap-3 text-slate-400 px-4">
                     <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
                       <Package className="w-6 h-6 text-slate-500" />
                     </div>
@@ -683,7 +683,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-7 gap-2 pb-2">
+                  <div className="inv-gear-grid grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-1.5 sm:gap-2 pb-2">
                     {filteredItems.map((rawItem) => {
                       const item = normalizeRelicItem(rawItem);
                       const isSel = selectedItem?.uid === item.uid;
@@ -777,7 +777,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
 
               {/* HSR Bottom Toolbar beneath grid: Filter · Sort · Asc/Desc · Salvage */}
-              <div className="shrink-0 pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div className="inv-bottom-bar shrink-0 pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {/* Circular Filter Toggle */}
                   <button
@@ -860,7 +860,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {/* RIGHT 4-5 COLS: HSR-Style Item Inspector */}
-            <div className="lg:col-span-5 xl:col-span-4 flex flex-col lg:h-full lg:min-h-0 gap-3">
+            <div className="inv-right-col md:col-span-5 xl:col-span-4 flex flex-col h-full min-h-0 min-w-0 gap-2 sm:gap-3">
               {selectedItem ? (
                 (() => {
                   const norm = normalizeRelicItem(selectedItem);
@@ -913,7 +913,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
                         {/* HSR Rarity Banner with Slot + +Level + Artwork + Lock/Scrap circle buttons */}
                         <div
-                          className={`relative rounded-[4px] overflow-hidden px-4 py-3 flex items-center justify-between gap-2 min-h-[118px] ${
+                          className={`inv-banner relative rounded-[4px] overflow-hidden px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-h-[104px] sm:min-h-[118px] ${
                             HSR_BANNER_STYLE[norm.rarity]
                           }`}
                         >
@@ -944,7 +944,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             </div>
                           </div>
 
-                          <div className="relative z-10 shrink-0 mx-auto">
+                          <div className="inv-banner-art relative z-10 shrink-0 mx-auto">
                             <RelicIcon
                               item={norm}
                               size={88}
@@ -1180,7 +1180,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </div>
 
                       {/* Equipped Strip (matches HSR's dark bar above bottom pills) */}
-                      <div className="shrink-0 bg-black/40 px-3 py-2 flex items-center justify-between gap-2 rounded-[2px]">
+                      <div className="inv-equipped-bar shrink-0 bg-black/40 px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 rounded-[2px]">
                         {equippedChar ? (
                           <div className="flex items-center gap-2 min-w-0">
                             {renderEquippedAvatar(equippedChar.id, 24)}
@@ -1210,7 +1210,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </div>
 
                       {/* Bottom Dual Ivory Pill Buttons (matching HSR Details / Reroll!) */}
-                      <div className="shrink-0 grid grid-cols-2 gap-2.5">
+                      <div className="inv-action-pills shrink-0 grid grid-cols-2 gap-2 sm:gap-2.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -1256,8 +1256,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
         {/* ==================== 2. BELT FORGE (RIDER GEAR CRAFTING) ==================== */}
         {activeRail === 'FORGE' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:overflow-hidden items-stretch">
-            <div className="lg:col-span-7 flex flex-col lg:h-full lg:min-h-0 gap-3">
+          <div className="inv-split-grid flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 md:overflow-hidden items-stretch">
+            <div className="inv-left-col md:col-span-7 flex flex-col h-full min-h-0 min-w-0 gap-2.5">
               <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2">
                 <h2 className="text-sm font-bold text-[#E2C275] inline-flex items-center gap-2">
                   <Hammer className="w-4 h-4" />
@@ -1296,7 +1296,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             </div>
 
-            <div className="lg:col-span-5 lg:h-full lg:min-h-0 overflow-y-auto pr-1 space-y-3">
+            <div className="inv-right-col md:col-span-5 h-full min-h-0 min-w-0 overflow-y-auto pr-1 space-y-3">
               {(() => {
                 const selSet = RELIC_SET_MAP[forgeSetId] || OBTAINABLE_RELIC_SETS[0];
                 const scrapCost = forgeRarity === 'UR' ? 200 : 100;
@@ -1574,8 +1574,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
         {/* ==================== 5. HEISEI 20 GEAR SETS ARCHIVE ==================== */}
         {activeRail === 'CODEX' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:overflow-hidden items-stretch">
-            <div className="lg:col-span-7 flex flex-col lg:h-full lg:min-h-0 gap-2.5">
+          <div className="inv-split-grid flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 md:overflow-hidden items-stretch">
+            <div className="inv-left-col md:col-span-7 flex flex-col h-full min-h-0 min-w-0 gap-2.5">
               <div className="shrink-0 flex items-center justify-between border-b border-white/10 pb-2 text-xs">
                 <span className="font-bold text-[#E2C275]">Heisei Riders Gear Archive (1–20)</span>
                 <span className="text-slate-400">เลือกเซ็ตเพื่อดูโบนัสและชิ้นส่วน</span>
@@ -1624,7 +1624,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
             </div>
 
-            <div className="lg:col-span-5 lg:h-full lg:min-h-0 overflow-y-auto pr-1 space-y-3">
+            <div className="inv-right-col md:col-span-5 h-full min-h-0 min-w-0 overflow-y-auto pr-1 space-y-3">
               {(() => {
                 const codexSet = RELIC_SET_MAP[selectedCodexSetId] || heiseiRelicSets[0];
                 if (!codexSet) return null;

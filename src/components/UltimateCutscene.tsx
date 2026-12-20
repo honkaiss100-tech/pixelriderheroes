@@ -12,6 +12,13 @@ import {
 import { PixelSprite } from './PixelSprite';
 import { BuildUltimateCutscene } from './BuildUltimateCutscene';
 import { DecadeUltimateCutscene, getDecadeUltimateDurationMs } from './DecadeUltimateCutscene';
+import { AgitoUltimateCutscene, getAgitoUltimateDurationMs } from './AgitoUltimateCutscene';
+import { BladeUltimateCutscene, getBladeUltimateDurationMs } from './BladeUltimateCutscene';
+import { getHibikiUltimateDurationMs, HibikiUltimateCutscene } from './HibikiUltimateCutscene';
+import { getKabutoUltimateDurationMs, KabutoUltimateCutscene } from './KabutoUltimateCutscene';
+import { DenOUltimateCutscene, getDenOUltimateDurationMs } from './DenOUltimateCutscene';
+import { getKivaUltimateDurationMs, KivaUltimateCutscene } from './KivaUltimateCutscene';
+import { FaizUltimateCutscene, getFaizUltimateDurationMs } from './FaizUltimateCutscene';
 import { getKuugaUltimateDurationMs, KuugaUltimateCutscene } from './KuugaUltimateCutscene';
 import { getRyukiUltimateDurationMs, RyukiUltimateCutscene } from './RyukiUltimateCutscene';
 import { OooUltimateCutscene } from './OooUltimateCutscene';
@@ -31,7 +38,7 @@ export interface UltimateCutsceneProps {
   onComplete: () => void;
 }
 
-const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-001', 'PR-015', 'PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
+const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-001', 'PR-002', 'PR-004', 'PR-006', 'PR-007', 'PR-009', 'PR-013', 'PR-014', 'PR-015', 'PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
 
 export function hasCinematicUltimate(charId?: string): boolean {
   return Boolean(charId && CINEMATIC_ULTIMATE_IDS.has(charId));
@@ -45,6 +52,27 @@ export function getUltimateCutsceneDurationMs(
   if (!hasCinematicUltimate(charId)) return 0;
   if (charId === 'PR-001') {
     return getKuugaUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-002') {
+    return getAgitoUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-004') {
+    return getHibikiUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-006') {
+    return getBladeUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-009') {
+    return getKabutoUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-014') {
+    return getDenOUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-007') {
+    return getKivaUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-013') {
+    return getFaizUltimateDurationMs(speedMultiplier);
   }
   if (charId === 'PR-015') {
     return getRyukiUltimateDurationMs(speedMultiplier);
@@ -104,6 +132,27 @@ const HIT_POPUPS_MUTEKI = [
 export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
   if (props.character.id === 'PR-001') {
     return <KuugaUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-002') {
+    return <AgitoUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-004') {
+    return <HibikiUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-006') {
+    return <BladeUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-009') {
+    return <KabutoUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-014') {
+    return <DenOUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-007') {
+    return <KivaUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-013') {
+    return <FaizUltimateCutscene {...props} />;
   }
   if (props.character.id === 'PR-015') {
     return <RyukiUltimateCutscene {...props} />;

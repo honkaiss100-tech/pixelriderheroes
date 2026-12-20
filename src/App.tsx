@@ -2383,8 +2383,12 @@ export default function App() {
 
             {/* Full-Width Realm Workspace */}
             <main
-              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] 2xl:max-w-[1640px] mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 pl-safe pr-safe pb-safe overflow-y-auto ${
-                activePanel === 'HEROES' || activePanel === 'INVENTORY' ? 'lg:overflow-hidden' : ''
+              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] 2xl:max-w-[1640px] mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 pl-safe pr-safe pb-safe ${
+                activePanel === 'INVENTORY'
+                  ? 'realm-main-locked overflow-y-auto md:overflow-hidden'
+                  : activePanel === 'HEROES'
+                    ? 'overflow-y-auto lg:overflow-hidden'
+                    : 'overflow-y-auto'
               }`}
             >
               {activePanel === 'MODES' && (

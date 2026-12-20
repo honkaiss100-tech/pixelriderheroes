@@ -20,6 +20,21 @@ import { getRiderFormDef } from '../data/riderForms';
 import { RIDER_SPRITE_HEIGHT, RIDER_SPRITE_WIDTH, RIDER_SPRITES } from '../data/riderSprites';
 import { BUILD_ANIM_SPRITES, BuildAnimPose } from '../data/buildAnimSprites';
 import { EX_AID_ANIM_SPRITES, ExAidAnimPose } from '../data/exAidAnimSprites';
+import { AGITO_ANIM_SPRITES, AgitoAnimPose } from '../data/agitoAnimSprites';
+import { BLADE_ANIM_SPRITES, BladeAnimPose } from '../data/bladeAnimSprites';
+import { HIBIKI_ANIM_SPRITES, HibikiAnimPose } from '../data/hibikiAnimSprites';
+import {
+  KABUTO_ANIM_SPRITES,
+  KABUTO_CAST_OFF_PLATES,
+  KabutoAnimPose,
+} from '../data/kabutoAnimSprites';
+import { DENO_ANIM_SPRITES, DenOAnimPose } from '../data/denoAnimSprites';
+import {
+  KIVA_ANIM_SPRITES,
+  KIVA_CATENA_CHAIN,
+  KivaAnimPose,
+} from '../data/kivaAnimSprites';
+import { FAIZ_ANIM_SPRITES, FaizAnimPose } from '../data/faizAnimSprites';
 import { KUUGA_ANIM_SPRITES, KuugaAnimPose } from '../data/kuugaAnimSprites';
 import { RYUKI_ANIM_SPRITES, RyukiAnimPose } from '../data/ryukiAnimSprites';
 import { OOO_ANIM_SPRITES, OooAnimPose } from '../data/oooAnimSprites';
@@ -60,6 +75,15 @@ const monsterCanvasCache = new Map<string, CachedSpritePair>();
 const riderCanvasCache = new Map<string, CachedSpritePair>();
 const zeztzAnimCache = new Map<ZeztzAnimPose, CachedSpritePair>();
 const exAidAnimCache = new Map<ExAidAnimPose, CachedSpritePair>();
+const agitoAnimCache = new Map<AgitoAnimPose, CachedSpritePair>();
+const bladeAnimCache = new Map<BladeAnimPose, CachedSpritePair>();
+const hibikiAnimCache = new Map<HibikiAnimPose, CachedSpritePair>();
+const kabutoAnimCache = new Map<KabutoAnimPose, CachedSpritePair>();
+const kabutoPlateCache = new Map<keyof typeof KABUTO_CAST_OFF_PLATES, HTMLCanvasElement>();
+const denOAnimCache = new Map<DenOAnimPose, CachedSpritePair>();
+const kivaAnimCache = new Map<KivaAnimPose, CachedSpritePair>();
+let kivaChainCanvas: HTMLCanvasElement | null = null;
+const faizAnimCache = new Map<FaizAnimPose, CachedSpritePair>();
 const kuugaAnimCache = new Map<KuugaAnimPose, CachedSpritePair>();
 const ryukiAnimCache = new Map<RyukiAnimPose, CachedSpritePair>();
 const buildAnimCache = new Map<BuildAnimPose, CachedSpritePair>();
@@ -315,6 +339,123 @@ function getExAidAnimCanvases(pose: ExAidAnimPose): CachedSpritePair | null {
   const built = buildCanvasPair(s.matrix, s.width, s.height, '#EC4899', s.bottomGapPx);
   if (built) exAidAnimCache.set(pose, built);
   return built;
+}
+
+function getAgitoAnimCanvases(pose: AgitoAnimPose): CachedSpritePair | null {
+  const existing = agitoAnimCache.get(pose);
+  if (existing) return existing;
+  const s = AGITO_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#FBBF24', s.bottomGapPx);
+  if (built) agitoAnimCache.set(pose, built);
+  return built;
+}
+
+function getFaizAnimCanvases(pose: FaizAnimPose): CachedSpritePair | null {
+  const existing = faizAnimCache.get(pose);
+  if (existing) return existing;
+  const s = FAIZ_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#EF4444', s.bottomGapPx);
+  if (built) faizAnimCache.set(pose, built);
+  return built;
+}
+
+function getBladeAnimCanvases(pose: BladeAnimPose): CachedSpritePair | null {
+  const existing = bladeAnimCache.get(pose);
+  if (existing) return existing;
+  const s = BLADE_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#38BDF8', s.bottomGapPx);
+  if (built) bladeAnimCache.set(pose, built);
+  return built;
+}
+
+function getHibikiAnimCanvases(pose: HibikiAnimPose): CachedSpritePair | null {
+  const existing = hibikiAnimCache.get(pose);
+  if (existing) return existing;
+  const s = HIBIKI_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#DC2626', s.bottomGapPx);
+  if (built) hibikiAnimCache.set(pose, built);
+  return built;
+}
+
+function getKabutoAnimCanvases(pose: KabutoAnimPose): CachedSpritePair | null {
+  const existing = kabutoAnimCache.get(pose);
+  if (existing) return existing;
+  const s = KABUTO_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#38BDF8', s.bottomGapPx);
+  if (built) kabutoAnimCache.set(pose, built);
+  return built;
+}
+
+function getKabutoPlateCanvas(plateKey: keyof typeof KABUTO_CAST_OFF_PLATES): HTMLCanvasElement | null {
+  const existing = kabutoPlateCache.get(plateKey);
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const mat = KABUTO_CAST_OFF_PLATES[plateKey];
+  if (!mat || !mat.length) return null;
+  const h = mat.length;
+  const w = mat[0].length;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const cCtx = canvas.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const hex = mat[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  kabutoPlateCache.set(plateKey, canvas);
+  return canvas;
+}
+
+function getDenOAnimCanvases(pose: DenOAnimPose): CachedSpritePair | null {
+  const existing = denOAnimCache.get(pose);
+  if (existing) return existing;
+  const s = DENO_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#EF4444', s.bottomGapPx);
+  if (built) denOAnimCache.set(pose, built);
+  return built;
+}
+
+function getKivaAnimCanvases(pose: KivaAnimPose): CachedSpritePair | null {
+  const existing = kivaAnimCache.get(pose);
+  if (existing) return existing;
+  const s = KIVA_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#991B1B', s.bottomGapPx);
+  if (built) kivaAnimCache.set(pose, built);
+  return built;
+}
+
+function getKivaChainCanvas(): HTMLCanvasElement | null {
+  if (kivaChainCanvas) return kivaChainCanvas;
+  if (typeof document === 'undefined') return null;
+  const h = KIVA_CATENA_CHAIN.length;
+  const w = KIVA_CATENA_CHAIN[0].length;
+  const cvs = document.createElement('canvas');
+  cvs.width = w;
+  cvs.height = h;
+  const cCtx = cvs.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const hex = KIVA_CATENA_CHAIN[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  kivaChainCanvas = cvs;
+  return cvs;
 }
 
 function getKuugaAnimCanvases(pose: KuugaAnimPose): CachedSpritePair | null {
@@ -757,6 +898,886 @@ export function drawCharacterPixelFrame(
         ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
         ctx.fillStyle = '#EF4444';
         ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-AGITO: Authentic 8-Pose Animation Sprites for Kamen Rider Agito (PR-002)
+  // Downsampled to match Kamen Rider Ex-Aid (PR-020) 64px-height pixel grid resolution
+  // =========================================================================
+  if (char.id === 'PR-002' && formMode !== 'FINAL') {
+    const pose: AgitoAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DASH'
+            : anim === 'ATTACK'
+              ? 'ATTACK'
+              : anim === 'SLASH'
+                ? 'SLASH'
+                : anim === 'SKILL'
+                  ? 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+    const agitoCanvases = getAgitoAnimCanvases(pose);
+    if (agitoCanvases) {
+      // Scale uniformly relative to IDLE height (64 grid units — identical to Ex-Aid & Kuuga)
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(agitoCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(agitoCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 1.4))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((agitoCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground contact shadow (no baked oval shadow in sprite)
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.3)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Dash golden afterimage ghost
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(agitoCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Golden Altering aura strips for SKILL / FINISHER / VICTORY
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(
+          Math.round(drawX - 2),
+          Math.round(drawY + drawH * 0.22 - shift * 3),
+          2,
+          Math.round(drawH * 0.42)
+        );
+        ctx.fillRect(
+          Math.round(drawX + drawW),
+          Math.round(drawY + drawH * 0.22 + shift * 3),
+          2,
+          Math.round(drawH * 0.42)
+        );
+      }
+
+      const src = isDamageFlash ? agitoCanvases.flash : agitoCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-FAIZ: Series-Accurate 8-Pose Sprites for Kamen Rider Faiz (PR-013)
+  // Downsampled to match Kamen Rider Ex-Aid (PR-020) 64px-height pixel grid resolution
+  // =========================================================================
+  if (char.id === 'PR-013' && formMode !== 'FINAL') {
+    const pose: FaizAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DASH'
+            : anim === 'ATTACK'
+              ? 'ATTACK'
+              : anim === 'SLASH'
+                ? 'SLASH'
+                : anim === 'SKILL'
+                  ? 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+    const faizCanvases = getFaizAnimCanvases(pose);
+    if (faizCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(faizCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(faizCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 1.4))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((faizCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Clean ground contact shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.3)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Red Photon Blood afterimage ghost on RUN / DASH
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'RUN')) {
+        ctx.save();
+        ctx.globalAlpha = anim === 'DASH' ? 0.32 : 0.16;
+        ctx.drawImage(faizCanvases.tint, drawX - Math.round(width * (anim === 'DASH' ? 0.13 : 0.07)), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Red Photon Stream illumination strips on SKILL (Exceed Charge) / FINISHER / VICTORY
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+        ctx.fillStyle = '#FCA5A5';
+        ctx.fillRect(
+          Math.round(drawX - 2),
+          Math.round(drawY + drawH * 0.24 - shift * 3),
+          2,
+          Math.round(drawH * 0.38)
+        );
+        ctx.fillRect(
+          Math.round(drawX + drawW),
+          Math.round(drawY + drawH * 0.24 + shift * 3),
+          2,
+          Math.round(drawH * 0.38)
+        );
+      }
+
+      const src = isDamageFlash ? faizCanvases.flash : faizCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Subtle yellow compound-eye reflection & Photon Stream pulse on IDLE
+      if (anim === 'IDLE' && !isDamageFlash && (f === 1 || f === 2)) {
+        const glintX = drawX + Math.round(drawW * 0.54);
+        const glintY = drawY + Math.round(drawH * 0.27);
+        ctx.fillStyle = '#FEF9C3';
+        ctx.fillRect(glintX, glintY, Math.max(1, Math.round(px * 0.6)), Math.max(1, Math.round(px * 0.6)));
+      }
+
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-BLADE: Series-Accurate 8-Pose Sprites for Kamen Rider Blade (PR-006)
+  // Ace Form — Downsampled to match Ex-Aid (PR-020) 64px-height pixel grid
+  // =========================================================================
+  if (char.id === 'PR-006' && formMode !== 'FINAL') {
+    const pose: BladeAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DASH'
+            : anim === 'ATTACK'
+              ? 'ATTACK'
+              : anim === 'SLASH'
+                ? 'LIGHTNING_SLASH'
+                : anim === 'SKILL'
+                  ? 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+    const bladeCanvases = getBladeAnimCanvases(pose);
+    if (bladeCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(bladeCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(bladeCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 1.4))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((bladeCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground contact shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.58, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Electric blue-white afterimage ghost on RUN / DASH
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'RUN')) {
+        ctx.save();
+        ctx.globalAlpha = anim === 'DASH' ? 0.34 : 0.18;
+        ctx.drawImage(
+          bladeCanvases.tint,
+          drawX - Math.round(width * (anim === 'DASH' ? 0.14 : 0.07)),
+          drawY,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      }
+
+      // Subtle blue Rouze energy particles on SKILL (Card Activation)
+      if (mode === 'BATTLE' && anim === 'SKILL') {
+        const shift = f % 2;
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(drawX - 2, drawY + Math.round(drawH * (0.28 + shift * 0.08)), Math.max(2, px), Math.max(2, px));
+        ctx.fillStyle = '#E0F2FE';
+        ctx.fillRect(drawX + drawW, drawY + Math.round(drawH * (0.34 - shift * 0.06)), Math.max(2, px), Math.max(2, px));
+      }
+
+      // Crisp electric blue-cyan lightning following Blay Rouzer on SLASH (Lightning Slash: Spade 2 + Spade 6)
+      if (mode === 'BATTLE' && (anim === 'SLASH' || anim === 'FINISHER')) {
+        const arc = f % 2;
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+        ctx.fillStyle = '#E0F2FE';
+        ctx.fillRect(drawX + Math.round(drawW * (arc ? 0.16 : 0.24)), drawY + Math.round(drawH * 0.06), Math.max(2, px), Math.max(4, px * 2));
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(drawX + Math.round(drawW * (arc ? 0.26 : 0.18)), drawY + Math.round(drawH * 0.22), Math.max(2, Math.round(px * 0.8)), Math.max(2, Math.round(px * 0.8)));
+      }
+
+      const src = isDamageFlash ? bladeCanvases.flash : bladeCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Subtle red compound-eye reflection glint on IDLE
+      if (anim === 'IDLE' && !isDamageFlash && (f === 1 || f === 2)) {
+        const glintX = drawX + Math.round(drawW * 0.56);
+        const glintY = drawY + Math.round(drawH * 0.28);
+        ctx.fillStyle = '#FECACA';
+        ctx.fillRect(glintX, glintY, Math.max(1, Math.round(px * 0.55)), Math.max(1, Math.round(px * 0.55)));
+      }
+
+      // Electric gold/cyan victory sparks
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(drawX - 4, drawY + 6 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(drawX + drawW + 1, drawY + 3 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-HIBIKI: Series-Accurate 8-Pose Sprites for Kamen Rider Hibiki (PR-004)
+  // Oni Form — Downsampled to match Ex-Aid (PR-020) 64px-height pixel grid
+  // =========================================================================
+  if (char.id === 'PR-004' && formMode !== 'FINAL') {
+    const pose: HibikiAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DASH'
+            : anim === 'ATTACK'
+              ? 'ATTACK'
+              : anim === 'SLASH'
+                ? 'REKKADAN'
+                : anim === 'SKILL'
+                  ? 'HENSHIN'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+    const hibikiCanvases = getHibikiAnimCanvases(pose);
+    if (hibikiCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(hibikiCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(hibikiCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 1.4))
+                : 0
+              : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((hibikiCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground contact shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.58, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Deep crimson/purple Oni afterimage on RUN / DASH
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'RUN')) {
+        ctx.save();
+        ctx.globalAlpha = anim === 'DASH' ? 0.32 : 0.16;
+        ctx.drawImage(
+          hibikiCanvases.tint,
+          drawX - Math.round(width * (anim === 'DASH' ? 0.13 : 0.07)),
+          drawY,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      }
+
+      // Subtle purple-gold Henshin Onsa Onkaku sound wave ripples on SKILL
+      if (mode === 'BATTLE' && anim === 'SKILL') {
+        const pulse = (f % 2) * 3;
+        ctx.strokeStyle = '#C084FC';
+        ctx.lineWidth = Math.max(1, Math.round(px * 0.5));
+        ctx.beginPath();
+        ctx.arc(drawX + Math.round(drawW * 0.56), drawY + Math.round(drawH * 0.36), Math.round(drawW * 0.34) + pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Flaming blade arcs strictly originating from Ongekibou Rekka sticks on SLASH (Rekka-ken) / FINISHER
+      if (mode === 'BATTLE' && (anim === 'SLASH' || anim === 'FINISHER')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#F97316';
+        ctx.fillRect(drawX + Math.round(drawW * (shift ? 0.04 : 0.08)), drawY + Math.round(drawH * 0.32), Math.max(3, px), Math.max(5, px * 2));
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(drawX + Math.round(drawW * (shift ? 0.86 : 0.82)), drawY + Math.round(drawH * 0.38), Math.max(3, px), Math.max(4, px * 1.5));
+        ctx.fillStyle = '#DC2626';
+        ctx.fillRect(Math.round(width * 0.22), groundY - 3, Math.round(width * 0.56), 2);
+      }
+
+      const src = isDamageFlash ? hibikiCanvases.flash : hibikiCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Subtle armor & purple compound-eye reflection glint on IDLE
+      if (anim === 'IDLE' && !isDamageFlash && (f === 1 || f === 2)) {
+        const glintX = drawX + Math.round(drawW * 0.52);
+        const glintY = drawY + Math.round(drawH * 0.26);
+        ctx.fillStyle = '#E9D5FF';
+        ctx.fillRect(glintX, glintY, Math.max(1, Math.round(px * 0.5)), Math.max(1, Math.round(px * 0.5)));
+      }
+
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#F97316';
+        ctx.fillRect(drawX - 4, drawY + 6 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(drawX + drawW + 1, drawY + 3 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-KABUTO: Series-Accurate Kamen Rider Kabuto (PR-009)
+  // Rider Form (8 poses) + Separate bulky dark-gray Masked Form Cast Off layer
+  // Preserves Ex-Aid 64px pixel grid & leaves Hyper Kabuto (FINAL) untouched
+  // =========================================================================
+  if (char.id === 'PR-009' && formMode !== 'FINAL') {
+    const isCastOffSkill = mode === 'BATTLE' && anim === 'SKILL';
+    const pose: KabutoAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'CLOCK_UP'
+            : anim === 'ATTACK' || anim === 'SLASH'
+              ? 'ATTACK'
+              : anim === 'SKILL'
+                ? isCastOffSkill
+                  ? f === 0
+                    ? 'MASKED_FORM'
+                    : f === 1
+                      ? 'CAST_OFF'
+                      : f === 2
+                        ? 'CAST_OFF'
+                        : 'PREP_123'
+                  : 'PREP_123'
+                : anim === 'FINISHER'
+                  ? 'FINISHER'
+                  : 'HURT';
+    const kabutoCanvases = getKabutoAnimCanvases(pose);
+    if (kabutoCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(kabutoCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(kabutoCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.4))
+            : 0
+          : anim === 'RUN' || anim === 'DASH'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.7))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+              : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 4
+              : 2
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((kabutoCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground contact shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Layer 5 & 6: Clock Up crisp blue-white afterimages & speed trails (NO lightning/magic)
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'RUN')) {
+        const ghosts = anim === 'DASH' ? [0.22, 0.13, 0.07] : [0.1];
+        ghosts.forEach((stepPct, gIdx) => {
+          ctx.save();
+          ctx.globalAlpha = anim === 'DASH' ? 0.34 - gIdx * 0.09 : 0.16;
+          ctx.drawImage(
+            kabutoCanvases.tint,
+            drawX - Math.round(width * stepPct),
+            drawY,
+            drawW,
+            drawH
+          );
+          ctx.restore();
+        });
+        if (anim === 'DASH') {
+          const lineShift = (f % 2) * 3;
+          ctx.fillStyle = '#38BDF8';
+          ctx.fillRect(Math.max(0, drawX - 10), drawY + Math.round(drawH * 0.28) + lineShift, Math.round(width * 0.38), Math.max(1, Math.round(px * 0.5)));
+          ctx.fillStyle = '#E0F2FE';
+          ctx.fillRect(Math.max(0, drawX - 14), drawY + Math.round(drawH * 0.56) - lineShift, Math.round(width * 0.44), Math.max(1, Math.round(px * 0.5)));
+        }
+      }
+
+      // Layer 1: Kabuto Character (Masked Form on Cast Off frame 0 -> Rider Form thereafter)
+      const src = isDamageFlash ? kabutoCanvases.flash : kabutoCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Layer 4: Cast Off — bulky dark metallic gray armor plates separating outward from Masked Form
+      if (isCastOffSkill && (f === 1 || f === 2)) {
+        const spread = f === 1 ? 1 : 1.7;
+        const cx = drawX + Math.round(drawW / 2);
+        const cy = drawY + Math.round(drawH * 0.46);
+        const pScale = Math.max(1, Math.round(unitScale * 1.15));
+        const plateDefs: Array<{ key: keyof typeof KABUTO_CAST_OFF_PLATES; dx: number; dy: number }> = [
+          { key: 'SHOULDER_L', dx: -Math.round(drawW * 0.42 * spread), dy: -Math.round(drawH * 0.14 * spread) },
+          { key: 'SHOULDER_L', dx: Math.round(drawW * 0.34 * spread), dy: -Math.round(drawH * 0.12 * spread) },
+          { key: 'CHEST_L', dx: -Math.round(drawW * 0.36 * spread), dy: Math.round(drawH * 0.08 * spread) },
+          { key: 'HELMET_VISOR', dx: Math.round(drawW * 0.12 * spread), dy: -Math.round(drawH * 0.42 * spread) },
+          { key: 'GAUNTLET', dx: Math.round(drawW * 0.44 * spread), dy: Math.round(drawH * 0.12 * spread) },
+        ];
+        ctx.save();
+        ctx.globalAlpha = f === 1 ? 0.96 : 0.55;
+        plateDefs.forEach((pd) => {
+          const pc = getKabutoPlateCanvas(pd.key);
+          if (!pc) return;
+          ctx.drawImage(pc, cx + pd.dx, cy + pd.dy, pc.width * pScale, pc.height * pScale);
+        });
+        ctx.restore();
+        if (f === 1) {
+          // Crisp cyan-white separation ring pulse (no giant explosion)
+          ctx.strokeStyle = '#38BDF8';
+          ctx.lineWidth = Math.max(1, Math.round(px * 0.5));
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, Math.round(drawW * 0.62), Math.round(drawH * 0.22), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Layer 2 & 3: Subtle blue helmet/eye glint on IDLE & Zecter energy accent on PREP_123
+      if (!isDamageFlash && anim === 'IDLE' && (f === 1 || f === 2)) {
+        const glintX = drawX + Math.round(drawW * 0.56);
+        const glintY = drawY + Math.round(drawH * 0.25);
+        ctx.fillStyle = '#E0F2FE';
+        ctx.fillRect(glintX, glintY, Math.max(1, Math.round(px * 0.6)), Math.max(1, Math.round(px * 0.6)));
+      }
+      if (!isDamageFlash && isCastOffSkill && f === 3) {
+        const bx = drawX + Math.round(drawW * 0.48);
+        const by = drawY + Math.round(drawH * 0.62);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(bx - 2, by - 1, Math.max(4, px * 1.4), Math.max(2, px * 0.8));
+      }
+
+      // Layer 7: Controlled electric blue-white Rider Kick accent strictly on FINISHER
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(drawX + Math.round(drawW * 0.72), drawY + Math.round(drawH * 0.58), Math.max(3, px * 1.2), Math.max(3, px));
+        ctx.fillStyle = '#E0F2FE';
+        ctx.fillRect(drawX + Math.round(drawW * 0.8), drawY + Math.round(drawH * 0.6), Math.max(2, px * 0.8), Math.max(2, px * 0.7));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-DENO: Series-Accurate Kamen Rider Den-O Sword Form (PR-014)
+  // Matches Ex-Aid (PR-020) exact 64px pixel grid scale, outlines & timing
+  // Leaves Ex-Aid and Den-O Liner Form (FINAL) untouched
+  // =========================================================================
+  if (char.id === 'PR-014' && formMode !== 'FINAL') {
+    const pose: DenOAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DODGE'
+            : anim === 'ATTACK' || anim === 'SLASH'
+              ? 'ATTACK'
+              : anim === 'SKILL'
+                ? f < 2
+                  ? 'PASS_SCAN'
+                  : 'PREP'
+                : anim === 'FINISHER'
+                  ? 'FINISHER'
+                  : 'HURT';
+    const denOCanvases = getDenOAnimCanvases(pose);
+    if (denOCanvases) {
+      // Exact Ex-Aid uniform scale standard (64px grid height)
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(denOCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(denOCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 2))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((denOCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Crisp Ex-Aid-standard ground shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.74, Math.max(drawW * 0.62, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Dash afterimage ghost (matching Ex-Aid timing & opacity)
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(denOCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Red-Orange Den-O aura accents strictly on SKILL (Full Charge) / FINISHER / VICTORY
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(Math.round(width * 0.2), groundY - 3, Math.round(width * 0.6), 2);
+        ctx.fillStyle = '#FB923C';
+        ctx.fillRect(drawX - 2, Math.round(drawY + drawH * 0.24 - shift * 2), 2, Math.round(drawH * 0.38));
+      }
+
+      const src = isDamageFlash ? denOCanvases.flash : denOCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Subtle orange-red compound-eye glint on IDLE
+      if (!isDamageFlash && anim === 'IDLE' && (f === 1 || f === 2)) {
+        const glintX = drawX + Math.round(drawW * 0.52);
+        const glintY = drawY + Math.round(drawH * 0.23);
+        ctx.fillStyle = '#FED7AA';
+        ctx.fillRect(glintX, glintY, Math.max(1, Math.round(px * 0.5)), Math.max(1, Math.round(px * 0.5)));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-KIVA: Series-Accurate Kamen Rider Kiva Form (PR-007)
+  // Matches Ex-Aid (PR-020) exact 64px pixel grid scale, outlines & timing
+  // Leaves Ex-Aid, Dark Kiva enemy, and Emperor Form (FINAL) untouched
+  // =========================================================================
+  if (char.id === 'PR-007' && formMode !== 'FINAL') {
+    const isWakeUpSkill = mode === 'BATTLE' && anim === 'SKILL';
+    const pose: KivaAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DODGE'
+            : anim === 'ATTACK' || anim === 'SLASH'
+              ? 'CLAW'
+              : anim === 'SKILL'
+                ? f < 2
+                  ? 'WAKE_UP'
+                  : 'UNSEAL'
+                : anim === 'FINISHER'
+                  ? 'FINISHER'
+                  : 'HURT';
+    const kivaCanvases = getKivaAnimCanvases(pose);
+    if (kivaCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(kivaCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(kivaCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(px * 2))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((kivaCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground contact shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+      const shadowW = Math.round(Math.min(width * 0.74, Math.max(drawW * 0.62, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Dark crimson/black afterimage on RUN / DASH
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'RUN')) {
+        ctx.save();
+        ctx.globalAlpha = anim === 'DASH' ? 0.34 : 0.16;
+        ctx.drawImage(
+          kivaCanvases.tint,
+          drawX - Math.round(width * (anim === 'DASH' ? 0.14 : 0.08)),
+          drawY,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      }
+
+      // Layer 1: Kiva Character (Catena chains & Hell's Gate armor on right leg intact)
+      const src = isDamageFlash ? kivaCanvases.flash : kivaCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Layer 2: Separating Catena chains during SKILL (Wake Up -> Hell's Gate unlock)
+      if (isWakeUpSkill && f >= 2) {
+        const chain = getKivaChainCanvas();
+        if (chain) {
+          const pScale = Math.max(1, Math.round(unitScale * 1.05));
+          const spread = f === 2 ? 1 : 1.55;
+          const cx = drawX + Math.round(drawW * 0.42);
+          const cy = drawY + Math.round(drawH * 0.68);
+          ctx.save();
+          ctx.globalAlpha = f === 2 ? 0.95 : 0.55;
+          ctx.drawImage(chain, cx - Math.round(14 * spread), cy - Math.round(4 * spread), chain.width * pScale, chain.height * pScale);
+          ctx.drawImage(chain, cx + Math.round(10 * spread), cy + Math.round(4 * spread), chain.width * pScale, chain.height * pScale);
+          ctx.restore();
+        }
+        // Subtle crimson Wake Up glow strictly on Hell's Gate right leg
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(drawX + Math.round(drawW * 0.2), drawY + Math.round(drawH * 0.72), Math.max(3, px * 1.1), Math.max(4, px * 1.4));
+      }
+
+      // Subtle golden-yellow compound-eye reflection glint on IDLE
+      if (!isDamageFlash && anim === 'IDLE' && (f === 1 || f === 2)) {
+        const glintX = drawX + Math.round(drawW * 0.56);
+        const glintY = drawY + Math.round(drawH * 0.24);
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(glintX, glintY, Math.max(1, Math.round(px * 0.5)), Math.max(1, Math.round(px * 0.5)));
       }
       return;
     }
