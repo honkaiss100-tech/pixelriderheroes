@@ -13,6 +13,8 @@ import { getInfiniteStageBackdropUrl } from './infinityStageBackdrop';
 import { sanitizeTeamMutualExclusion } from './mutekiUnlock';
 import { DEFAULT_SOUND_SETTINGS, normalizeSoundSettings } from './soundFx';
 import { createInitialPatrolState, normalizePatrolState } from './patrolFarming';
+import { STORY_MAX_STAMINA, computeStoryStamina } from '../data/storyData';
+import { createInitialMissionsState, getDayKey, normalizeMissionsState } from './missionsLogic';
 import {
   BaseProgressState,
   CharacterDefinition,
@@ -347,6 +349,18 @@ export function createInitialSaveState(): PlayerSaveState {
       chessPoints: 0,
       threeStarMerges: 0,
     },
+    storyMode: {
+      stamina: STORY_MAX_STAMINA,
+      maxStamina: STORY_MAX_STAMINA,
+      lastStaminaRegenAt: now,
+      stageStars: {},
+      claimedChests: [],
+      selectedEpisodeId: 'ep-1',
+      selectedDifficulty: 'NORMAL',
+      dailyRefillsUsed: 0,
+      lastRefillDate: getDayKey(new Date(now)),
+    },
+    missions: createInitialMissionsState(new Date(now)),
   };
 }
 
@@ -508,6 +522,32 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         ...initial.riderChess!,
         ...(parsed.riderChess || {}),
       },
+      storyMode: (() => {
+        const raw = parsed.storyMode;
+        const maxS = raw?.maxStamina || STORY_MAX_STAMINA;
+        const reg = computeStoryStamina(
+          typeof raw?.stamina === 'number' ? raw.stamina : maxS,
+          maxS,
+          typeof raw?.lastStaminaRegenAt === 'number' ? raw.lastStaminaRegenAt : Date.now()
+        );
+        return {
+          ...initial.storyMode!,
+          ...(raw || {}),
+          stamina: reg.stamina,
+          maxStamina: maxS,
+          lastStaminaRegenAt: reg.lastStaminaRegenAt,
+          stageStars: raw?.stageStars && typeof raw.stageStars === 'object' ? raw.stageStars : {},
+          claimedChests: Array.isArray(raw?.claimedChests) ? raw.claimedChests : [],
+          selectedEpisodeId: raw?.selectedEpisodeId || 'ep-1',
+          selectedDifficulty:
+            raw?.selectedDifficulty === 'HARD' || raw?.selectedDifficulty === 'DARK'
+              ? raw.selectedDifficulty
+              : 'NORMAL',
+          dailyRefillsUsed: typeof raw?.dailyRefillsUsed === 'number' ? raw.dailyRefillsUsed : 0,
+          lastRefillDate: raw?.lastRefillDate || getDayKey(),
+        };
+      })(),
+      missions: normalizeMissionsState(parsed.missions),
       profile: {
         avatarCharId:
           parsed.profile?.avatarCharId && CHARACTER_MAP[parsed.profile.avatarCharId]
@@ -992,11 +1032,12 @@ export function buildInfiniteStage(floor: number): StageDefinition {
   const safeFloor = Math.max(1, Math.floor(floor));
   const base = STAGES[(safeFloor - 1) % STAGES.length];
   const extraSteps = Math.max(0, safeFloor - STAGES.length);
-  const hpMult = extraSteps === 0 ? 1 : 1 + extraSteps * 0.16 + Math.pow(extraSteps, 1.25) * 0.045;
-  const atkMult = extraSteps === 0 ? 1 : 1 + extraSteps * 0.1 + Math.pow(extraSteps, 1.15) * 0.025;
-  const defMult = extraSteps === 0 ? 1 : 1 + extraSteps * 0.08;
-  const recMult = extraSteps === 0 ? 1 : 1 + extraSteps * 0.16 + Math.pow(extraSteps, 1.2) * 0.04;
-  const rewardScale = extraSteps === 0 ? 1 : 1 + extraSteps * 0.2;
+  const earlyRamp = 1 + (safeFloor - 1) * 0.085;
+  const hpMult = earlyRamp * (extraSteps === 0 ? 1 : 1 + extraSteps * 0.22 + Math.pow(extraSteps, 1.32) * 0.065);
+  const atkMult = earlyRamp * (extraSteps === 0 ? 0.96 : 1 + extraSteps * 0.145 + Math.pow(extraSteps, 1.2) * 0.036);
+  const defMult = earlyRamp * (extraSteps === 0 ? 0.94 : 1 + extraSteps * 0.12);
+  const recMult = (1 + (safeFloor - 1) * 0.11) * (extraSteps === 0 ? 1 : 1 + extraSteps * 0.22 + Math.pow(extraSteps, 1.26) * 0.055);
+  const rewardScale = 0.85 + (safeFloor - 1) * 0.06 + extraSteps * 0.18;
   const isBossFloor = safeFloor % 3 === 0 || base.isBossStage;
   const cleanTitle = base.name.replace(/^\d+-\d+\s*·\s*/, '');
 
@@ -1015,11 +1056,11 @@ export function buildInfiniteStage(floor: number): StageDefinition {
       spriteId: bossOverride ? bossOverride.spriteId : e.spriteId,
       element: bossOverride ? bossOverride.element : e.element,
       skillName: bossOverride ? bossOverride.skillName : e.skillName,
-      level: e.level + extraSteps * 2,
-      hp: Math.round(e.hp * hpMult * (bossOverride && !e.isBoss ? 1.28 : 1)),
-      atk: Math.round(e.atk * atkMult),
-      def: Math.round(e.def * defMult),
-      spd: Math.min(240, Math.round(e.spd * (1 + extraSteps * 0.03))),
+      level: e.level + Math.floor(safeFloor * 0.75) + extraSteps * 2,
+      hp: Math.round(e.hp * hpMult * (bossOverride && !e.isBoss ? 1.42 : isBossFloor && isLast ? 1.2 : 1)),
+      atk: Math.round(e.atk * atkMult * (isBossFloor && isLast ? 1.15 : 1)),
+      def: Math.round(e.def * defMult * (isBossFloor && isLast ? 1.12 : 1)),
+      spd: Math.min(250, Math.round(e.spd * (1 + Math.min(0.45, safeFloor * 0.014) + extraSteps * 0.03))),
     };
   });
 
@@ -1037,7 +1078,7 @@ export function buildInfiniteStage(floor: number): StageDefinition {
     rewards: {
       exp: Math.round(base.rewards.exp * rewardScale),
       gold: Math.round(base.rewards.gold * rewardScale),
-      gems: Math.round(base.rewards.gems * (1 + extraSteps * 0.1)),
+      gems: Math.round(Math.max(15, base.rewards.gems * 0.55) * (1 + extraSteps * 0.1)),
       dropChance: 0, // Infinite Mode never drops Relics
     },
   };

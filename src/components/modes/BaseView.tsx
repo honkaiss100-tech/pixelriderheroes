@@ -11,6 +11,7 @@ import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
 import { BaseBuildingId, PlayerSaveState, Rarity, ResearchTechId } from '../../types/game';
 import { calculateBaseOfflineProduction, createEquipmentByRarity } from '../../utils/gameLogic';
 import { soundFx } from '../../utils/soundFx';
+import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { ItemAmount, ItemIcon } from '../ItemIcon';
 
 interface BaseViewProps {
@@ -58,6 +59,7 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
           ...prev.base,
           lastCollectAt: Date.now(),
         },
+        missions: incrementMissionProgress(prev, { base_actions: 1 }),
       };
     });
     showNotice(
@@ -81,6 +83,7 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
           [bId]: (prev.base.buildings[bId] || 1) + 1,
         },
       },
+      missions: incrementMissionProgress(prev, { base_actions: 1 }),
     }));
     showNotice(`อัปเกรดอาคารเป็น Lv.${curLvl + 1} สำเร็จ!`);
   };
@@ -98,6 +101,7 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
           [techId]: (prev.base.research[techId] || 0) + 1,
         },
       },
+      missions: incrementMissionProgress(prev, { base_actions: 1 }),
     }));
     showNotice('วิจัยบัฟถาวรสำเร็จ! ค่าพลัง Rider ทั้งทีมเพิ่มขึ้น');
   };
@@ -188,6 +192,7 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
         ...prev.base,
         dispatches: prev.base.dispatches.filter((d) => d.uid !== uid),
       },
+      missions: incrementMissionProgress(prev, { base_actions: 1 }),
     }));
     const statText = relicDrop?.mainStat
       ? ` [${RELIC_STAT_LABELS[relicDrop.mainStat.key].label} ${formatRelicStatValue(relicDrop.mainStat)}]`

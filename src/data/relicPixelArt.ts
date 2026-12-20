@@ -47,6 +47,18 @@ import wHeadImg from '../assets/relics/w_head.png';
 import wArmorImg from '../assets/relics/w_armor.png';
 import wGlovesImg from '../assets/relics/w_gloves.png';
 import wBootsImg from '../assets/relics/w_boots.png';
+import fourzeHeadImg from '../assets/relics/fourze_head.png';
+import fourzeArmorImg from '../assets/relics/fourze_armor.png';
+import fourzeGlovesImg from '../assets/relics/fourze_gloves.png';
+import fourzeBootsImg from '../assets/relics/fourze_boots.png';
+import wizardHeadImg from '../assets/relics/wizard_head.png';
+import wizardArmorImg from '../assets/relics/wizard_armor.png';
+import wizardGlovesImg from '../assets/relics/wizard_gloves.png';
+import wizardBootsImg from '../assets/relics/wizard_boots.png';
+import gaimHeadImg from '../assets/relics/gaim_head.png';
+import gaimArmorImg from '../assets/relics/gaim_armor.png';
+import gaimGlovesImg from '../assets/relics/gaim_gloves.png';
+import gaimBootsImg from '../assets/relics/gaim_boots.png';
 
 const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, string>>> = {
   'kuuga-arcle': {
@@ -120,6 +132,24 @@ const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, st
     armor: oooArmorImg,
     weapon: oooGlovesImg,
     relic: oooBootsImg,
+  },
+  'fourze-barizun': {
+    helm: fourzeHeadImg,
+    armor: fourzeArmorImg,
+    weapon: fourzeGlovesImg,
+    relic: fourzeBootsImg,
+  },
+  'wizard-swordgun': {
+    helm: wizardHeadImg,
+    armor: wizardArmorImg,
+    weapon: wizardGlovesImg,
+    relic: wizardBootsImg,
+  },
+  'gaim-musou': {
+    helm: gaimHeadImg,
+    armor: gaimArmorImg,
+    weapon: gaimGlovesImg,
+    relic: gaimBootsImg,
   },
 };
 

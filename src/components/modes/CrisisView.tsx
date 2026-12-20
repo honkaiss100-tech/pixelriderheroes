@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, CheckCircle2, Flame, Hammer, Repeat, ShieldAlert, Swords, Zap } from 'lucide-react';
+import { CheckCircle2, Flame, Hammer, Repeat, ShieldAlert, Swords, Zap } from 'lucide-react';
 import { CRISIS_MISSIONS, DIFFICULTY_META } from '../../data/modesData';
 import { formatRelicStatValue, RELIC_STAT_LABELS } from '../../data/relics';
 import {
@@ -10,6 +10,7 @@ import {
   Rarity,
 } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
+import { getDayKey, incrementMissionProgress } from '../../utils/missionsLogic';
 import { soundFx } from '../../utils/soundFx';
 import { ItemAmount, ItemIcon } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
@@ -23,7 +24,6 @@ interface CrisisViewProps {
 
 const CATEGORIES: Array<{ id: 'ALL' | CrisisCategory; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'ALL', label: 'ทั้งหมด', icon: Swords },
-  { id: 'STORY', label: 'Story เนื้อเรื่อง', icon: BookOpen },
   { id: 'TRAINING', label: 'Training ฝึกฝน', icon: Zap },
   { id: 'MATERIAL', label: 'Material วัตถุดิบ', icon: Hammer },
   { id: 'EQUIPMENT', label: 'Equipment อุปกรณ์', icon: Flame },
@@ -46,7 +46,11 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
 
   const missions = catFilter === 'ALL' ? CRISIS_MISSIONS : CRISIS_MISSIONS.filter((m) => m.category === catFilter);
 
-  const grantMissionRewards = (mission: CrisisMissionDefinition, mult: number, tier: DifficultyTier) => {
+  const todayKey = getDayKey();
+  const autoFarmUsedToday = save.crisis.autoFarmDate === todayKey ? save.crisis.autoFarmUsedToday || 0 : 0;
+  const DAILY_AUTO_FARM_LIMIT = 3;
+
+  const grantMissionRewards = (mission: CrisisMissionDefinition, mult: number, tier: DifficultyTier, isAutoFarm = false) => {
     const r = mission.rewards;
     const goldGain = Math.round(r.gold * mult);
     const expGain = Math.round(r.exp * mult);
@@ -97,7 +101,12 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
             ...prev.crisis.cleared,
             [mission.id]: nextCleared,
           },
+          autoFarmDate: getDayKey(),
+          autoFarmUsedToday:
+            (prev.crisis.autoFarmDate === getDayKey() ? prev.crisis.autoFarmUsedToday || 0 : 0) +
+            (isAutoFarm ? 1 : 0),
         },
+        missions: incrementMissionProgress(prev, { crisis_clears: isAutoFarm ? 2 : 1 }),
       };
     });
 
@@ -121,8 +130,8 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
     const scaledEnemies = mission.enemies.map((e) => ({
       ...e,
       hp: Math.round(e.hp * diffMeta.statMult),
-      atk: Math.round(e.atk * (1 + (diffMeta.statMult - 1) * 0.72)),
-      def: Math.round(e.def * (1 + (diffMeta.statMult - 1) * 0.65)),
+      atk: Math.round(e.atk * (1 + (diffMeta.statMult - 1) * 0.85)),
+      def: Math.round(e.def * (1 + (diffMeta.statMult - 1) * 0.78)),
     }));
 
     onLaunchBattle({
@@ -132,7 +141,7 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
       backgroundImage: mission.backgroundImage,
       enemies: scaledEnemies,
       startEnergyBonus: mission.category === 'SKILL_TRIAL' ? 30 : 0,
-      heroAtkModPct: mission.id === 'crisis-story-2' ? 10 : 0,
+      heroAtkModPct: 0,
       onCancel: () => {},
       onFinish: ({ outcome }) => {
         if (outcome === 'VICTORY') {
@@ -143,8 +152,13 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
   };
 
   const handleRepeatFarm = (mission: CrisisMissionDefinition) => {
+    if (autoFarmUsedToday >= DAILY_AUTO_FARM_LIMIT) {
+      setNotice(`ใช้สิทธิ์ Auto Farm ×3 ครบ ${DAILY_AUTO_FARM_LIMIT}/${DAILY_AUTO_FARM_LIMIT} ครั้งของวันนี้แล้ว — สามารถกดเข้าต่อสู้เองได้ไม่จำกัด!`);
+      window.setTimeout(() => setNotice(null), 3200);
+      return;
+    }
     soundFx.buff();
-    grantMissionRewards(mission, diffMeta.rewardMult * 3, difficulty);
+    grantMissionRewards(mission, diffMeta.rewardMult * 2.2, difficulty, true);
   };
 
   return (
@@ -152,7 +166,7 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
       <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
           <div className="text-[11px] font-mono text-orange-300/90">
-            01 · ภารกิจเนื้อเรื่องและฟาร์มวัสดุ
+            02 · ภารกิจฟาร์มวัสดุและอุปกรณ์
           </div>
           <h2
             className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
@@ -287,10 +301,17 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
                 {isCleared && (
                   <button
                     onClick={() => handleRepeatFarm(m)}
-                    className="min-h-[40px] px-3 bg-[#16213B] hover:bg-[#1E2C4E] border border-cyan-400/40 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    disabled={autoFarmUsedToday >= DAILY_AUTO_FARM_LIMIT}
+                    className={`min-h-[40px] px-3 border text-xs font-bold inline-flex items-center gap-1.5 ${
+                      autoFarmUsedToday >= DAILY_AUTO_FARM_LIMIT
+                        ? 'bg-[#121622] border-white/10 text-slate-500 cursor-not-allowed'
+                        : 'bg-[#16213B] hover:bg-[#1E2C4E] border-cyan-400/40 text-cyan-200 cursor-pointer'
+                    }`}
                   >
                     <Repeat className="w-3.5 h-3.5" />
-                    <span>Auto Farm ×3</span>
+                    <span>
+                      Auto Farm ({Math.max(0, DAILY_AUTO_FARM_LIMIT - autoFarmUsedToday)}/{DAILY_AUTO_FARM_LIMIT})
+                    </span>
                   </button>
                 )}
               </div>

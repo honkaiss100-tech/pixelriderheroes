@@ -4,6 +4,7 @@ import { CHESS_COMPLETED_ITEMS, CHESS_TRAITS, CHESS_UNITS } from '../../data/rid
 import { STAGE_BACKGROUNDS } from '../../data/stageBackgrounds';
 import { PlayerSaveState } from '../../types/game';
 import { MUTEKI_ASSETS } from '../../utils/mutekiUnlock';
+import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { normalizeSoundSettings, soundFx } from '../../utils/soundFx';
 import { ItemIcon } from '../ItemIcon';
 import { ChessItemPixelIcon, ChessTraitPixelIcon } from './ChessPixelIcons';
@@ -69,6 +70,7 @@ export const RiderChessView: React.FC<RiderChessViewProps> = ({ save, onUpdateSa
           chessPoints: cur.chessPoints + res.rewards.chessPoints,
           threeStarMerges: cur.threeStarMerges + res.threeStarCount,
         },
+        missions: incrementMissionProgress(prev, { chess_matches: 1 }),
       };
     });
   };

@@ -81,10 +81,10 @@ export const DIMENSION_BLESSINGS: DimensionBlessing[] = [
 ];
 
 export const DIMENSION_DIFFICULTIES = [
-  { level: 1, label: 'World I · Divergent', recPower: 1800, mult: 1.0, coinReward: 120 },
-  { level: 2, label: 'World II · Astral', recPower: 4500, mult: 1.8, coinReward: 220 },
-  { level: 3, label: 'World III · Abyssal', recPower: 8500, mult: 2.8, coinReward: 360 },
-  { level: 4, label: 'World IV · Torture', recPower: 14000, mult: 4.2, coinReward: 550 },
+  { level: 1, label: 'World I · Divergent', recPower: 2600, mult: 1.25, coinReward: 150 },
+  { level: 2, label: 'World II · Astral', recPower: 6800, mult: 2.25, coinReward: 280 },
+  { level: 3, label: 'World III · Abyssal', recPower: 13500, mult: 3.6, coinReward: 460 },
+  { level: 4, label: 'World IV · Torture', recPower: 22500, mult: 5.4, coinReward: 720 },
 ];
 
 export function generateDimensionMap(difficulty: number): DimensionMapNode[] {
@@ -277,91 +277,6 @@ export const DIMENSION_WEEKLY_RIVALS = [
 
 export const CRISIS_MISSIONS: CrisisMissionDefinition[] = [
   {
-    id: 'crisis-story-1',
-    category: 'STORY',
-    code: 'ST-01',
-    name: 'Awakening at Kurogatake Ruins',
-    description: 'ด่านเนื้อเรื่องบทที่ 1 — สกัดกั้นกองลาดตระเวนเงา ณ โบราณสถานคุโรกาทาเกะ (Kuuga)',
-    backgroundImage: STAGE_BACKGROUNDS.kuugaRuins,
-    recommendedPower: 1400,
-    enemies: [
-      {
-        id: 'cr-st1-a',
-        name: 'Shocker Combatman',
-        isBoss: false,
-        spriteId: 'shocker-combatman',
-        level: 4,
-        element: 'Shadow',
-        hp: 820,
-        atk: 95,
-        def: 38,
-        spd: 96,
-        skillName: 'Shocker Ambush',
-        skillMultiplier: 1.35,
-        palette: { body: '#312E81', dark: '#090A0F', accent: '#A855F7', eye: '#FDE047' },
-      },
-      {
-        id: 'cr-st1-b',
-        name: 'Gurongi Monster',
-        isBoss: false,
-        spriteId: 'gurongi-monster',
-        level: 4,
-        element: 'Earth',
-        hp: 760,
-        atk: 88,
-        def: 42,
-        spd: 86,
-        skillName: 'Gegeru Fang',
-        skillMultiplier: 1.3,
-        palette: { body: '#B45309', dark: '#451A03', accent: '#FBBF24', eye: '#EF4444' },
-      },
-    ],
-    rewards: { gold: 700, exp: 420, gems: 80, coreCrystal: 3, skillModule: 2, gearAlloy: 3, equipDropChance: 0.45 },
-  },
-  {
-    id: 'crisis-story-2',
-    category: 'STORY',
-    code: 'ST-02',
-    name: 'Shadow of Evolto · Pandora',
-    description: 'ด่านเนื้อเรื่องบทที่ 2 — เผชิญหน้า Evolto (Cobra Form) ณ หอคอยแพนโดร่า (Build)',
-    backgroundImage: STAGE_BACKGROUNDS.buildPandora,
-    specialCondition: 'แรงกดดันเนบิวลา: ทีมฮีโร่ ATK +10%',
-    recommendedPower: 4200,
-    enemies: [
-      {
-        id: 'cr-st2-a',
-        name: 'Ghost / Cloak Monster',
-        isBoss: false,
-        spriteId: 'ghost-cloak-monster',
-        level: 10,
-        element: 'Shadow',
-        hp: 1350,
-        atk: 150,
-        def: 62,
-        spd: 112,
-        skillName: 'Phantom Curse',
-        skillMultiplier: 1.5,
-        palette: { body: '#9A3412', dark: '#431407', accent: '#FB923C', eye: '#FEF08A' },
-      },
-      {
-        id: 'cr-st2-boss',
-        name: 'Evolto (Cobra Form)',
-        isBoss: true,
-        spriteId: 'evolto-cobra',
-        level: 12,
-        element: 'Shadow',
-        hp: 3400,
-        atk: 215,
-        def: 95,
-        spd: 118,
-        skillName: 'Evoltic Break',
-        skillMultiplier: 1.75,
-        palette: { body: '#450A0A', dark: '#090A0F', accent: '#D4AF37', eye: '#EF4444' },
-      },
-    ],
-    rewards: { gold: 1350, exp: 800, gems: 120, coreCrystal: 5, skillModule: 4, gearAlloy: 5, equipDropChance: 0.7 },
-  },
-  {
     id: 'crisis-train-1',
     category: 'TRAINING',
     code: 'TR-01',
@@ -521,9 +436,9 @@ export const CRISIS_MISSIONS: CrisisMissionDefinition[] = [
 ];
 
 export const DIFFICULTY_META: Record<DifficultyTier, { label: string; statMult: number; rewardMult: number; badge: string }> = {
-  NORMAL: { label: 'Normal', statMult: 1.0, rewardMult: 1.0, badge: 'text-emerald-300 border-emerald-500/60 bg-emerald-950/50' },
-  HARD: { label: 'Hard', statMult: 1.65, rewardMult: 1.75, badge: 'text-amber-300 border-amber-500/60 bg-amber-950/50' },
-  EXTREME: { label: 'Extreme', statMult: 2.55, rewardMult: 2.75, badge: 'text-rose-300 border-rose-500/60 bg-rose-950/50' },
+  NORMAL: { label: 'Normal', statMult: 1.15, rewardMult: 1.0, badge: 'text-emerald-300 border-emerald-500/60 bg-emerald-950/50' },
+  HARD: { label: 'Hard', statMult: 2.1, rewardMult: 1.85, badge: 'text-amber-300 border-amber-500/60 bg-amber-950/50' },
+  EXTREME: { label: 'Extreme', statMult: 3.45, rewardMult: 2.95, badge: 'text-rose-300 border-rose-500/60 bg-rose-950/50' },
 };
 
 export const RAID_BOSSES: RaidBossDefinition[] = [
@@ -537,13 +452,13 @@ export const RAID_BOSSES: RaidBossDefinition[] = [
     mechanicDesc: 'บอสมี DEF สูงในช่วงเปิดฉาก และเปิดจุดอ่อนทุกๆ 3 เทิร์น เหมาะกับทีม Burst / Ultimate',
     backgroundImage: STAGE_BACKGROUNDS.buildPandora,
     element: 'Shadow',
-    baseHp: 8500,
-    baseAtk: 195,
-    baseDef: 90,
-    baseSpd: 116,
+    baseHp: 14000,
+    baseAtk: 245,
+    baseDef: 118,
+    baseSpd: 120,
     skillName: 'Cobra Evoltic Break',
-    skillMultiplier: 1.75,
-    recommendedPower: 3800,
+    skillMultiplier: 1.85,
+    recommendedPower: 5800,
   },
   {
     id: 'raid-weekly',
@@ -555,13 +470,13 @@ export const RAID_BOSSES: RaidBossDefinition[] = [
     mechanicDesc: 'ข้อมูลมืดคำนวณจุดอ่อนและเร่งพลังโจมตีหมู่ใส่นักรบทั้งทีมอย่างรุนแรง',
     backgroundImage: STAGE_BACKGROUNDS.zeroOneArk,
     element: 'Shadow',
-    baseHp: 14500,
-    baseAtk: 245,
-    baseDef: 115,
-    baseSpd: 124,
+    baseHp: 26000,
+    baseAtk: 310,
+    baseDef: 148,
+    baseSpd: 128,
     skillName: 'All Extinction',
-    skillMultiplier: 1.9,
-    recommendedPower: 7500,
+    skillMultiplier: 2.0,
+    recommendedPower: 11500,
   },
   {
     id: 'raid-season',
@@ -573,13 +488,13 @@ export const RAID_BOSSES: RaidBossDefinition[] = [
     mechanicDesc: 'จอมมารแห่งกาลเวลาเร่งความเร็วและพลังทำลายทุกเทิร์น ทำดาเมจสูงสุดเพื่อชิงอันดับซีซัน',
     backgroundImage: STAGE_BACKGROUNDS.zioClock,
     element: 'Fire',
-    baseHp: 22000,
-    baseAtk: 295,
-    baseDef: 138,
-    baseSpd: 132,
+    baseHp: 42000,
+    baseAtk: 380,
+    baseDef: 178,
+    baseSpd: 138,
     skillName: 'Oma Zi-O Hissatsu Geki',
-    skillMultiplier: 2.05,
-    recommendedPower: 11500,
+    skillMultiplier: 2.15,
+    recommendedPower: 18500,
   },
   {
     id: 'raid-coop',
@@ -591,13 +506,13 @@ export const RAID_BOSSES: RaidBossDefinition[] = [
     mechanicDesc: 'ร่วมมือกันลดพลังชีวิตบอสโลก (1,000,000 HP) เพื่อปลดล็อกรางวัล Milestone ทั้งเซิร์ฟเวอร์',
     backgroundImage: STAGE_BACKGROUNDS.geatsDgp,
     element: 'Shadow',
-    baseHp: 30000,
-    baseAtk: 260,
-    baseDef: 120,
-    baseSpd: 126,
+    baseHp: 52000,
+    baseAtk: 330,
+    baseDef: 155,
+    baseSpd: 132,
     skillName: 'Planetary Devour',
-    skillMultiplier: 1.95,
-    recommendedPower: 6500,
+    skillMultiplier: 2.05,
+    recommendedPower: 10500,
   },
 ];
 
@@ -635,7 +550,7 @@ export function getTowerFloorInfo(floor: number): TowerFloorInfo {
   const f = Math.max(1, Math.min(100, floor));
   const zone = Math.ceil(f / 10);
   const isBossFloor = f % 10 === 0;
-  const scale = 0.75 + f * 0.11 + Math.pow(f / 20, 1.55);
+  const scale = 0.95 + f * 0.165 + Math.pow(f / 16, 1.72);
 
   const normalPool: Array<{ spriteId: EnemyDefinition['spriteId']; name: string; skill: string; element: EnemyDefinition['element'] }> = [
     { spriteId: 'shocker-combatman', name: 'Shocker Combatman', skill: 'Shocker Kick', element: 'Shadow' },
@@ -756,14 +671,14 @@ export function getTowerFloorInfo(floor: number): TowerFloorInfo {
     zone,
     isBossFloor,
     specialCondition,
-    recommendedPower: Math.round(950 + f * 310),
+    recommendedPower: Math.round(1350 + f * 440 + Math.pow(f / 12, 1.5) * 180),
     backgroundImage: bg,
     enemies,
     rewards: {
-      towerMedals: isBossFloor ? 60 + zone * 15 : 15 + Math.floor(f / 5) * 4,
-      gems: isBossFloor ? 180 + zone * 25 : f % 5 === 0 ? 80 : 35,
-      gold: 400 + f * 65,
-      coreCrystal: isBossFloor ? 8 : 2,
+      towerMedals: isBossFloor ? 80 + zone * 20 : 20 + Math.floor(f / 5) * 5,
+      gems: isBossFloor ? 220 + zone * 30 : f % 5 === 0 ? 95 : 40,
+      gold: 550 + f * 85,
+      coreCrystal: isBossFloor ? 10 : 3,
     },
   };
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, BookOpen, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { Backpack, BookOpen, ClipboardCheck, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { isFirestoreOfflineError } from './firebase';
 import { AuthModal } from './components/AuthModal';
@@ -12,6 +12,7 @@ import { InventoryView } from './components/InventoryView';
 import { ItemIcon } from './components/ItemIcon';
 import { LandscapeGuard } from './components/LandscapeGuard';
 import { ModeBattleConfig, ModeBattleModal, RivalRiderEnemy } from './components/ModeBattleModal';
+import { MissionsModal } from './components/MissionsModal';
 import { ModesHubView } from './components/ModesHubView';
 import { MutekiHenshinCutscene } from './components/MutekiHenshinCutscene';
 import { MythicEventView } from './components/MythicEventView';
@@ -68,6 +69,7 @@ import {
   persistSaveState,
   rollGachaPull,
 } from './utils/gameLogic';
+import { getTotalClaimableMissionsCount, incrementMissionProgress } from './utils/missionsLogic';
 import {
   advancePatrolProgress,
   CAPSULE_EXCHANGE_AMOUNT,
@@ -239,6 +241,7 @@ export default function App() {
   );
   const [activeModeBattle, setActiveModeBattle] = useState<ModeBattleConfig | null>(null);
   const [showMoreModal, setShowMoreModal] = useState(false);
+  const [showMissionsModal, setShowMissionsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showMythicEventModal, setShowMythicEventModal] = useState(false);
   const [showRedeemModal, setShowRedeemModal] = useState(false);
@@ -265,6 +268,10 @@ export default function App() {
   const transitionSeqRef = React.useRef(0);
   const transitionActiveRef = React.useRef(false);
   const transitionMidpointActionRef = React.useRef<(() => void) | null>(null);
+  const [idleStageTransition, setIdleStageTransition] = useState<SceneTransitionConfig | null>(null);
+  const idleTransitionSeqRef = React.useRef(0);
+  const idleTransitionMidpointActionRef = React.useRef<(() => void) | null>(null);
+  const isOverlayOpenRef = React.useRef(false);
   const latestSaveRef = React.useRef(save);
   const latestStorageKeyRef = React.useRef(activeStorageKey);
   const saveDirtyRef = React.useRef(false);
@@ -314,12 +321,31 @@ export default function App() {
 
   const handleTransitionToStage = React.useCallback(
     (subtitle: string, applyStage: () => void) => {
-      triggerSceneTransition(
-        { subtitle, durationMs: 2550, variant: 'STAGE', showReadyBanner: true },
-        applyStage
-      );
+      if (getCurrentGraphicsSettings().transitionMode === 'OFF') {
+        applyStage();
+        return;
+      }
+      // If a previous idle stage transition hasn't swapped yet, apply it so no floor advance is lost
+      const pendingAction = idleTransitionMidpointActionRef.current;
+      if (pendingAction) {
+        idleTransitionMidpointActionRef.current = null;
+        pendingAction();
+      }
+      const seq = ++idleTransitionSeqRef.current;
+      idleTransitionMidpointActionRef.current = applyStage;
+      if (!isOverlayOpenRef.current) {
+        soundFx.transitionCue();
+      }
+      setIdleStageTransition({
+        id: seq,
+        title: 'LOADING...',
+        subtitle,
+        durationMs: 2550,
+        variant: 'STAGE',
+        showReadyBanner: true,
+      });
     },
-    [triggerSceneTransition]
+    []
   );
 
   const effectiveSoundSettings = normalizeSoundSettings(save.soundSettings, save.soundEnabled);
@@ -885,6 +911,7 @@ export default function App() {
           ...prev.heroes,
           [charId]: { ...hero, level: curLvl },
         },
+        missions: incrementMissionProgress(prev, { hero_upgrades: 1 }),
       };
     });
   };
@@ -902,6 +929,7 @@ export default function App() {
           ...prev.heroes,
           [charId]: { ...hero, evolution: hero.evolution + 1 },
         },
+        missions: incrementMissionProgress(prev, { hero_upgrades: 1 }),
       };
     });
   };
@@ -919,6 +947,7 @@ export default function App() {
           ...prev.heroes,
           [charId]: { ...hero, evolution: hero.evolution + 1 },
         },
+        missions: incrementMissionProgress(prev, { hero_upgrades: 1 }),
       };
     });
   };
@@ -936,6 +965,7 @@ export default function App() {
           ...prev.heroes,
           [charId]: { ...hero, skillLevel: hero.skillLevel + 1 },
         },
+        missions: incrementMissionProgress(prev, { hero_upgrades: 1 }),
       };
     });
   };
@@ -953,6 +983,7 @@ export default function App() {
           ...prev.heroes,
           [charId]: { ...hero, skillLevel: hero.skillLevel + 1 },
         },
+        missions: incrementMissionProgress(prev, { hero_upgrades: 1 }),
       };
     });
   };
@@ -973,6 +1004,7 @@ export default function App() {
             awakening: hero.awakening + 1,
           },
         },
+        missions: incrementMissionProgress(prev, { hero_upgrades: 1 }),
       };
     });
   };
@@ -1102,6 +1134,7 @@ export default function App() {
           gearAlloy: prev.materials.gearAlloy - cost.alloy,
         },
         inventory: prev.inventory.map((i) => (i.uid === itemUid ? upgraded : i)),
+        missions: incrementMissionProgress(prev, { relic_upgrades: 1 }),
       };
     });
   };
@@ -1147,6 +1180,7 @@ export default function App() {
           selfModelingResin: curResin - resinCost,
         },
         inventory: [crafted, ...prev.inventory],
+        missions: incrementMissionProgress(prev, { relic_upgrades: 1 }),
       };
     });
 
@@ -1344,6 +1378,7 @@ export default function App() {
         ? prev.clearedStages
         : [...prev.clearedStages, payload.stageId],
       inventory: payload.droppedItem ? [payload.droppedItem, ...prev.inventory] : prev.inventory,
+      missions: incrementMissionProgress(prev, { infinite_wins: 1 }),
     }));
   };
 
@@ -1431,6 +1466,7 @@ export default function App() {
         mythicEvent: nextMythicEvent,
         summonHistory: [...historyEntries, ...prev.summonHistory].slice(0, 80),
         tutorialStep: prev.tutorialStep === 'NEED_SUMMON' ? 'NEED_TEAM' : prev.tutorialStep,
+        missions: incrementMissionProgress(prev, { summon_pulls: count }),
       };
     });
 
@@ -1541,6 +1577,7 @@ export default function App() {
 
   const unlockedModesCount = MODE_UNLOCKS.filter((m) => commanderLevel >= m.requiredLevel).length;
   const totalModesCount = MODE_UNLOCKS.length;
+  const claimableMissionsCount = getTotalClaimableMissionsCount(save);
   const infiniteBossIn = save.infiniteFloor % 3 === 0 ? 0 : 3 - (save.infiniteFloor % 3);
   const isSpaceOpen = activePanel !== 'BATTLE' || showMythicEventModal;
   const isInfinitePanelVisible =
@@ -1654,9 +1691,10 @@ export default function App() {
     });
   };
 
-  const isOverlayOpen =
+  const isMenuOverlayOpen =
     activePanel !== 'BATTLE' ||
     showMoreModal ||
+    showMissionsModal ||
     showSettingsModal ||
     showMythicEventModal ||
     showRedeemModal ||
@@ -1669,6 +1707,8 @@ export default function App() {
     activeModeBattle !== null ||
     isModeAlertOpen ||
     sceneTransition !== null;
+  const isBattleSuspended = activeModeBattle !== null || showMutekiHenshin;
+  isOverlayOpenRef.current = isMenuOverlayOpen;
 
   const openMythicEventSpace = () => {
     if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
@@ -1764,7 +1804,8 @@ export default function App() {
       >
         <BattleView
           save={save}
-          isOverlayOpen={isOverlayOpen}
+          isOverlayOpen={isBattleSuspended}
+          isBackgroundMode={isMenuOverlayOpen}
           onBattleVictory={handleBattleVictory}
           onInfiniteDefeat={handleInfiniteDefeat}
           onGoToTeam={() => handleOpenPanel('TEAM')}
@@ -1798,6 +1839,22 @@ export default function App() {
           }}
         />
       </div>
+
+      {/* Idle Stage Transition Layer: strictly above arena (z-0), behind HUD/dock (z-30), realm panels (z-40), and modals (z-50+) */}
+      <SceneTransition
+        config={idleStageTransition}
+        zIndexClassName="z-[25]"
+        hidden={isSpaceOpen}
+        onMidpoint={() => {
+          const action = idleTransitionMidpointActionRef.current;
+          idleTransitionMidpointActionRef.current = null;
+          if (action) action();
+        }}
+        onComplete={() => {
+          idleTransitionMidpointActionRef.current = null;
+          setIdleStageTransition(null);
+        }}
+      />
 
       {/* SLIM CLEAN TOP HUD BAR */}
       {!isSpaceOpen && (
@@ -1908,6 +1965,28 @@ export default function App() {
           >
             <Trophy className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-300" />
             <span className="battle-hud-label hidden md:inline text-[10.5px] font-bold">RANK</span>
+          </button>
+
+          <button
+            disabled={isRookieTutorialLocked}
+            onClick={() => {
+              if (isRookieTutorialLocked) return;
+              soundFx.tap();
+              setShowMissionsModal(true);
+            }}
+            aria-label="ภารกิจรายวัน สัปดาห์ และเดือน"
+            title="ภารกิจรายวัน / สัปดาห์ / เดือน (Missions)"
+            className={`battle-hud-btn relative h-6 w-6 md:h-8 md:w-auto md:px-2 bg-[#1B1836] text-amber-200 pixel-btn flex items-center justify-center gap-1 shrink-0 ${
+              isRookieTutorialLocked ? 'opacity-35 cursor-not-allowed' : 'hover:bg-[#26224C] cursor-pointer'
+            }`}
+          >
+            <ClipboardCheck className="w-3 h-3 md:w-3.5 md:h-3.5 text-emerald-300" />
+            <span className="battle-hud-label hidden md:inline text-[10.5px] font-bold">QUEST</span>
+            {claimableMissionsCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-mono font-bold flex items-center justify-center border border-black shadow">
+                {claimableMissionsCount}
+              </span>
+            )}
           </button>
         </div>
 
@@ -2435,6 +2514,23 @@ export default function App() {
               </button>
 
               <button
+                onClick={() => {
+                  soundFx.tap();
+                  setShowMoreModal(false);
+                  setShowMissionsModal(true);
+                }}
+                className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#1A2B2A] to-[#1D243B] hover:brightness-110 text-emerald-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ClipboardCheck className="w-4 h-4 text-emerald-300" />
+                  <span>ภารกิจรายวัน / สัปดาห์ / เดือน (Missions)</span>
+                </span>
+                <span className={`font-mono ${claimableMissionsCount > 0 ? 'text-rose-300 font-bold' : 'text-slate-300'}`}>
+                  {claimableMissionsCount > 0 ? `${claimableMissionsCount} READY` : 'QUEST'}
+                </span>
+              </button>
+
+              <button
                 onClick={() => openOnlineLeaderboard('ARENA')}
                 className="compact-modal-btn w-full min-h-[44px] px-4 py-2 bg-[#1D243B] hover:bg-[#27314F] text-amber-200 text-xs font-bold pixel-btn flex items-center justify-between cursor-pointer"
               >
@@ -2714,6 +2810,24 @@ export default function App() {
           }}
         />
       )}
+
+      {/* DAILY / WEEKLY / MONTHLY MISSIONS MODAL */}
+      <MissionsModal
+        open={showMissionsModal}
+        save={save}
+        onUpdateSave={(updater) => setSave((prev) => updater(prev))}
+        onClose={() => setShowMissionsModal(false)}
+        onNavigate={(target) => {
+          if (target === 'BATTLE') {
+            handleOpenPanel('BATTLE');
+          } else if (target === 'SUMMON' || target === 'HEROES' || target === 'INVENTORY') {
+            handleOpenPanel(target);
+          } else {
+            setInitialModeView(target);
+            handleOpenPanel('MODES');
+          }
+        }}
+      />
 
       {/* HYPER MUTEKI HENSHIN TRANSFORMATION & UNLOCK SEQUENCE */}
       {showMutekiHenshin && (

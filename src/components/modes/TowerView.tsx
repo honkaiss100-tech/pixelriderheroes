@@ -10,6 +10,7 @@ import {
 } from '../../services/onlineService';
 import { EquipmentItem, PlayerSaveState, Rarity } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
+import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { soundFx } from '../../utils/soundFx';
 import { ItemAmount, ItemIcon, ItemIconId } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
@@ -121,6 +122,7 @@ export const TowerView: React.FC<TowerViewProps> = ({
               highestFloor: Math.max(prev.tower.highestFloor, f),
               seasonBestFloor: Math.max(prev.tower.seasonBestFloor, f),
             },
+            missions: incrementMissionProgress(prev, { tower_clears: 1 }),
           }));
 
           if (isNewClear && f < 100) {

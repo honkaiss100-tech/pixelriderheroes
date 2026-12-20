@@ -334,7 +334,7 @@ export interface GachaHistoryEntry {
 
 export type TutorialStep = 'NEED_SUMMON' | 'NEED_TEAM' | 'DONE';
 
-export type GameModeId = 'DIMENSION' | 'CRISIS' | 'RAID' | 'TOWER' | 'BASE' | 'ARENA' | 'CHESS';
+export type GameModeId = 'STORY' | 'DIMENSION' | 'CRISIS' | 'RAID' | 'TOWER' | 'BASE' | 'ARENA' | 'CHESS';
 
 export interface RiderChessProgressState {
   matchesPlayed: number;
@@ -411,7 +411,7 @@ export interface DimensionProgressState {
   activeRun: DimensionRunState | null;
 }
 
-export type CrisisCategory = 'STORY' | 'TRAINING' | 'MATERIAL' | 'EQUIPMENT' | 'SKILL_TRIAL';
+export type CrisisCategory = 'TRAINING' | 'MATERIAL' | 'EQUIPMENT' | 'SKILL_TRIAL';
 
 export interface CrisisMissionDefinition {
   id: string;
@@ -436,6 +436,8 @@ export interface CrisisMissionDefinition {
 
 export interface CrisisProgressState {
   cleared: Record<string, DifficultyTier[]>;
+  autoFarmDate?: string;
+  autoFarmUsedToday?: number;
 }
 
 export type RaidScheduleType = 'DAILY' | 'WEEKLY' | 'SEASON' | 'COOP_EVENT';
@@ -598,6 +600,8 @@ export interface PlayerSaveState {
   mythicEvent?: MythicEventProgressState;
   riderChess?: RiderChessProgressState;
   patrol?: PatrolFarmingState;
+  storyMode?: StoryModeProgressState;
+  missions?: MissionsProgressState;
 }
 
 export interface PatrolOfflineReport {
@@ -642,4 +646,154 @@ export interface MythicEventProgressState {
   shopPurchases: Record<string, number>;
   claimedMissions: Record<string, boolean>;
 }
+
+export type StoryDifficulty = 'NORMAL' | 'HARD' | 'DARK';
+
+export interface StoryDialogueLine {
+  speaker: string;
+  role: 'HERO' | 'ALLY' | 'BOSS' | 'NARRATOR';
+  text: string;
+}
+
+export interface StoryStageReward {
+  gold: number;
+  exp: number;
+  gems: number;
+  commanderExp: number;
+  coreCrystal?: number;
+  skillModule?: number;
+  gearAlloy?: number;
+  relicRemains?: number;
+  formCatalyst?: number;
+  relicDropChance?: number;
+  relicRarity?: Rarity;
+}
+
+export interface StoryStageDefinition {
+  id: string;
+  episodeId: string;
+  index: number; // 0..5
+  code: string; // e.g. 1-1
+  name: string;
+  thSubtitle: string;
+  isBoss: boolean;
+  isMiniBoss?: boolean;
+  xPct: number; // map node horizontal %
+  yPct: number; // map node vertical %
+  staminaCost: number;
+  recommendedPower: number;
+  starTurnLimit: number;
+  storyIntro: StoryDialogueLine[];
+  enemies: EnemyDefinition[];
+  firstClearRewards: StoryStageReward;
+  repeatRewards: StoryStageReward;
+}
+
+export interface StoryEpisodeChest {
+  id: string;
+  starsRequired: number;
+  label: string;
+  rewards: {
+    gems: number;
+    gold: number;
+    exp?: number;
+    coreCrystal?: number;
+    skillModule?: number;
+    gearAlloy?: number;
+    relicRemains?: number;
+    formCatalyst?: number;
+    selfModelingResin?: number;
+    relicRarity?: Rarity;
+  };
+}
+
+export interface StoryEpisodeDefinition {
+  id: string;
+  order: number;
+  title: string;
+  thTitle: string;
+  eraTag: string;
+  summary: string;
+  backgroundImage: string;
+  accentClass: string;
+  stages: StoryStageDefinition[];
+  chests: StoryEpisodeChest[];
+}
+
+export interface StoryModeProgressState {
+  stamina: number;
+  maxStamina: number;
+  lastStaminaRegenAt: number;
+  stageStars: Record<string, Partial<Record<StoryDifficulty, 0 | 1 | 2 | 3>>>;
+  claimedChests: string[]; // key: `${episodeId}:${difficulty}:${chestId}`
+  selectedEpisodeId: string;
+  selectedDifficulty: StoryDifficulty;
+  dailyRefillsUsed: number;
+  lastRefillDate: string;
+}
+
+export type MissionCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+export type MissionMetricKey =
+  | 'infinite_wins'
+  | 'story_clears'
+  | 'crisis_clears'
+  | 'tower_clears'
+  | 'dimension_steps'
+  | 'raid_attempts'
+  | 'arena_matches'
+  | 'chess_matches'
+  | 'base_actions'
+  | 'summon_pulls'
+  | 'hero_upgrades'
+  | 'relic_upgrades';
+
+export interface MissionReward {
+  gold?: number;
+  gems?: number;
+  exp?: number;
+  commanderExp?: number;
+  coreCrystal?: number;
+  skillModule?: number;
+  gearAlloy?: number;
+  relicRemains?: number;
+  formCatalyst?: number;
+  selfModelingResin?: number;
+  towerMedals?: number;
+  dimensionCoins?: number;
+  raidCoins?: number;
+  arenaPoints?: number;
+}
+
+export interface MissionDefinition {
+  id: string;
+  cadence: MissionCadence;
+  title: string;
+  description: string;
+  metric: MissionMetricKey;
+  target: number;
+  points: number;
+  rewards: MissionReward;
+  goToMode?: GameModeId | 'SUMMON' | 'HEROES' | 'INVENTORY' | 'BATTLE';
+}
+
+export interface MissionMilestone {
+  id: string;
+  cadence: MissionCadence;
+  pointsRequired: number;
+  label: string;
+  rewards: MissionReward;
+}
+
+export interface MissionsProgressState {
+  dayKey: string;
+  weekKey: string;
+  monthKey: string;
+  dailyProgress: Partial<Record<MissionMetricKey, number>>;
+  weeklyProgress: Partial<Record<MissionMetricKey, number>>;
+  monthlyProgress: Partial<Record<MissionMetricKey, number>>;
+  claimedMissionIds: Record<MissionCadence, string[]>;
+  claimedMilestoneIds: Record<MissionCadence, string[]>;
+}
+
 

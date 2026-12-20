@@ -17,6 +17,7 @@ import {
 } from '../../services/onlineService';
 import { DifficultyTier, EnemyDefinition, EquipmentItem, PlayerSaveState, Rarity, RaidBossDefinition } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
+import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { soundFx } from '../../utils/soundFx';
 import { ItemAmount, ItemIcon, ItemIconId } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
@@ -110,8 +111,8 @@ export const RaidView: React.FC<RaidViewProps> = ({
     level: difficulty === 'EXTREME' ? 45 : difficulty === 'HARD' ? 25 : 15,
     element: rb.element,
     hp: Math.round(rb.baseHp * mult),
-    atk: Math.round(rb.baseAtk * (1 + (mult - 1) * 0.65)),
-    def: Math.round(rb.baseDef * (1 + (mult - 1) * 0.55)),
+    atk: Math.round(rb.baseAtk * (1 + (mult - 1) * 0.78)),
+    def: Math.round(rb.baseDef * (1 + (mult - 1) * 0.7)),
     spd: rb.baseSpd,
     skillName: rb.skillName,
     skillMultiplier: rb.skillMultiplier,
@@ -173,7 +174,9 @@ export const RaidView: React.FC<RaidViewProps> = ({
           commanderExp: getEffectiveCommanderExp(prev) + cmdExpGain,
           materials: {
             ...prev.materials,
-            coreCrystal: prev.materials.coreCrystal + (outcome === 'VICTORY' ? 6 : 2),
+            coreCrystal: prev.materials.coreCrystal + (outcome === 'VICTORY' ? 8 : 3),
+            skillModule: prev.materials.skillModule + (outcome === 'VICTORY' ? 5 : 2),
+            gearAlloy: prev.materials.gearAlloy + (outcome === 'VICTORY' ? 6 : 2),
           },
           inventory: gainedRelics.length > 0 ? [...gainedRelics, ...prev.inventory] : prev.inventory,
           raid: {
@@ -188,6 +191,7 @@ export const RaidView: React.FC<RaidViewProps> = ({
                 : prev.raid.coopContributionDamage,
             attemptsToday: prev.raid.attemptsToday + 1,
           },
+          missions: incrementMissionProgress(prev, { raid_attempts: 1 }),
         }));
 
         if (

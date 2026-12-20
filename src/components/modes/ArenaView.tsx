@@ -20,6 +20,7 @@ import {
 } from '../../services/onlineService';
 import { PlayerSaveState, Rarity, RiderFormMode } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
+import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { getConflictingTeamHeroId, sanitizeTeamMutualExclusion } from '../../utils/mutekiUnlock';
 import { soundFx } from '../../utils/soundFx';
 import { ItemAmount, ItemIcon } from '../ItemIcon';
@@ -190,6 +191,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               wins: prev.arena.wins + 1,
               streak: prev.arena.streak + 1,
             },
+            missions: incrementMissionProgress(prev, { arena_matches: 1 }),
           }));
           const statText = relicDrop?.mainStat
             ? ` [${RELIC_STAT_LABELS[relicDrop.mainStat.key].label} ${formatRelicStatValue(relicDrop.mainStat)}]`
@@ -209,6 +211,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               losses: prev.arena.losses + 1,
               streak: 0,
             },
+            missions: incrementMissionProgress(prev, { arena_matches: 1 }),
           }));
           showNotice('พ่ายแพ้ใน Arena (-15 Rating · +15 Arena Points)');
         }

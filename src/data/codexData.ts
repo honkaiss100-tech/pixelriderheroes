@@ -78,7 +78,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     element: 'Shadow',
     skillName: 'Evoltic Finish',
     era: 'Kamen Rider Build (Heisei Phase 2)',
-    appearances: ['Infinite Mode Floor 3+', 'Rider Crisis (ST-02)', 'Rider Dimension', 'Rider Raid Daily'],
+    appearances: ['Infinite Mode Floor 3+', 'Story Mode (3-6)', 'Rider Dimension', 'Rider Raid Daily'],
     description:
       'ร่างแปลงแรกของ Evolto ด้วย Evol-Driver และ Cobra Fullbottle ที่มาพร้อมความเจ้าเล่ห์ ความว่องไวสูง และพิษพลาสมาอสรพิษ',
     defeatTip:
@@ -341,7 +341,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     element: 'Shadow',
     skillName: 'Shocker Strike',
     era: 'Kamen Rider (Showa Era)',
-    appearances: ['Infinite Mode Floor 1+', 'Rider Crisis (ST-01)', 'Rider Dimension', 'Rider Tower'],
+    appearances: ['Infinite Mode Floor 1+', 'Story Mode (1-1)', 'Rider Dimension', 'Rider Tower'],
     description:
       'กำลังพลรบชุดดำลายกระดูกแห่งองค์กรช็อกเกอร์ โจมตีเป็นกลุ่มด้วยเสียงร้องอันเป็นเอกลักษณ์',
     defeatTip: 'ศัตรูพื้นฐานพลังป้องกันต่ำ ใช้ท่าโจมตีหมู่เคลียร์เวฟได้ในเทิร์นเดียว',
@@ -383,7 +383,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     element: 'Fire',
     skillName: 'Gegeru Fang',
     era: 'Kamen Rider Kuuga (Heisei Phase 1)',
-    appearances: ['Infinite Mode', 'Rider Crisis (ST-01)', 'Rider Dimension', 'Rider Tower'],
+    appearances: ['Infinite Mode', 'Story Mode (1-1)', 'Rider Dimension', 'Rider Tower'],
     description:
       'อมนุษย์นักล่าแห่งเผ่ากูรอนกิที่ดำเนินเกมสังหาร Gegeru ด้วยพละกำลังกายและเขี้ยวเล็บดุร้าย',
     defeatTip: 'พลังโจมตีกายภาพสูง แนะนำให้ใช้สาย Tank รับมือ',
@@ -467,7 +467,7 @@ export const CODEX_ENEMIES: CodexEnemyEntry[] = [
     element: 'Shadow',
     skillName: 'Phantom Scythe',
     era: 'Kamen Rider Ghost (Heisei Phase 2)',
-    appearances: ['Infinite Mode', 'Rider Crisis (ST-02)', 'Rider Dimension', 'Rider Tower'],
+    appearances: ['Infinite Mode', 'Story Mode (1-5)', 'Rider Dimension', 'Rider Tower'],
     description:
       'นักรบต่างมิติในผ้าคลุมวิญญาณที่โจมตีด้วยเคียวเงาและดูดกลืนพลังชีวิตจากสนามรบ',
     defeatTip: 'โจมตีให้จบไวด้วยท่าไม้ตายธาตุ Light หรือ Fire',

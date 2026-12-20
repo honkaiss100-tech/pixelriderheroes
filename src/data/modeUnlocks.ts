@@ -20,24 +20,46 @@ export interface ModeUnlockDefinition {
 
 export const MODE_UNLOCKS: ModeUnlockDefinition[] = [
   {
+    id: 'STORY',
+    order: 0,
+    requiredLevel: 1,
+    title: 'Story Mode',
+    thTitle: 'สำรวจเนื้อเรื่องโลกไรเดอร์',
+    unlockHeadline: 'ปลดล็อกโหมดเนื้อเรื่อง: World Exploration!',
+    unlockSummary: 'ผจญภัยตามแผนที่ด่านสไตล์ Cookie Run: Kingdom ไล่ล่าดาว 3★ เปิดหีบ Episode ปลดล็อก Hard / Dark Mode และรับวัสดุอัปเกรดครบเซ็ต',
+    rewardGems: 60,
+    tutorialSteps: [
+      {
+        title: '1/2 · เลือก Episode & ไต่แผนที่ด่าน 3★',
+        body: 'แต่ละตอนมี 6 ด่านพร้อมเนื้อเรื่องและบอสท้ายตอน ผ่านด่านโดยไม่ให้ทีม HP ต่ำเกินไปและจบภายในเทิร์นที่กำหนดเพื่อคว้า 3 ดาวเต็ม!',
+        highlightHint: 'กดที่จุดด่านบนแผนที่เพื่ออ่านบทเนื้อเรื่อง ดูศัตรู และกดเริ่มต่อสู้ได้ทันที',
+      },
+      {
+        title: '2/2 · สะสมดาวเปิดหีบ & ท้าทาย Dark Mode',
+        body: 'สะสมดาวครบ 6★ / 12★ / 18★ ในแต่ละตอนเพื่อเปิดหีบรับ Gems, Core Crystal, Relic และ Form Catalyst เมื่อทีมแกร่งขึ้นสามารถสลับเป็น Hard หรือ Dark Mode ได้',
+        highlightHint: 'กดยืนยันเพื่อรับ +60 Gems และเริ่มบทที่ 1 Kurogatake Awakening ได้เลย!',
+      },
+    ],
+  },
+  {
     id: 'CRISIS',
     order: 1,
     requiredLevel: 1,
     title: 'Rider Crisis',
     thTitle: 'ภารกิจวิกฤต',
     unlockHeadline: 'ปลดล็อกโหมดใหม่: Rider Crisis!',
-    unlockSummary: 'เปิดปฏิบัติการด่านเนื้อเรื่อง และฟาร์ม EXP, Gold, Core Crystal, Skill Module และ Gear Alloy (เทียบเท่าระบบ Calyx)',
+    unlockSummary: 'เปิดปฏิบัติการฟาร์ม EXP, Gold, Core Crystal, Skill Module, Gear Alloy และ Relic (เทียบเท่าระบบ Calyx)',
     rewardGems: 50,
     tutorialSteps: [
       {
         title: '1/2 · เลือกประเภทภารกิจ & ระดับความยาก',
-        body: 'เลือกหมวดภารกิจ (Story, Training, Material, Equipment, Skill Trial) และปรับระดับ Normal / Hard / Extreme เพื่อเพิ่มของดรอปตามพลังทีมของคุณ',
+        body: 'เลือกหมวดภารกิจ (Training, Material, Equipment, Skill Trial) และปรับระดับ Normal / Hard / Extreme เพื่อเพิ่มของดรอปตามพลังทีมของคุณ',
         highlightHint: 'ดูแถบตัวกรองหมวดหมู่และความยากด้านล่าง แล้วเลือกด่านที่แนะนำพลังใกล้เคียงทีมคุณ',
       },
       {
         title: '2/2 · เคล็ดลับ Auto Farm ×3',
-        body: 'เมื่อผ่านด่านในระดับความยากใดสำเร็จแล้ว ปุ่ม Auto Farm ×3 จะปลดล็อกให้ฟาร์มวัตถุดิบซ้ำได้ทันทีเพื่อนำไปปั้น Rider และอัปเกรด Relic!',
-        highlightHint: 'กดปุ่มด้านล่างเพื่อจบการสอนและรับ +50 Gems จากนั้นลองลุยด่าน ST-01 ได้เลย',
+        body: 'เมื่อผ่านด่านในระดับความยากใดสำเร็จแล้ว ปุ่ม Auto Farm ×3 จะปลดล็อกให้ฟาร์มวัตถุดิบซ้ำได้สูงสุด 3 ครั้ง/วัน (ต่อสู้เองได้ไม่จำกัด)!',
+        highlightHint: 'กดปุ่มด้านล่างเพื่อจบการสอนและรับ +50 Gems จากนั้นลองลุยด่าน TR-01 ได้เลย',
       },
     ],
   },

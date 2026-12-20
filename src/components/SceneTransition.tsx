@@ -24,6 +24,8 @@ export interface SceneTransitionConfig {
 
 interface SceneTransitionProps {
   config: SceneTransitionConfig | null;
+  zIndexClassName?: string;
+  hidden?: boolean;
   onMidpoint: () => void;
   onComplete: () => void;
 }
@@ -49,12 +51,16 @@ function getSegmentPalette(index: number): { top: string; base: string; glow: st
 
 interface HeiseiLoadingTransitionProps {
   config: SceneTransitionConfig;
+  zIndexClassName?: string;
+  hidden?: boolean;
   onMidpoint: () => void;
   onComplete: () => void;
 }
 
 const HeiseiLoadingTransition: React.FC<HeiseiLoadingTransitionProps> = ({
   config,
+  zIndexClassName = 'z-[120]',
+  hidden = false,
   onMidpoint,
   onComplete,
 }) => {
@@ -210,10 +216,11 @@ const HeiseiLoadingTransition: React.FC<HeiseiLoadingTransitionProps> = ({
       aria-live="polite"
       aria-label={config.title || 'Loading scene'}
       onClick={handleQuickFinish}
-      className={`fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-hidden select-none transition-opacity duration-200 ${
+      className={`fixed inset-0 ${zIndexClassName} flex flex-col items-center justify-center overflow-hidden select-none transition-opacity duration-200 ${
         isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
       style={{
+        ...(hidden ? { visibility: 'hidden', pointerEvents: 'none' } : {}),
         backgroundColor: '#070C14',
         backgroundImage: [
           'radial-gradient(circle at 50% 44%, rgba(20, 40, 68, 0.52) 0%, rgba(7, 12, 20, 0.92) 64%, #05080F 100%)',
@@ -397,6 +404,8 @@ const HeiseiLoadingTransition: React.FC<HeiseiLoadingTransitionProps> = ({
 
 export const SceneTransition: React.FC<SceneTransitionProps> = ({
   config,
+  zIndexClassName = 'z-[120]',
+  hidden = false,
   onMidpoint,
   onComplete,
 }) => {
@@ -404,11 +413,23 @@ export const SceneTransition: React.FC<SceneTransitionProps> = ({
 
   if (config.variant === 'STAGE') {
     return (
-      <StagePixelTransition config={config} onMidpoint={onMidpoint} onComplete={onComplete} />
+      <StagePixelTransition
+        config={config}
+        zIndexClassName={zIndexClassName}
+        hidden={hidden}
+        onMidpoint={onMidpoint}
+        onComplete={onComplete}
+      />
     );
   }
 
   return (
-    <HeiseiLoadingTransition config={config} onMidpoint={onMidpoint} onComplete={onComplete} />
+    <HeiseiLoadingTransition
+      config={config}
+      zIndexClassName={zIndexClassName}
+      hidden={hidden}
+      onMidpoint={onMidpoint}
+      onComplete={onComplete}
+    />
   );
 };

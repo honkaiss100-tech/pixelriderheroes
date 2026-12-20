@@ -5,6 +5,8 @@ import type { SceneTransitionConfig } from './SceneTransition';
 
 interface StagePixelTransitionProps {
   config: SceneTransitionConfig;
+  zIndexClassName?: string;
+  hidden?: boolean;
   onMidpoint: () => void;
   onComplete: () => void;
 }
@@ -17,6 +19,8 @@ const VIRTUAL_HEIGHT = 240;
  */
 export const StagePixelTransition: React.FC<StagePixelTransitionProps> = ({
   config,
+  zIndexClassName = 'z-[120]',
+  hidden = false,
   onMidpoint,
   onComplete,
 }) => {
@@ -189,8 +193,11 @@ export const StagePixelTransition: React.FC<StagePixelTransitionProps> = ({
           skipRequestedRef.current = true;
         }
       }}
-      className="fixed inset-0 z-[120] overflow-hidden select-none"
-      style={{ contain: 'layout paint' }}
+      className={`fixed inset-0 ${zIndexClassName} overflow-hidden select-none`}
+      style={{
+        contain: 'layout paint',
+        ...(hidden ? { visibility: 'hidden', pointerEvents: 'none' } : {}),
+      }}
     >
       <canvas
         ref={canvasRef}

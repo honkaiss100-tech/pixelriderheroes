@@ -186,6 +186,7 @@ interface SkillCutIn {
 interface BattleViewProps {
   save: PlayerSaveState;
   isOverlayOpen: boolean;
+  isBackgroundMode?: boolean;
   onBattleVictory: (payload: {
     stageId: string;
     floorNumber: number;
@@ -217,6 +218,7 @@ interface BattleViewProps {
 export const BattleView: React.FC<BattleViewProps> = ({
   save,
   isOverlayOpen,
+  isBackgroundMode = false,
   onBattleVictory,
   onInfiniteDefeat,
   onGoToTeam,
@@ -311,6 +313,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const autoBattleRef = useRef(autoBattle);
   const isPausedRef = useRef(isPaused);
   const isOverlayRef = useRef(isOverlayOpen);
+  const isBackgroundRef = useRef(isBackgroundMode);
   const speedRef = useRef(speedMult);
   const teamApRef = useRef(START_TEAM_AP);
   const timerRef = useRef<number | null>(null);
@@ -335,6 +338,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   autoBattleRef.current = autoBattle;
   isPausedRef.current = isPaused;
   isOverlayRef.current = isOverlayOpen;
+  isBackgroundRef.current = isBackgroundMode;
   speedRef.current = speedMult;
   autoNextEnabledRef.current = autoNextEnabled;
   latestSaveRef.current = save;
@@ -621,7 +625,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       const bestFloorAfter = Math.max(latestSaveRef.current.infiniteBestFloor || 0, playingFloor);
 
       if (outcome === 'VICTORY') {
-        soundFx.victory();
+        if (!isBackgroundRef.current) soundFx.victory();
         unitsRef.current = unitsRef.current.map((u) =>
           u.side === 'HERO' && u.hp > 0 ? { ...u, anim: 'VICTORY' } : u
         );
@@ -698,7 +702,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           setAutoAdvanceSec(autoNextEnabledRef.current ? 3 : null);
         }
       } else {
-        soundFx.defeat();
+        if (!isBackgroundRef.current) soundFx.defeat();
         setResultSummary({
           outcome: 'DEFEAT',
           stage,
@@ -808,7 +812,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (actionType === 'GUARD') {
         updateTeamAp(teamApRef.current + 1);
         setUnitAnim(actor.uid, 'SKILL', 560);
-        soundFx.buff('sfx');
+        if (!isBackgroundRef.current) soundFx.buff('sfx');
         const guardShield = Math.round(actor.maxHp * 0.14);
         actor.energy = Math.min(100, actor.energy + 20);
         actor.defBuffPercent = Math.max(actor.defBuffPercent, 25);
@@ -870,12 +874,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
       const isOffensiveSkill = skill.target === 'ALL_ENEMIES' || skill.target === 'SINGLE_ENEMY';
       const spdScale = speedRef.current;
-      const isCinematicUlt = actionType === 'ULTIMATE' && hasCinematicUltimate(charDef.id);
+      const isCinematicUlt =
+        actionType === 'ULTIMATE' && hasCinematicUltimate(charDef.id) && !isBackgroundRef.current;
       const allowUltAudio =
         actionType === 'ULTIMATE'
-          ? soundFx.shouldPlayUltimateAudio(ultAudioUsedInStageRef.current)
-          : true;
-      if (actionType === 'ULTIMATE') {
+          ? !isBackgroundRef.current && soundFx.shouldPlayUltimateAudio(ultAudioUsedInStageRef.current)
+          : !isBackgroundRef.current;
+      if (actionType === 'ULTIMATE' && !isBackgroundRef.current) {
         ultAudioUsedInStageRef.current = true;
       }
 
@@ -903,7 +908,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         if (isOffensiveSkill) {
           spawnAttackPhase(actor.uid, attackVfxType, attackPalette, 'START');
         }
-        soundFx.attack();
+        if (!isBackgroundRef.current) soundFx.attack();
         window.setTimeout(() => {
           if (battleStateRef.current !== 'FIGHTING') return;
           setUnitAnim(actor.uid, basicPose, Math.round(540 / spdScale));
@@ -924,7 +929,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         } else {
           setUnitAnim(actor.uid, 'SKILL', Math.round(620 / spdScale));
         }
-        soundFx.skill();
+        if (!isBackgroundRef.current) soundFx.skill();
         triggerArenaImpact({
           shake: skill.target === 'ALL_ENEMIES' && skill.multiplier > 0,
         });
@@ -1034,11 +1039,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
           const isSupportTarget = !isOffensiveSkill;
 
           if (isSupportTarget && skill.explicitEffectsOnly) {
-            soundFx.buff('sfx');
+            if (!isBackgroundRef.current) soundFx.buff('sfx');
             spawnVfx(actor.uid, 'SHIELD');
             pushLog(`${actor.name} ใช้ ${displaySkillName}`);
           } else if (skill.target === 'TEAM_DEF_BUFF' || skill.target === 'SELF_SHIELD') {
-            soundFx.buff('sfx');
+            if (!isBackgroundRef.current) soundFx.buff('sfx');
             const pct = skill.buffPercent || 30;
             const turns = skill.buffTurns || 2;
             for (let i = 0; i < latest.length; i++) {
@@ -1059,7 +1064,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             }
             pushLog(`${actor.name} ใช้ ${displaySkillName} (Shield +24% HP, DEF +${pct}%, กันสถานะ 2T)`);
           } else if (skill.target === 'TEAM_ATK_BUFF') {
-            soundFx.buff('sfx');
+            if (!isBackgroundRef.current) soundFx.buff('sfx');
             const pct = skill.buffPercent || 25;
             const turns = skill.buffTurns || 2;
             for (let i = 0; i < latest.length; i++) {
@@ -1079,7 +1084,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             }
             pushLog(`${actor.name} ใช้ ${displaySkillName} (ATK +${pct}%, SPD +15%, CRIT +15%)`);
           } else if (skill.target === 'TEAM_HEAL') {
-            soundFx.buff('sfx');
+            if (!isBackgroundRef.current) soundFx.buff('sfx');
             let totalHealed = 0;
             let sampleHeal = 0;
             for (let i = 0; i < latest.length; i++) {
@@ -1224,14 +1229,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
               );
             });
             if (totalMult <= 0) {
-              soundFx.buff('sfx');
+              if (!isBackgroundRef.current) soundFx.buff('sfx');
               pushLog(`${actor.name} ใช้ ${displaySkillName} ใส่ศัตรูทุกตัว`);
             } else {
               if (anyCrit || actionType === 'ULTIMATE') {
                 triggerArenaImpact({ shake: true, flash: actionType === 'ULTIMATE' ? 'amber' : undefined });
               }
               heroDamageRef.current[actor.uid] = (heroDamageRef.current[actor.uid] || 0) + actionTotalDmg;
-              soundFx.hit();
+              if (!isBackgroundRef.current) soundFx.hit();
               pushLog(`${actor.name} ใช้ ${displaySkillName} (${actionTotalDmg.toLocaleString()} AOE DMG)`);
             }
           } else {
@@ -1245,7 +1250,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               if (totalMult <= 0) {
                 const deb = applyHitDebuffsToTarget(curTarget, skill, BATTLE_UNIT_ADAPTER);
                 latest[tIdx] = deb.next;
-                soundFx.buff('sfx');
+                if (!isBackgroundRef.current) soundFx.buff('sfx');
                 spawnAttackPhase(target.uid, 'DEBUFF_SUPPORT_ATTACK', attackPalette, 'IMPACT_END');
                 if (deb.tags.length > 0) spawnPopup(target.uid, deb.tags.join(' '), 'damage');
                 pushLog(`${actor.name} ใช้ ${displaySkillName} ใส่ ${target.name}${deb.tags.length > 0 ? ` (${deb.tags.join(', ')})` : ''}`);
@@ -1330,7 +1335,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 if (isCrit || actionType === 'ULTIMATE') {
                   triggerArenaImpact({ shake: true, flash: actionType === 'ULTIMATE' ? 'amber' : undefined });
                 }
-                soundFx.hit();
+                if (!isBackgroundRef.current) soundFx.hit();
                 const isKill = latest[tIdx].hp <= 0;
                 const isOverkill = isKill && (combined - curTarget.hp) / Math.max(1, curTarget.maxHp) >= 0.25;
                 const isLastEnemy = isKill && latest.filter((u) => u.side === 'ENEMY' && u.hp > 0).length === 0;
@@ -1617,12 +1622,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
         : 'NORMAL_ATTACK';
 
       const isEvoltoApex = isEvoltoBlackHoleBoss(enemyDef);
-      const shouldPlayEvoltoCutscene = isEvoltoApex && useSkill && !evoltoUltShownRef.current;
+      const shouldPlayEvoltoCutscene =
+        isEvoltoApex && useSkill && !evoltoUltShownRef.current && !isBackgroundRef.current;
 
       setUnitAnim(actor.uid, useSkill ? (isEvoltoApex ? 'FINISHER' : 'SKILL') : 'ATTACK', 600);
       spawnAttackPhase(actor.uid, enemyAtkType, enemyAtkPalette, 'START', true);
       if (!shouldPlayEvoltoCutscene) {
-        soundFx.attack();
+        if (!isBackgroundRef.current) soundFx.attack();
         if (useSkill) {
           spawnArenaAttack(enemyAtkType, enemyAtkPalette, 'ENEMY_TO_HERO');
           triggerArenaImpact({
@@ -1656,7 +1662,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               energy: Math.min(100, heroTarget.energy + 10),
               anim: 'DAMAGE',
             };
-            soundFx.buff('sfx');
+            if (!isBackgroundRef.current) soundFx.buff('sfx');
             spawnVfx(heroTarget.uid, 'SHIELD');
             spawnPopup(heroTarget.uid, 'INVINCIBLE! 0 DMG', 'buff');
             pushLog(`★ ${actor.name} โจมตี ${heroTarget.name} ไม่เข้า! (MUTEKI 0 DMG)`);
@@ -1689,7 +1695,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               anim: 'DAMAGE',
             };
 
-            soundFx.hit();
+            if (!isBackgroundRef.current) soundFx.hit();
             if (shieldResult.absorbed > 0 && shieldResult.remainingDmg === 0) {
               spawnVfx(heroTarget.uid, 'SHIELD');
               spawnPopup(
@@ -1720,7 +1726,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 extraLife: false,
                 immunityTurns: Math.max(updatedHero.immunityTurns, 1),
               };
-              soundFx.buff('sfx');
+              if (!isBackgroundRef.current) soundFx.buff('sfx');
               spawnVfx(heroTarget.uid, 'SHIELD');
               spawnPopup(heroTarget.uid, `EXTRA LIFE +${reviveHp}!`, 'heal');
               pushLog(`✦ EXTRA LIFE: ${heroTarget.name} รอดตายและคืนชีพ (+${reviveHp} HP)!`);
@@ -1737,7 +1743,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 immunityTurns: Math.max(updatedHero.immunityTurns, 1),
                 energy: Math.min(100, updatedHero.energy + 30),
               };
-              soundFx.buff('sfx');
+              if (!isBackgroundRef.current) soundFx.buff('sfx');
               spawnVfx(heroTarget.uid, 'SHIELD');
               spawnPopup(heroTarget.uid, `AUTO-REVIVE +${reviveHp}!`, 'heal');
               pushLog(`★ PASSIVE: ${heroTarget.name} คืนชีพอัตโนมัติ (+${reviveHp} HP & +30 EN)!`);
@@ -2074,10 +2080,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     if (!resultSummary || autoAdvanceSec === null || isOverlayOpen) return;
     if (autoAdvanceSec <= 0) {
       setAutoAdvanceSec(null);
-      if (resultSummary.outcome === 'VICTORY') {
+      const outcome = resultSummary.outcome;
+      setResultSummary(null);
+      if (outcome === 'VICTORY') {
         const targetStage = buildInfiniteStage(playingFloor + 1);
-        const goNext = () => setPlayingFloor((f) => f + 1);
+        const goNext = () => {
+          setAdvancingWave(false);
+          setPlayingFloor((f) => f + 1);
+        };
         if (onTransitionToStage) {
+          setAdvancingWave(true);
           onTransitionToStage(`FLOOR ${playingFloor + 1} · ${targetStage.name}`, goNext);
         } else {
           goNext();
@@ -2085,12 +2097,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
       } else {
         const targetStage = buildInfiniteStage(1);
         const goFloorOne = () => {
+          setAdvancingWave(false);
           setPlayingFloor(1);
           if (playingFloor === 1) {
             startStageBattle(targetStage);
           }
         };
         if (onTransitionToStage) {
+          setAdvancingWave(true);
           onTransitionToStage(`FLOOR 1 · ${targetStage.name}`, goFloorOne);
         } else {
           goFloorOne();
@@ -2265,8 +2279,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const bossFloorsLeft = playingFloor % 3 === 0 ? 0 : 3 - (playingFloor % 3);
 
   return (
+    <>
     <div
-      className={`relative w-full h-full overflow-hidden bg-[#090B10] flex flex-col justify-between select-none ${
+      className={`relative z-0 w-full h-full overflow-hidden bg-[#090B10] flex flex-col justify-between select-none ${
         arenaShake ? 'animate-arena-shake' : ''
       }`}
     >
@@ -3318,6 +3333,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           </span>
         </button>
       </div>
+      </div>
 
       {/* LEVEL COMPLETE / INFINITE RUN RESULTS SCREEN */}
       {resultSummary && (
@@ -3330,8 +3346,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
           onNextStage={() => {
             soundFx.tap();
             setAutoAdvanceSec(null);
-            const goNext = () => setPlayingFloor((f) => f + 1);
+            setResultSummary(null);
+            const goNext = () => {
+              setAdvancingWave(false);
+              setPlayingFloor((f) => f + 1);
+            };
             if (onTransitionToStage) {
+              setAdvancingWave(true);
               onTransitionToStage(`FLOOR ${playingFloor + 1} · ${nextStage.name}`, goNext);
             } else {
               goNext();
@@ -3340,14 +3361,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
           onRestartFloorOne={() => {
             soundFx.tap();
             setAutoAdvanceSec(null);
+            setResultSummary(null);
             const floorOneStage = buildInfiniteStage(1);
             const goFloorOne = () => {
+              setAdvancingWave(false);
               setPlayingFloor(1);
               if (playingFloor === 1) {
                 startStageBattle(floorOneStage);
               }
             };
             if (onTransitionToStage) {
+              setAdvancingWave(true);
               onTransitionToStage(`FLOOR 1 · ${floorOneStage.name}`, goFloorOne);
             } else {
               goFloorOne();
@@ -3467,6 +3491,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
           />
         );
       })()}
-    </div>
+    </>
   );
 };

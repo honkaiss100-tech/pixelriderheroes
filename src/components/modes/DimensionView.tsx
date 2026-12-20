@@ -29,6 +29,7 @@ import {
 } from '../../services/onlineService';
 import { DimensionBlessing, DimensionMapNode, EquipmentItem, PlayerSaveState, Rarity } from '../../types/game';
 import { computeTeamPower, createEquipmentByRarity, getEffectiveCommanderExp } from '../../utils/gameLogic';
+import { incrementMissionProgress } from '../../utils/missionsLogic';
 import { soundFx } from '../../utils/soundFx';
 import { ItemAmount, ItemIcon, ItemIconId } from '../ItemIcon';
 import { ModeBattleConfig } from '../ModeBattleModal';
@@ -175,6 +176,7 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
             runsCleared: prev.dimension.runsCleared + 1,
             activeRun: null,
           },
+          missions: incrementMissionProgress(prev, { dimension_steps: 1 }),
         };
       }
 
@@ -210,6 +212,7 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
             runScore: nextScore,
           },
         },
+        missions: incrementMissionProgress(prev, { dimension_steps: 1 }),
       };
     });
   };
