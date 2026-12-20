@@ -2661,14 +2661,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 customImageUrl={cutIn.customImageUrl}
               />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h2
-                className="text-xs sm:text-xl font-bold text-white tracking-wider truncate drop-shadow-[0_2px_0_#090A0F]"
+                className="battle-cutin-title text-xs sm:text-xl font-bold text-white tracking-wide sm:tracking-wider truncate drop-shadow-[0_2px_0_#090A0F]"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {cutIn.skillName}
               </h2>
-              <p className="text-[10px] sm:text-xs font-mono text-amber-100 truncate drop-shadow-[0_1px_0_#090A0F]">
+              <p className="battle-cutin-sub text-[9.5px] sm:text-xs font-mono text-amber-100 truncate drop-shadow-[0_1px_0_#090A0F]">
                 {cutIn.subtitle}
               </p>
             </div>

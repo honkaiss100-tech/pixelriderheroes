@@ -285,8 +285,8 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
       {section === 'RIDERS' && (
         <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 min-w-0">
           {/* Left Rider Roster */}
-          <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] pixel-frame p-2.5 sm:p-3 space-y-2.5 min-w-0 overflow-hidden">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] pixel-frame p-2 sm:p-3 space-y-1.5 sm:space-y-2.5 min-w-0 overflow-hidden">
+            <div className="codex-filter-row flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               {(['ALL', 'EVENT', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
                 <button
                   key={r}
@@ -314,7 +314,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="codex-filter-row flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               <button
                 onClick={() => {
                   soundFx.tap();
@@ -352,7 +352,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 );
               })}
             </div>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="codex-filter-row flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               <button
                 onClick={() => {
                   soundFx.tap();
@@ -391,7 +391,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
               })}
             </div>
 
-            <div className="max-h-[540px] overflow-y-auto space-y-1.5 pr-1">
+            <div className="codex-roster-list max-h-[540px] overflow-y-auto space-y-1.5 pr-1">
               {filteredRiders.map((c) => {
                 const owned = Boolean(save.heroes[c.id]?.unlocked);
                 const selected = activeRider.id === c.id;
@@ -470,8 +470,8 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           </div>
 
           {/* Right Rider Inspector */}
-          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] pixel-frame-gold p-3 sm:p-4 space-y-3 sm:space-y-4 min-w-0 overflow-hidden">
-            <div className="codex-inspector-hero flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-5 bg-[#12172B] pixel-frame p-3 sm:p-4 min-w-0 overflow-hidden">
+          <div className="codex-right-col lg:col-span-7 bg-[#0B0E1A] pixel-frame-gold p-2.5 sm:p-4 space-y-2.5 sm:space-y-4 min-w-0 overflow-hidden">
+            <div className="codex-inspector-hero flex flex-col sm:flex-row items-center sm:items-start gap-2.5 sm:gap-5 bg-[#12172B] pixel-frame p-2.5 sm:p-4 min-w-0 overflow-hidden">
               <div className="flex flex-col items-center gap-2.5 shrink-0">
                 <RarityCharacterFrame
                   rarity={activeRider.rarity}
@@ -564,10 +564,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                     ? activeRiderForm.formTitle
                     : activeRider.title}
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed break-words">
+                <p className="codex-hide-compact text-xs text-slate-300 leading-relaxed break-words">
                   {effectivePreviewForm === 'FINAL' && activeRiderForm ? activeRiderForm.lore : activeRider.lore}
                 </p>
-                <div className="text-[11px] font-mono text-slate-400 break-words">{activeRider.visualNotes}</div>
+                <div className="codex-hide-compact text-[11px] font-mono text-slate-400 break-words">{activeRider.visualNotes}</div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[10px] font-mono">
                   <span className="inline-flex items-center gap-1 text-emerald-300 bg-emerald-950/50 border border-emerald-500/35 px-2 py-0.5">
                     ชนะทาง:

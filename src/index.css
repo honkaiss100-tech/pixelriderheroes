@@ -168,7 +168,7 @@
 
 /* ================= BATTLE CHARACTER & BOSS SCALING (FLUID PROPORTIONAL CLAMP) ================= */
 .battle-sprite-unit canvas,
-.battle-sprite-unit img {
+.battle-sprite-unit img:not(.ui-badge-icon) {
   width: clamp(66px, min(11.5vw, 17dvh), 146px) !important;
   height: clamp(66px, min(11.5vw, 17dvh), 146px) !important;
   aspect-ratio: 1 / 1;
@@ -177,7 +177,7 @@
 }
 
 .battle-sprite-boss canvas,
-.battle-sprite-boss img {
+.battle-sprite-boss img:not(.ui-badge-icon) {
   width: clamp(82px, min(13.8vw, 20.5dvh), 172px) !important;
   height: clamp(82px, min(13.8vw, 20.5dvh), 172px) !important;
   aspect-ratio: 1 / 1;
@@ -194,9 +194,9 @@
   }
 
   .battle-cutin-sprite canvas,
-  .battle-cutin-sprite img {
-    width: 40px !important;
-    height: 40px !important;
+  .battle-cutin-sprite img:not(.ui-badge-icon) {
+    width: 38px !important;
+    height: 38px !important;
   }
 
   .battle-rookie-inline {
@@ -2372,8 +2372,18 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .battle-patrol-card {
-    width: 108px !important;
+    width: 124px !important;
     padding: 0.22rem 0.35rem !important;
+  }
+
+  .battle-patrol-card > div > div:first-child {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  .battle-patrol-card > div > div:first-child img {
+    width: 18px !important;
+    height: 18px !important;
   }
 
   .battle-patrol-sync {
@@ -2589,11 +2599,22 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .battle-cutin-wrap {
-    top: calc(36px + env(safe-area-inset-top));
+    top: calc(74px + env(safe-area-inset-top));
     right: max(0.5rem, env(safe-area-inset-right));
-    max-width: 290px;
+    max-width: min(330px, calc(100vw - 8.5rem));
     margin-left: auto;
     margin-right: auto;
+  }
+
+  .battle-cutin-title {
+    font-size: 10.5px !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0.02em !important;
+  }
+
+  .battle-cutin-sub {
+    font-size: 8.5px !important;
+    line-height: 1.1 !important;
   }
 
   .mode-battle-shell {
@@ -2638,12 +2659,13 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .battle-nav-badge {
-    top: -3px !important;
-    right: -3px !important;
-    height: 12px !important;
-    min-width: 12px !important;
+    top: -4px !important;
+    right: -4px !important;
+    height: 11px !important;
+    min-width: 11px !important;
     padding: 0 2.5px !important;
-    font-size: 7px !important;
+    font-size: 6.5px !important;
+    line-height: 11px !important;
   }
 
   .battle-nav-best {
@@ -2841,9 +2863,9 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .heroes-roster-card canvas,
-  .heroes-roster-card img {
-    width: 30px !important;
-    height: 30px !important;
+  .heroes-roster-card img:not(.ui-badge-icon) {
+    width: 32px !important;
+    height: 32px !important;
   }
 
   .heroes-showcase-pane {
@@ -2894,40 +2916,142 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     margin-top: 0.45rem !important;
   }
 
-  /* 3. Team View (Compact Header + 3-across Formation Cards) */
+  /* 3. Team View (Compact Header + 3-across Formation Cards + Crisp Roster) */
   .team-root > :not(:first-child) {
-    margin-top: 0.45rem !important;
+    margin-top: 0.35rem !important;
+  }
+
+  .team-hide-compact {
+    display: none !important;
   }
 
   .team-setup-section {
-    padding: 0.5rem !important;
+    padding: 0.4rem 0.5rem !important;
   }
 
   .team-setup-section > :not(:first-child) {
-    margin-top: 0.4rem !important;
+    margin-top: 0.3rem !important;
+  }
+
+  .team-header-row {
+    padding-bottom: 0.3rem !important;
+    gap: 0.35rem !important;
+  }
+
+  .team-title {
+    font-size: 0.85rem !important;
   }
 
   .team-action-btn {
-    min-height: 28px !important;
-    padding: 0.15rem 0.55rem !important;
-    font-size: 10px !important;
+    min-height: 25px !important;
+    padding: 0.1rem 0.45rem !important;
+    font-size: 9.5px !important;
   }
 
   .team-slot-card {
-    min-height: 96px !important;
-    padding: 0.35rem 0.45rem !important;
+    min-height: 0 !important;
+    padding: 0.3rem 0.4rem !important;
+  }
+
+  .team-slot-header {
+    padding-bottom: 0.2rem !important;
+    font-size: 9.5px !important;
+  }
+
+  .team-slot-body {
+    margin-top: 0.25rem !important;
+    margin-bottom: 0.1rem !important;
+    gap: 0.25rem !important;
+  }
+
+  .team-slot-body > :not(:first-child) {
+    margin-top: 0.25rem !important;
   }
 
   .team-slot-sprite canvas,
-  .team-slot-sprite img {
-    width: 48px !important;
-    height: 48px !important;
+  .team-slot-sprite img:not(.ui-badge-icon) {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .team-slot-stats {
+    font-size: 8.5px !important;
+    line-height: 1.15 !important;
+  }
+
+  .team-slot-skills {
+    padding: 0.22rem 0.32rem !important;
+    font-size: 8.5px !important;
+    line-height: 1.15 !important;
+  }
+
+  .team-ap-bar {
+    padding: 0.22rem 0.45rem !important;
+    font-size: 9.5px !important;
+  }
+
+  .team-roster-grid {
+    gap: 0.3rem !important;
+  }
+
+  .team-roster-card {
+    padding: 0.25rem 0.2rem !important;
   }
 
   .team-roster-sprite canvas,
-  .team-roster-sprite img {
-    width: 34px !important;
-    height: 34px !important;
+  .team-roster-sprite img:not(.ui-badge-icon) {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  /* Build Ultimate Cutscene Compact Landscape */
+  .build-ult-controls {
+    top: 4px !important;
+    right: 8px !important;
+  }
+
+  .build-ult-header {
+    margin-top: 4px !important;
+    padding: 0.15rem 0.5rem !important;
+    padding-right: 6.25rem !important;
+  }
+
+  .build-ult-pill {
+    margin-bottom: 0.15rem !important;
+    font-size: 9.5px !important;
+    padding: 0.1rem 0.45rem !important;
+  }
+
+  .landscape-cutscene-ring-wrap {
+    width: 140px !important;
+    height: 140px !important;
+  }
+
+  .landscape-cutscene-ring {
+    width: 140px !important;
+    height: 140px !important;
+  }
+
+  .landscape-cutscene-ring-inner {
+    width: 108px !important;
+    height: 108px !important;
+  }
+
+  .landscape-cutscene-sprite canvas,
+  .landscape-cutscene-sprite img:not(.ui-badge-icon) {
+    width: 108px !important;
+    height: 108px !important;
+  }
+
+  .build-ult-graph {
+    width: 164px !important;
+    height: 132px !important;
+    padding: 0.35rem !important;
+  }
+
+  .build-ult-footer {
+    margin-bottom: 6px !important;
+    padding: 0.2rem 0.6rem !important;
   }
 
   /* 4. Summon / Wish View (Match iPad Full Information Parity Without Clipping) */
@@ -3235,33 +3359,54 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
     font-size: 10px !important;
   }
 
+  .codex-hide-compact {
+    display: none !important;
+  }
+
+  .codex-filter-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+  }
+
+  .codex-filter-row button {
+    padding: 0.12rem 0.35rem !important;
+    font-size: 9px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .codex-roster-list {
+    max-height: 215px !important;
+  }
+
   .codex-inspector-frame {
-    width: 112px !important;
-    min-height: 142px !important;
-    padding: 0.5rem 0.45rem 1.05rem !important;
+    width: 88px !important;
+    min-height: 112px !important;
+    padding: 0.35rem 0.35rem 0.85rem !important;
   }
 
   .codex-roster-frame {
-    width: 44px !important;
-    height: 54px !important;
-    padding: 0.18rem !important;
+    width: 38px !important;
+    height: 46px !important;
+    padding: 0.15rem !important;
   }
 
   .codex-roster-frame canvas,
-  .codex-roster-frame img {
-    width: 34px !important;
-    height: 34px !important;
+  .codex-roster-frame img:not(.ui-badge-icon) {
+    width: 30px !important;
+    height: 30px !important;
   }
 
   .codex-inspector-hero {
-    gap: 0.65rem !important;
-    padding: 0.6rem !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    gap: 0.55rem !important;
+    padding: 0.45rem !important;
   }
 
   .codex-inspector-sprite canvas,
-  .codex-inspector-sprite img {
-    width: 72px !important;
-    height: 72px !important;
+  .codex-inspector-sprite img:not(.ui-badge-icon) {
+    width: 60px !important;
+    height: 60px !important;
   }
 
   /* 7b. Gacha Cutscene Compact Mobile Landscape */
@@ -3411,11 +3556,11 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .codex-left-col {
-    grid-column: span 5 / span 5 !important;
+    grid-column: span 4 / span 4 !important;
   }
 
   .codex-right-col {
-    grid-column: span 7 / span 7 !important;
+    grid-column: span 8 / span 8 !important;
   }
 
   .modes-overview-grid {

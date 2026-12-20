@@ -446,7 +446,7 @@ export const BuildUltimateCutscene: React.FC<BuildUltimateCutsceneProps> = ({
       </div>
 
       {/* Top Audio Mute & Skip Controls */}
-      <div className="absolute top-2.5 right-3 z-50 flex items-center gap-2">
+      <div className="build-ult-controls absolute top-2 right-3 z-50 flex items-center gap-1.5 sm:gap-2">
         {allowAudio && (
           <button
             onClick={() => {
@@ -460,17 +460,17 @@ export const BuildUltimateCutscene: React.FC<BuildUltimateCutsceneProps> = ({
               });
             }}
             aria-label={audioMuted ? 'เปิดเสียงท่าไม้ตาย' : 'ปิดเสียงท่าไม้ตาย'}
-            className="inline-flex items-center justify-center p-1.5 bg-[#0B0C14]/90 hover:bg-[#191D30] border border-cyan-400/70 text-cyan-200 cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center p-1 sm:p-1.5 bg-[#0B0C14]/90 hover:bg-[#191D30] border border-cyan-400/70 text-cyan-200 cursor-pointer transition-colors"
           >
-            {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {audioMuted ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
           </button>
         )}
         <button
           onClick={() => finishOnce(false)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0B0C14]/90 hover:bg-[#191D30] border border-rose-400/80 text-rose-100 text-xs font-mono font-bold cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-[#0B0C14]/90 hover:bg-[#191D30] border border-rose-400/80 text-rose-100 text-[10.5px] sm:text-xs font-mono font-bold cursor-pointer transition-colors"
         >
           <span>SKIP</span>
-          <FastForward className="w-3.5 h-3.5" />
+          <FastForward className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
         </button>
       </div>
 
@@ -479,22 +479,22 @@ export const BuildUltimateCutscene: React.FC<BuildUltimateCutsceneProps> = ({
          =================================================================== */}
       {phase === 'READY' && (
         <>
-          <div className="relative z-20 mx-3 sm:mx-8 mt-2.5 sm:mt-4 border border-cyan-400/70 bg-[#0A1124]/92 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
-            <span className="text-cyan-300 flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-rose-400" />
-              <span>BUILD DRIVER // CRANKING EQUATION</span>
+          <div className="build-ult-header relative z-20 mx-3 sm:mx-8 mt-2 sm:mt-4 pr-24 sm:pr-28 border border-cyan-400/70 bg-[#0A1124]/92 px-3 sm:px-6 py-1 sm:py-2 flex items-center justify-between gap-2 text-[9.5px] sm:text-xs font-mono font-bold tracking-wider shrink-0">
+            <span className="text-cyan-300 flex items-center gap-1.5 truncate">
+              <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-400 shrink-0" />
+              <span className="truncate">BUILD DRIVER // CRANKING EQUATION</span>
             </span>
-            <span className="text-white hidden sm:inline">RABBITTANK · VORTEX CHARGE</span>
-            <span className="text-rose-300 pr-24">
+            <span className="text-white hidden sm:inline shrink-0">RABBITTANK · VORTEX CHARGE</span>
+            <span className="text-rose-300 shrink-0">
               {readyLocked ? 'READY, GO!' : `CRANK ${crankStage}/3`}
             </span>
           </div>
 
-          <div className="relative z-20 flex-1 min-h-0 flex items-center justify-center gap-4 sm:gap-10 px-4">
+          <div className="build-ult-stage relative z-20 flex-1 min-h-0 flex items-center justify-center gap-4 sm:gap-10 px-4 py-1 overflow-hidden">
             {/* Build Cranking Driver */}
-            <div className="relative flex flex-col items-center">
+            <div className="relative flex flex-col items-center shrink-0">
               <div
-                className={`mb-1 px-2.5 py-0.5 bg-[#090B14]/95 border text-xs sm:text-sm font-mono font-black shadow-[3px_3px_0_#090A0F] transition-colors ${
+                className={`build-ult-pill mb-1 sm:mb-1.5 px-2.5 py-0.5 bg-[#090B14]/95 border text-[10px] sm:text-sm font-mono font-black shadow-[3px_3px_0_#090A0F] transition-colors whitespace-nowrap ${
                   readyLocked
                     ? 'border-amber-300 text-amber-200 animate-pulse'
                     : 'border-cyan-300 text-white'
@@ -503,7 +503,7 @@ export const BuildUltimateCutscene: React.FC<BuildUltimateCutsceneProps> = ({
                 {readyLocked ? 'READY, GO!!' : `VORTEX CRANKING... [${crankStage}/3]`}
               </div>
 
-              <div className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 landscape-cutscene-ring-wrap">
+              <div className="relative flex items-center justify-center w-44 h-44 sm:w-64 sm:h-64 landscape-cutscene-ring-wrap">
                 {/* Dual Concentric Tank Blue & Rabbit Red Rings (Ex-Aid Scale) */}
                 <div
                   className="absolute w-52 h-52 sm:w-64 sm:h-64 rounded-full border-2 animate-ult-ring pointer-events-none landscape-cutscene-ring transition-all duration-150"
@@ -550,7 +550,7 @@ export const BuildUltimateCutscene: React.FC<BuildUltimateCutsceneProps> = ({
             </div>
 
             {/* Episode 1 Physics Coordinate Graph Panel (y, x, v0, theta) */}
-            <div className="relative w-44 sm:w-64 h-40 sm:h-56 bg-[#0B1226]/90 border-2 border-cyan-400/70 p-3 shadow-[0_0_24px_rgba(37,99,235,0.4)] flex flex-col justify-between">
+            <div className="build-ult-graph relative w-44 sm:w-64 h-36 sm:h-56 bg-[#0B1226]/90 border-2 border-cyan-400/70 p-2.5 sm:p-3 shadow-[0_0_24px_rgba(37,99,235,0.4)] flex flex-col justify-between shrink-0">
               <div className="flex items-center justify-between text-[10px] font-mono text-cyan-300 font-bold">
                 <span>VORTEX TRAJECTORY</span>
                 <span className={readyLocked ? 'text-amber-300' : 'text-rose-300'}>
@@ -605,9 +605,9 @@ export const BuildUltimateCutscene: React.FC<BuildUltimateCutsceneProps> = ({
             </div>
           </div>
 
-          <div className="relative z-20 mx-3 sm:mx-8 mb-3 bg-[#090B14]/90 border-2 border-cyan-400/75 px-4 py-2 text-center">
+          <div className="build-ult-footer relative z-20 mx-3 sm:mx-8 mb-2 sm:mb-3 bg-[#090B14]/90 border-2 border-cyan-400/75 px-3 sm:px-4 py-1 sm:py-2 text-center shrink-0">
             <span
-              className="text-sm sm:text-xl font-black italic text-white tracking-wider"
+              className="text-xs sm:text-xl font-black italic text-white tracking-wider"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {readyLocked ? 'READY, GO! — EQUATION LOCKED!' : 'ARE YOU READY? — VORTEX CHARGE!'}

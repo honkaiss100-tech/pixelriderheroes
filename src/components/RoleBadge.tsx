@@ -76,7 +76,7 @@ export const RoleIcon: React.FC<RoleIconProps> = ({ role, size = 18, className =
       height={size}
       draggable={false}
       style={{ width: size, height: size, imageRendering: 'pixelated' }}
-      className={`inline-block shrink-0 object-contain select-none ${glow ? meta.glowClass : ''} ${className}`}
+      className={`ui-badge-icon inline-block shrink-0 object-contain select-none ${glow ? meta.glowClass : ''} ${className}`}
     />
   );
 };

@@ -147,12 +147,12 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
       {/* HSR PARTY SETUP HEADER + ACTION BAR */}
       <section className="team-setup-section bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-3 sm:p-5 space-y-3 sm:space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-[#232B45] pb-2 sm:pb-3">
+        <div className="team-header-row flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-[#232B45] pb-2 sm:pb-3">
           <div>
-            <div className="text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
+            <div className="team-hide-compact text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
               ASTRAL EXPRESS SQUAD · AP DECK {activeCount}/3
             </div>
-            <h1 className="text-base sm:text-xl font-bold text-[#F1EDE4]" style={{ fontFamily: 'var(--font-display)' }}>
+            <h1 className="team-title text-base sm:text-xl font-bold text-[#F1EDE4] leading-tight" style={{ fontFamily: 'var(--font-display)' }}>
               PARTY FORMATION
             </h1>
           </div>
@@ -227,13 +227,13 @@ export const TeamView: React.FC<TeamViewProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') setSelectedSlot(idx);
                 }}
-                className={`team-slot-card relative p-2.5 sm:p-3 border-2 transition-all cursor-pointer flex flex-col justify-between min-h-[144px] sm:min-h-[168px] min-w-[200px] sm:min-w-0 shrink-0 ${
+                className={`team-slot-card relative p-2.5 sm:p-3 border-2 transition-all cursor-pointer flex flex-col justify-start min-h-[144px] sm:min-h-[168px] min-w-[200px] sm:min-w-0 shrink-0 ${
                   isSelected
                     ? 'border-[#FDE68A] bg-[radial-gradient(circle_at_top,rgba(217,182,117,0.16),rgba(13,17,31,0.98))]'
                     : 'border-[#27314F] bg-[#0E1220] hover:border-[#D9B675]/60'
                 }`}
               >
-                <div className="flex items-center justify-between text-xs border-b border-[#222B45] pb-2">
+                <div className="team-slot-header flex items-center justify-between text-xs border-b border-[#222B45] pb-1.5 sm:pb-2">
                   <div>
                     <span className="font-mono font-bold text-[#FDE68A] mr-1.5">{slotMeta.code}</span>
                     <span className="font-bold text-slate-200 tracking-wide">{slotMeta.name}</span>
@@ -259,7 +259,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   const fd = fm === 'FINAL' ? getRiderFormDef(char.id) : null;
                   const effSkills = getEffectiveSkills(char, fm);
                   return (
-                  <div className="space-y-2.5 my-2">
+                  <div className="team-slot-body space-y-2 my-1.5 sm:my-2">
                     <div className="flex items-center gap-2 sm:gap-3">
                       <div className="team-slot-sprite p-1 bg-[#090C16] border border-[#2C3654] shrink-0">
                         <PixelSprite
@@ -293,11 +293,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
                           </span>
                         </div>
                         {char.preferredPositions?.length && (
-                          <div className="text-[9px] font-mono text-teal-300 truncate">
+                          <div className="team-hide-compact text-[9px] font-mono text-teal-300 truncate">
                             Fit: {char.preferredPositions.join(' / ')}
                           </div>
                         )}
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums pt-0.5">
+                        <div className="team-slot-stats grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums pt-0.5">
                           <span className="text-emerald-300">HP {stats.hp}</span>
                           <span className="text-rose-300">ATK {stats.atk}</span>
                           <span className="text-sky-300">DEF {stats.def}</span>
@@ -307,7 +307,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     </div>
 
                     {/* Active & Ultimate skills contributed by this Rider */}
-                    <div className="bg-[#080B14] border border-[#242C46] p-2 text-[10px] font-mono space-y-0.5">
+                    <div className="team-slot-skills bg-[#080B14] border border-[#242C46] p-1.5 sm:p-2 text-[9.5px] sm:text-[10px] font-mono space-y-0.5">
                       <div className="flex items-center justify-between text-sky-300 truncate">
                         <span>[{getActiveSkillApCost(effSkills.activeSkill)} AP] {fd ? fd.enhancedSkillName : effSkills.activeSkill.name}</span>
                         <span className="text-slate-400">SKILL</span>
@@ -346,7 +346,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
         </div>
 
         {/* Rider AP Deck & Synergy Bar */}
-        <div className="bg-[#121024] border border-cyan-500/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="team-ap-bar bg-[#121024] border border-cyan-500/40 px-3 py-1.5 sm:px-3.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-cyan-200">
             <Layers className="w-4 h-4 text-cyan-300 shrink-0" />
             <span>
@@ -385,7 +385,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
             ยังไม่มี Rider ในคลัง — กรุณาไปที่หน้า <strong className="text-[#FDE68A]">SUMMON</strong> เพื่อสุ่มปลดล็อกตัวละครแรกของคุณก่อน
           </div>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-7 gap-2">
+          <div className="team-roster-grid grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-7 gap-1.5 sm:gap-2">
             {unlockedChars.map((char) => {
               const prog = save.heroes[char.id];
               const stats = computeHeroStats(char, prog, save.inventory, save.base?.research);
@@ -405,7 +405,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                 <button
                   key={char.id}
                   onClick={() => assignHeroToSlot(char.id)}
-                  className={`p-2.5 border text-left transition-all cursor-pointer flex flex-col items-center ${
+                  className={`team-roster-card p-1.5 sm:p-2.5 border text-left transition-all cursor-pointer flex flex-col items-center ${
                     inSlotIdx !== -1
                       ? 'border-[#FDE68A] bg-[#1C233D] ring-1 ring-[#D9B675]/60'
                       : isRecommendedDps
