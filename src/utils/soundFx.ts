@@ -1,11 +1,14 @@
-import { Rarity, SoundSettings, UltimateAudioMode } from '../types/game';
+import { BgmTrackMode, Rarity, SoundSettings, UltimateAudioMode } from '../types/game';
+import { ArcadeBgmEngine, ArcadeBgmTrack } from './arcadeBgm';
 
 export type SoundChannel = 'ui' | 'sfx' | 'ultimate' | 'bgm';
+export type BgmScene = 'title' | 'event' | 'menu' | 'battle' | 'boss';
 
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = {
   masterEnabled: true,
   masterVolume: 0.85,
   bgmVolume: 0.65,
+  bgmTrackMode: 'AUTO',
   uiVolume: 0.85,
   sfxVolume: 0.85,
   ultimateVolume: 0.9,
@@ -21,6 +24,19 @@ function normalizeUltimateAudioMode(val: unknown): UltimateAudioMode {
   return val === 'STAGE_START' ? 'STAGE_START' : 'ALWAYS';
 }
 
+function normalizeBgmTrackMode(val: unknown): BgmTrackMode {
+  switch (val) {
+    case 'ARCADE_MENU':
+    case 'ARCADE_BATTLE':
+    case 'ARCADE_BOSS':
+    case 'THEME_MP3':
+    case 'OFF':
+      return val;
+    default:
+      return 'AUTO';
+  }
+}
+
 export function normalizeSoundSettings(
   raw?: Partial<SoundSettings> | null,
   legacyEnabled = true
@@ -30,6 +46,7 @@ export function normalizeSoundSettings(
       typeof raw?.masterEnabled === 'boolean' ? raw.masterEnabled : Boolean(legacyEnabled),
     masterVolume: clampVolume(raw?.masterVolume, DEFAULT_SOUND_SETTINGS.masterVolume),
     bgmVolume: clampVolume(raw?.bgmVolume, DEFAULT_SOUND_SETTINGS.bgmVolume ?? 0.65),
+    bgmTrackMode: normalizeBgmTrackMode(raw?.bgmTrackMode),
     uiVolume: clampVolume(raw?.uiVolume, DEFAULT_SOUND_SETTINGS.uiVolume),
     sfxVolume: clampVolume(raw?.sfxVolume, DEFAULT_SOUND_SETTINGS.sfxVolume),
     ultimateVolume: clampVolume(raw?.ultimateVolume, DEFAULT_SOUND_SETTINGS.ultimateVolume),
@@ -156,6 +173,10 @@ class SoundFxEngine {
   private nextClipToken = 1;
   private bgm: BgmState | null = null;
   private bgmPausedByMute = false;
+  private arcadeBgm = new ArcadeBgmEngine();
+  private currentBgmScene: BgmScene = 'title';
+  private activeCutsceneDuckKeys = new Set<string>();
+  private bgmDuckMultiplier = 1;
 
   constructor() {
     this.installGestureUnlock();
@@ -247,6 +268,7 @@ class SoundFxEngine {
 
     if (strictGesture) {
       this.tryResumePendingBgm();
+      this.refreshActiveBgm();
       const pool = this.ensureHtmlPool();
       pool.forEach((slot) => {
         if (slot.unlocked || slot.inUseToken !== null) return;
@@ -416,6 +438,7 @@ class SoundFxEngine {
     });
 
     this.syncBgmVolume();
+    this.refreshActiveBgm();
 
     this.listeners.forEach((fn) => {
       try {
@@ -491,8 +514,13 @@ class SoundFxEngine {
 
   private syncBgmVolume(): void {
     const bgm = this.bgm;
+    const mode = this.settings.bgmTrackMode ?? 'AUTO';
     if (!bgm || bgm.fadingOut) return;
-    const target = Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * bgm.baseGain));
+    const forceArcadeOverride =
+      mode === 'OFF' || mode === 'ARCADE_MENU' || mode === 'ARCADE_BATTLE' || mode === 'ARCADE_BOSS';
+    const target = forceArcadeOverride
+      ? 0
+      : Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * bgm.baseGain * this.bgmDuckMultiplier));
     if (target <= 0.001) {
       this.clearBgmFade(bgm);
       try {
@@ -577,15 +605,19 @@ class SoundFxEngine {
     if (typeof Audio === 'undefined') return;
     const baseGain = options?.baseGain ?? 0.58;
     const fadeInMs = options?.fadeInMs ?? 700;
-    const target = Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * baseGain));
+    const target = this.shouldSuppressMp3Bgm()
+      ? 0
+      : Math.max(0, Math.min(1, this.getEffectiveVolume('bgm') * baseGain * this.bgmDuckMultiplier));
 
     if (this.bgm && this.bgm.url === url) {
       const bgm = this.bgm;
       bgm.owners.add(ownerId);
       bgm.baseGain = baseGain;
       bgm.fadingOut = false;
+      this.arcadeBgm.stop(0.18);
       if (target <= 0.001) {
         this.bgmPausedByMute = true;
+        this.refreshActiveBgm();
         return;
       }
       if (bgm.audio.paused) {
@@ -601,7 +633,11 @@ class SoundFxEngine {
             if (this.bgm === bgm && !bgm.fadingOut && bgm.owners.size > 0) {
               bgm.pendingGesture = false;
               this.bgmPausedByMute = false;
-              this.animateBgmVolume(bgm, this.getEffectiveVolume('bgm') * bgm.baseGain, fadeInMs);
+              this.animateBgmVolume(
+                bgm,
+                this.getEffectiveVolume('bgm') * bgm.baseGain * this.bgmDuckMultiplier,
+                fadeInMs
+              );
             }
           }).catch(() => {
             if (this.bgm === bgm) bgm.pendingGesture = true;
@@ -636,8 +672,12 @@ class SoundFxEngine {
     };
     this.bgm = bgm;
     this.bgmPausedByMute = target <= 0.001;
+    if (!this.shouldSuppressMp3Bgm()) {
+      this.arcadeBgm.stop(0.18);
+    }
 
     if (target <= 0.001) {
+      this.refreshActiveBgm();
       return;
     }
 
@@ -675,6 +715,7 @@ class SoundFxEngine {
     this.animateBgmVolume(bgm, 0, fadeOutMs, () => {
       if (this.bgm === bgm && bgm.owners.size === 0) {
         this.stopBgmImmediate();
+        this.refreshActiveBgm();
       }
     });
   }
@@ -695,7 +736,103 @@ class SoundFxEngine {
   }
 
   public isBgmActive(): boolean {
-    return Boolean(this.bgm && this.bgm.owners.size > 0 && !this.bgm.fadingOut);
+    return (
+      Boolean(this.bgm && this.bgm.owners.size > 0 && !this.bgm.fadingOut) ||
+      this.arcadeBgm.isPlaying()
+    );
+  }
+
+  private shouldSuppressMp3Bgm(): boolean {
+    const mode = this.settings.bgmTrackMode ?? 'AUTO';
+    return (
+      mode === 'OFF' ||
+      mode === 'ARCADE_MENU' ||
+      mode === 'ARCADE_BATTLE' ||
+      mode === 'ARCADE_BOSS'
+    );
+  }
+
+  private resolveArcadeTrackForScene(scene: BgmScene): ArcadeBgmTrack | null {
+    const mode = this.settings.bgmTrackMode ?? 'AUTO';
+    if (mode === 'OFF' || mode === 'THEME_MP3') return null;
+    if (mode === 'ARCADE_MENU' || mode === 'ARCADE_BATTLE' || mode === 'ARCADE_BOSS') {
+      return mode;
+    }
+    if (scene === 'title' || scene === 'event') return null;
+    if (scene === 'boss') return 'ARCADE_BOSS';
+    if (scene === 'battle') return 'ARCADE_BATTLE';
+    return 'ARCADE_MENU';
+  }
+
+  public setBgmScene(scene: BgmScene): void {
+    this.currentBgmScene = scene;
+    this.refreshActiveBgm();
+  }
+
+  public refreshActiveBgm(): void {
+    const mode = this.settings.bgmTrackMode ?? 'AUTO';
+    const eff = this.getEffectiveVolume('bgm');
+
+    // Mode OFF silences both arcade synth and MP3 theme
+    if (mode === 'OFF' || eff <= 0.001) {
+      this.arcadeBgm.stop(0.14);
+      this.releaseBgm('user-theme-mode', 200);
+      return;
+    }
+
+    // User selected Theme MP3 for all screens (even during gameplay)
+    if (mode === 'THEME_MP3') {
+      this.arcadeBgm.stop(0.2);
+      if (!this.bgm || this.bgm.fadingOut) {
+        this.playBgm('user-theme-mode', getMainThemeBgmUrl(), {
+          baseGain: 0.5,
+          fadeInMs: 550,
+        });
+      }
+      return;
+    }
+
+    // Release user-theme-mode MP3 if user switched away from THEME_MP3
+    if (this.bgm && this.bgm.owners.has('user-theme-mode')) {
+      this.releaseBgm('user-theme-mode', 280);
+    }
+
+    const desiredArcadeTrack = this.resolveArcadeTrackForScene(this.currentBgmScene);
+    const externalMp3Active = Boolean(
+      this.bgm &&
+        !this.bgm.fadingOut &&
+        this.bgm.owners.size > 0 &&
+        !this.bgm.owners.has('user-theme-mode') &&
+        mode === 'AUTO'
+    );
+
+    if (!desiredArcadeTrack || externalMp3Active) {
+      this.arcadeBgm.stop(0.22);
+      return;
+    }
+
+    const ctx = this.getOrCreateContext();
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      const dest = this.getOutputBus(ctx);
+      this.arcadeBgm.start(ctx, dest, desiredArcadeTrack, eff);
+    } else {
+      // Wait for user gesture unlock; store current scene/track intent
+      this.arcadeBgm.attachContext(ctx, this.getOutputBus(ctx));
+      this.arcadeBgm.start(ctx, this.getOutputBus(ctx), desiredArcadeTrack, eff);
+    }
+  }
+
+  public setBgmDuckKey(key: string, active: boolean): void {
+    if (active) {
+      this.activeCutsceneDuckKeys.add(key);
+    } else {
+      this.activeCutsceneDuckKeys.delete(key);
+    }
+    const shouldDuck = this.activeCutsceneDuckKeys.size > 0;
+    this.bgmDuckMultiplier = shouldDuck ? 0.22 : 1;
+    this.arcadeBgm.setDucked(shouldDuck);
+    this.syncBgmVolume();
   }
 
   private ensureContext(channel: SoundChannel): AudioContext | null {
@@ -1987,6 +2124,9 @@ class SoundFxEngine {
     this.stopManagedClip(key);
     this.unlockAudio(false);
     void this.preloadAudioBuffer(url);
+    if (!muted) {
+      this.setBgmDuckKey(key, true);
+    }
 
     const eff = this.getEffectiveVolume(channel);
     const acquired = this.acquireHtmlAudio(url, playbackRate);
@@ -2016,6 +2156,7 @@ class SoundFxEngine {
         if (this.activeClips.get(key) === htmlEntry) {
           this.activeClips.delete(key);
         }
+        this.setBgmDuckKey(key, false);
         release();
       };
       audio.addEventListener('ended', onEndedOrError, { once: true });
@@ -2085,9 +2226,22 @@ class SoundFxEngine {
                   muted,
                   offsetSec: elapsedSec,
                 });
+                const activeWeb = webEntry;
+                if (activeWeb) {
+                  activeWeb.source.addEventListener(
+                    'ended',
+                    () => {
+                      if (!disposed) this.setBgmDuckKey(key, false);
+                    },
+                    { once: true }
+                  );
+                }
               }
-              if (!webEntry && !muted && this.getEffectiveVolume(channel) > 0.001) {
-                options?.onFallbackSynth?.();
+              if (!webEntry) {
+                this.setBgmDuckKey(key, false);
+                if (!muted && this.getEffectiveVolume(channel) > 0.001) {
+                  options?.onFallbackSynth?.();
+                }
               }
             };
             void tryStartWebFallback();
@@ -2104,9 +2258,22 @@ class SoundFxEngine {
           playbackRate,
           muted,
         });
+        const activeWeb = webEntry;
+        if (activeWeb) {
+          activeWeb.source.addEventListener(
+            'ended',
+            () => {
+              if (!disposed) this.setBgmDuckKey(key, false);
+            },
+            { once: true }
+          );
+        }
       }
-      if (!webEntry && !muted && eff > 0.001) {
-        options?.onFallbackSynth?.();
+      if (!webEntry) {
+        this.setBgmDuckKey(key, false);
+        if (!muted && eff > 0.001) {
+          options?.onFallbackSynth?.();
+        }
       }
     }
 
@@ -2165,6 +2332,7 @@ class SoundFxEngine {
       fadeOut: (durationMs = 320, resetTime = true) => {
         if (disposed) return;
         disposed = true;
+        this.setBgmDuckKey(key, false);
         if (webEntry) {
           const cur = this.activeClips.get(key);
           if (cur === webEntry) this.activeClips.delete(key);
@@ -2189,6 +2357,7 @@ class SoundFxEngine {
       stop: () => {
         if (disposed) return;
         disposed = true;
+        this.setBgmDuckKey(key, false);
         if (webEntry) {
           const cur = this.activeClips.get(key);
           if (cur === webEntry) this.activeClips.delete(key);

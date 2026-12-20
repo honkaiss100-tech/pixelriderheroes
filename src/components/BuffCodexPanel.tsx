@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Download, Layers, Pause, Play, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
 import { CHARACTERS } from '../data/characters';
 import { RoleIcon } from './RoleBadge';
+import { ElementIcon } from './ElementBadge';
 import {
   BUFF_CATALOG,
   BUFF_CATEGORIES,
@@ -30,6 +31,30 @@ import { PixelSprite } from './PixelSprite';
 interface BuffCodexPanelProps {
   searchQuery?: string;
 }
+
+const SafeSheetImage: React.FC<{ src: string; alt: string; fallbackLabel: string }> = ({
+  src,
+  alt,
+  fallbackLabel,
+}) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="w-full py-10 px-4 border border-dashed border-white/20 bg-[#080B14] text-center text-xs text-slate-400">
+        {fallbackLabel}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="w-full h-auto border border-white/15 bg-[#080B14]"
+    />
+  );
+};
 
 type CodexEdition = 'RIDER' | 'VFX' | 'CLASSIC' | 'SHEETS';
 
@@ -228,11 +253,10 @@ export const BuffCodexPanel: React.FC<BuffCodexPanelProps> = ({ searchQuery = ''
                 Activation (4f) · Loop (8f) · Expiration (4f) · 64×64 / 128×128
               </div>
             </div>
-            <img
+            <SafeSheetImage
               src={BUFF_VFX_CONCEPT_SHEET_PATH}
               alt="Pixel Buff VFX Sprite Concept Sheet showing color-coded buff effects around a character"
-              referrerPolicy="no-referrer"
-              className="w-full h-auto border border-white/15 bg-[#080B14]"
+              fallbackLabel="ไม่พบภาพ Concept Sheet ต้นฉบับ — ดูแอนิเมชันและสเปกจริงได้ในแท็บ VFX Studio"
             />
           </div>
           <div className="bg-[#0B0E1A] border border-amber-400/50 p-4 space-y-2">
@@ -240,11 +264,10 @@ export const BuffCodexPanel: React.FC<BuffCodexPanelProps> = ({ searchQuery = ''
               <span className="font-bold text-amber-300">Kamen Rider Buff Sheet (6 Categories · 30 Icons)</span>
               <span className="text-slate-400">16-Bit Grid</span>
             </div>
-            <img
+            <SafeSheetImage
               src="/assets/aistudio/IMG_2819_f23d812a.png"
               alt="Kamen Rider 6-Category Buff Design Sheet"
-              referrerPolicy="no-referrer"
-              className="w-full h-auto border border-white/15 bg-[#080B14]"
+              fallbackLabel="ไม่พบไฟล์ชีตภาพ — ดูไอคอนจริงครบ 30 แบบได้ในแท็บ Kamen Rider"
             />
           </div>
           <div className="bg-[#0B0E1A] border border-cyan-400/50 p-4 space-y-2">
@@ -252,11 +275,10 @@ export const BuffCodexPanel: React.FC<BuffCodexPanelProps> = ({ searchQuery = ''
               <span className="font-bold text-cyan-300">Classic RPG Buff Sheet (6 Categories · 30 Icons)</span>
               <span className="text-slate-400">16-Bit Grid</span>
             </div>
-            <img
+            <SafeSheetImage
               src="/assets/aistudio/IMG_2818_8228b60a.png"
               alt="Classic RPG 6-Category Buff Design Sheet"
-              referrerPolicy="no-referrer"
-              className="w-full h-auto border border-white/15 bg-[#080B14]"
+              fallbackLabel="ไม่พบไฟล์ชีตภาพ — ดูไอคอนจริงครบ 30 แบบได้ในแท็บ Classic RPG"
             />
           </div>
         </div>
@@ -708,6 +730,7 @@ export const BuffCodexPanel: React.FC<BuffCodexPanelProps> = ({ searchQuery = ''
                         <div className="text-[10px] font-bold text-white truncate">{rider.name}</div>
                         <div className="text-[9px] font-mono text-slate-400 truncate flex items-center gap-1">
                           <RoleIcon role={rider.role} size={12} glow={false} />
+                          <ElementIcon element={rider.element} size={12} />
                           <span>{rider.role} · {rider.element}</span>
                         </div>
                       </div>

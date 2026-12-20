@@ -1024,8 +1024,8 @@ const INFINITE_BOSS_ROTATION: Array<{
   { name: 'Evolto (Cobra Form)', spriteId: 'evolto-cobra', element: 'Fire', skillName: 'Evoltic Finish' },
   { name: 'Kamen Rider Cronus', spriteId: 'kamen-rider-cronus', element: 'Wind', skillName: 'Pause Critical Crews' },
   { name: 'Kamen Rider Gemn', spriteId: 'kamen-rider-gemn-zombie', element: 'Shadow', skillName: 'Critical Dead' },
-  { name: 'Kamen Rider Ark-Zero', spriteId: 'kamen-rider-ark-zero', element: 'Steel', skillName: 'All Extinction' },
-  { name: 'Shadow Moon', spriteId: 'shadow-moon', element: 'Steel', skillName: 'Satan Saber Slash' },
+  { name: 'Kamen Rider Ark-Zero', spriteId: 'kamen-rider-ark-zero', element: 'Shadow', skillName: 'All Extinction' },
+  { name: 'Shadow Moon', spriteId: 'shadow-moon', element: 'Shadow', skillName: 'Satan Saber Slash' },
 ];
 
 export function buildInfiniteStage(floor: number): StageDefinition {

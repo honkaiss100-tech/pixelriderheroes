@@ -59,6 +59,26 @@ import gaimHeadImg from '../assets/relics/gaim_head.png';
 import gaimArmorImg from '../assets/relics/gaim_armor.png';
 import gaimGlovesImg from '../assets/relics/gaim_gloves.png';
 import gaimBootsImg from '../assets/relics/gaim_boots.png';
+import driveHeadImg from '../assets/relics/drive_head.png';
+import driveArmorImg from '../assets/relics/drive_armor.png';
+import driveGlovesImg from '../assets/relics/drive_gloves.png';
+import driveBootsImg from '../assets/relics/drive_boots.png';
+import ghostHeadImg from '../assets/relics/ghost_head.png';
+import ghostArmorImg from '../assets/relics/ghost_armor.png';
+import ghostGlovesImg from '../assets/relics/ghost_gloves.png';
+import ghostBootsImg from '../assets/relics/ghost_boots.png';
+import exaidHeadImg from '../assets/relics/exaid_head.png';
+import exaidArmorImg from '../assets/relics/exaid_armor.png';
+import exaidGlovesImg from '../assets/relics/exaid_gloves.png';
+import exaidBootsImg from '../assets/relics/exaid_boots.png';
+import buildHeadImg from '../assets/relics/build_head.png';
+import buildArmorImg from '../assets/relics/build_armor.png';
+import buildGlovesImg from '../assets/relics/build_gloves.png';
+import buildBootsImg from '../assets/relics/build_boots.png';
+import zioHeadImg from '../assets/relics/zio_head.png';
+import zioArmorImg from '../assets/relics/zio_armor.png';
+import zioGlovesImg from '../assets/relics/zio_gloves.png';
+import zioBootsImg from '../assets/relics/zio_boots.png';
 
 const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, string>>> = {
   'kuuga-arcle': {
@@ -150,6 +170,36 @@ const HIGH_DETAIL_RELIC_SPRITES: Partial<Record<RelicSetId, Record<EquipSlot, st
     armor: gaimArmorImg,
     weapon: gaimGlovesImg,
     relic: gaimBootsImg,
+  },
+  'drive-handle': {
+    helm: driveHeadImg,
+    armor: driveArmorImg,
+    weapon: driveGlovesImg,
+    relic: driveBootsImg,
+  },
+  'ghost-gangun': {
+    helm: ghostHeadImg,
+    armor: ghostArmorImg,
+    weapon: ghostGlovesImg,
+    relic: ghostBootsImg,
+  },
+  'exaid-gashacon': {
+    helm: exaidHeadImg,
+    armor: exaidArmorImg,
+    weapon: exaidGlovesImg,
+    relic: exaidBootsImg,
+  },
+  'build-pandora': {
+    helm: buildHeadImg,
+    armor: buildArmorImg,
+    weapon: buildGlovesImg,
+    relic: buildBootsImg,
+  },
+  'zio-chronicle': {
+    helm: zioHeadImg,
+    armor: zioArmorImg,
+    weapon: zioGlovesImg,
+    relic: zioBootsImg,
   },
 };
 

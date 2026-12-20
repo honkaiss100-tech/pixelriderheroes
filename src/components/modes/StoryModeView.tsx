@@ -13,6 +13,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { ElementIcon } from '../ElementBadge';
 import {
   STORY_DAILY_REFILL_LIMIT,
   STORY_DIFFICULTY_META,
@@ -752,8 +753,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           {e.isBoss && <span className="text-rose-400 mr-1">[BOSS]</span>}
                           {e.name}
                         </div>
-                        <div className="text-slate-400">
-                          Lv.{e.level} · {e.element}
+                        <div className="text-slate-400 inline-flex items-center gap-1">
+                          <ElementIcon element={e.element} size={14} />
+                          <span>Lv.{e.level} · {e.element}</span>
                         </div>
                         <div className="text-amber-200/90 tabular-nums">
                           HP {e.hp.toLocaleString()} · ATK {e.atk.toLocaleString()}

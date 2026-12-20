@@ -4,6 +4,7 @@ import { PlayerSaveState, Rarity, TutorialStep } from '../types/game';
 import { WishResultItem } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
 import { ItemIcon } from './ItemIcon';
+import { ElementIcon } from './ElementBadge';
 import { PixelSprite } from './PixelSprite';
 import { RARITY_FRAME_META, RarityCharacterFrame } from './RarityCharacterFrame';
 
@@ -852,8 +853,8 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
                   {activeSpotlight.char.title}
                 </div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[11px] font-mono">
-                  <span className="text-slate-300">
-                    {activeSpotlight.char.role} · {activeSpotlight.char.element}
+                  <span className="text-slate-300 inline-flex items-center gap-1">
+                    {activeSpotlight.char.role} · <ElementIcon element={activeSpotlight.char.element} size={14} /> {activeSpotlight.char.element}
                   </span>
                   <span
                     className={`px-2 py-0.5 border-2 border-[#07090F] font-bold shadow-[0_2px_0_#07090F] ${
@@ -1092,8 +1093,8 @@ export const SummonCutscene: React.FC<SummonCutsceneProps> = ({
                 {inspectedItem.char.name}
               </div>
               <div className="text-xs text-cyan-200">{inspectedItem.char.title}</div>
-              <div className="text-[11px] font-mono text-slate-300">
-                {inspectedItem.char.role} · {inspectedItem.char.element}
+              <div className="text-[11px] font-mono text-slate-300 inline-flex items-center gap-1">
+                {inspectedItem.char.role} · <ElementIcon element={inspectedItem.char.element} size={13} /> {inspectedItem.char.element}
               </div>
               <button
                 type="button"

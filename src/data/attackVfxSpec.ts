@@ -870,12 +870,12 @@ export const ELEMENT_ATTACK_PALETTES: Record<ElementType, AttackVfxPalette> = {
     accent: '#6EE7B7',
     core: '#FFFFFF',
   },
-  Steel: {
-    deep: '#1E3A8A',
-    primary: '#3B82F6',
-    secondary: '#94A3B8',
-    bright: '#CBD5E1',
-    accent: '#60A5FA',
+  Psychic: {
+    deep: '#4A044E',
+    primary: '#C026D3',
+    secondary: '#E879F9',
+    bright: '#FAE8FF',
+    accent: '#F0ABFC',
     core: '#FFFFFF',
   },
   Water: {
@@ -918,14 +918,6 @@ export const ELEMENT_ATTACK_PALETTES: Record<ElementType, AttackVfxPalette> = {
     accent: '#FDE047',
     core: '#FFFFFF',
   },
-  Physical: {
-    deep: '#881337',
-    primary: '#F43F5E',
-    secondary: '#FB923C',
-    bright: '#FECDD3',
-    accent: '#FDE047',
-    core: '#FFFFFF',
-  },
 };
 
 export function resolveRiderAttackPalette(
@@ -950,7 +942,7 @@ export function resolveRiderAttackPalette(
         core: '#FFFFFF',
       };
     }
-    return ELEMENT_ATTACK_PALETTES[charDef.element] || ELEMENT_ATTACK_PALETTES.Physical;
+    return ELEMENT_ATTACK_PALETTES[charDef.element] || ELEMENT_ATTACK_PALETTES.Fire;
   }
   if (enemyElement && ELEMENT_ATTACK_PALETTES[enemyElement]) {
     return ELEMENT_ATTACK_PALETTES[enemyElement];

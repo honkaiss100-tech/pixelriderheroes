@@ -2,7 +2,15 @@ import type { MonsterModelId } from '../data/monsterSprites';
 
 export type Rarity = 'R' | 'SR' | 'SSR' | 'UR' | 'SECRET';
 
-export type ElementType = 'Fire' | 'Wind' | 'Steel' | 'Water' | 'Shadow' | 'Earth' | 'Light' | 'Lightning' | 'Physical';
+export type ElementType =
+  | 'Fire'
+  | 'Lightning'
+  | 'Earth'
+  | 'Wind'
+  | 'Water'
+  | 'Light'
+  | 'Shadow'
+  | 'Psychic';
 
 export type AnimState = 'IDLE' | 'RUN' | 'ATTACK' | 'SLASH' | 'DASH' | 'SKILL' | 'FINISHER' | 'DAMAGE' | 'VICTORY';
 
@@ -516,11 +524,19 @@ export interface ArenaProgressState {
 }
 
 export type UltimateAudioMode = 'ALWAYS' | 'STAGE_START';
+export type BgmTrackMode =
+  | 'AUTO'
+  | 'ARCADE_MENU'
+  | 'ARCADE_BATTLE'
+  | 'ARCADE_BOSS'
+  | 'THEME_MP3'
+  | 'OFF';
 
 export interface SoundSettings {
   masterEnabled: boolean;
   masterVolume: number;
   bgmVolume?: number;
+  bgmTrackMode?: BgmTrackMode;
   uiVolume: number;
   sfxVolume: number;
   ultimateVolume: number;

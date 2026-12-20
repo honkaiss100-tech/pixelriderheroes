@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
+import { ElementBadge } from './ElementBadge';
 import {
   formatRelicStatValue,
   getRelicMultiUpgradeCost,
@@ -355,11 +356,14 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     </span>
                   )}
                 </h2>
-                <div className="text-xs text-sky-300 font-medium">
-                  {formMode === 'FINAL' && formDef ? formDef.formTitle : selectedChar.title} · {selectedChar.element}
-                  {selectedChar.preferredPositions?.length
-                    ? ` · Pos: ${selectedChar.preferredPositions.join(' / ')}`
-                    : ''}
+                <div className="text-xs text-sky-300 font-medium flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <ElementBadge element={selectedChar.element} size="xs" showThai />
+                  <span>
+                    {formMode === 'FINAL' && formDef ? formDef.formTitle : selectedChar.title}
+                    {selectedChar.preferredPositions?.length
+                      ? ` · Pos: ${selectedChar.preferredPositions.join(' / ')}`
+                      : ''}
+                  </span>
                 </div>
               </div>
               <div className="bg-[#0B0E1A] border border-[#D9B675]/50 px-2.5 py-1 text-right">

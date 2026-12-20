@@ -17,6 +17,7 @@ import {
 } from '../utils/gameLogic';
 import { soundFx } from '../utils/soundFx';
 import { ItemIcon } from './ItemIcon';
+import { ElementIcon } from './ElementBadge';
 import { PixelSprite } from './PixelSprite';
 import { SummonCutscene, SummonPhase } from './SummonCutscene';
 
@@ -368,8 +369,8 @@ export const SummonView: React.FC<SummonViewProps> = ({
                         <span className="summon-ur-name text-[10.5px] sm:text-xs font-bold text-amber-200 truncate w-full mt-0.5 sm:mt-1">
                           {ur.name}
                         </span>
-                        <span className="summon-ur-meta text-[9px] sm:text-[10px] font-mono text-rose-300 truncate w-full">
-                          ★★★★★ · {ur.element}
+                        <span className="summon-ur-meta text-[9px] sm:text-[10px] font-mono text-rose-300 truncate w-full inline-flex items-center justify-center gap-1">
+                          ★★★★★ <ElementIcon element={ur.element} size={12} /> {ur.element}
                         </span>
                       </div>
                     ))}

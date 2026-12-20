@@ -9,6 +9,7 @@ import { soundFx } from '../utils/soundFx';
 import { getActiveSkillApCost } from '../utils/combatBuffEngine';
 import { PixelSprite } from './PixelSprite';
 import { RoleBadge, RoleIcon } from './RoleBadge';
+import { ElementIcon } from './ElementBadge';
 
 interface TeamViewProps {
   save: PlayerSaveState;
@@ -286,7 +287,10 @@ export const TeamView: React.FC<TeamViewProps> = ({
                         </div>
                         <div className="text-[11px] font-mono text-sky-300 flex items-center gap-1.5 flex-wrap">
                           <RoleBadge role={char.role} size="xs" />
-                          <span className="truncate">{char.rarity} · Lv.{prog.level} · {char.element}</span>
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <ElementIcon element={char.element} size={13} />
+                            {char.rarity} · Lv.{prog.level} · {char.element}
+                          </span>
                         </div>
                         {char.preferredPositions?.length && (
                           <div className="text-[9px] font-mono text-teal-300 truncate">

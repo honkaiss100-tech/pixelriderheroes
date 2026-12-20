@@ -31,6 +31,26 @@ interface AttackVfxCodexPanelProps {
   searchQuery?: string;
 }
 
+const SafeAttackSheetImage: React.FC<{ src: string; alt: string }> = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="w-full py-10 px-4 border border-dashed border-white/20 bg-[#080B14] text-center text-xs text-slate-400">
+        ไม่พบภาพ Concept Sheet ต้นฉบับ — ดูแอนิเมชันและสเปกทั้ง 11 แบบได้ในโหมด Live Preview
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="w-full h-auto block"
+    />
+  );
+};
+
 type StudioView = 'LIVE' | 'SHEET';
 
 const PHASE_OPTIONS: Array<{ id: AttackVfxPreviewMode; label: string }> = [
@@ -349,11 +369,9 @@ export const AttackVfxCodexPanel: React.FC<AttackVfxCodexPanelProps> = ({ search
             </span>
           </div>
           <div className="border border-white/15 bg-[#070912] p-2">
-            <img
+            <SafeAttackSheetImage
               src={ATTACK_VFX_CONCEPT_SHEET_PATH}
               alt="Pixel Rider Heroes 11 Attack VFX Concept Sheet"
-              referrerPolicy="no-referrer"
-              className="w-full h-auto block"
             />
           </div>
         </section>

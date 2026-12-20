@@ -12,8 +12,21 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SoundSettings, UltimateAudioMode } from '../types/game';
+import { BgmTrackMode, SoundSettings, UltimateAudioMode } from '../types/game';
 import { DEFAULT_SOUND_SETTINGS, soundFx } from '../utils/soundFx';
+
+const BGM_MODE_OPTIONS: Array<{
+  id: BgmTrackMode;
+  label: string;
+  desc: string;
+}> = [
+  { id: 'AUTO', label: 'AUTO (แนะนำ)', desc: 'สลับเพลงตู้เกมตามฉากอัตโนมัติ' },
+  { id: 'ARCADE_MENU', label: 'ARCADE LOBBY', desc: 'เพลง 16-Bit สบายๆ (122 BPM)' },
+  { id: 'ARCADE_BATTLE', label: 'ARCADE STAGE', desc: 'เพลงลุยด่านสุดมัน (148 BPM)' },
+  { id: 'ARCADE_BOSS', label: 'BOSS RUSH', desc: 'เพลงสู้บอสเร้าใจ (160 BPM)' },
+  { id: 'THEME_MP3', label: 'MAIN THEME', desc: 'เปิดเพลงธีมหลักทั้งเกม' },
+  { id: 'OFF', label: 'ปิด BGM', desc: 'เปิดเฉพาะเสียงเอฟเฟกต์' },
+];
 
 interface SoundSettingsModalProps {
   open: boolean;
@@ -220,11 +233,11 @@ export const SoundSettingsModal: React.FC<SoundSettingsModalProps> = ({
             }
           />
 
-          {/* 1.5. Background Music (BGM) Volume */}
+          {/* 1.5. Background Music (BGM) Volume & Arcade Track Selector */}
           <VolumeSliderRow
             id="vol-bgm"
-            title="เสียงเพลงประกอบ (Title & Event BGM)"
-            subtitle="เพลงธีมหน้าจอหลักและกิจกรรมพิเศษ Kamen Rider My-th"
+            title="เสียงเพลงประกอบ (Arcade BGM & Theme)"
+            subtitle="เพลงตู้เกม 16-Bit ทุกฉาก เพลงสู้บอส และเพลงธีมหลัก"
             value={settings.bgmVolume ?? DEFAULT_SOUND_SETTINGS.bgmVolume ?? 0.65}
             disabled={masterOff}
             accentClass="accent-emerald-400"
@@ -232,6 +245,54 @@ export const SoundSettingsModal: React.FC<SoundSettingsModalProps> = ({
             icon={<Music className="w-4 h-4 text-emerald-300" />}
             onChangeValue={(v) => updateField({ bgmVolume: v })}
           />
+
+          <div className="bg-[#0B0D17] border border-[#28314A] p-3 sm:p-3.5 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 bg-[#171D30] border border-[#2F3A59] flex items-center justify-center shrink-0 mt-0.5">
+                  <Music className="w-4 h-4 text-emerald-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-white leading-tight">
+                    โหมดเพลงตู้เกม (Arcade BGM Track)
+                  </div>
+                  <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                    เลือกสลับเพลงพื้นหลังสไตล์ตู้เกมอาร์เคด หรือปล่อยให้เปลี่ยนตามฉากอัตโนมัติ
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {BGM_MODE_OPTIONS.map((opt) => {
+                const activeMode = settings.bgmTrackMode ?? 'AUTO';
+                const selected = activeMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={masterOff}
+                    onClick={() => {
+                      soundFx.tap();
+                      updateField({ bgmTrackMode: opt.id });
+                    }}
+                    className={`p-2 border text-left transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      selected
+                        ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                        : 'bg-[#121629] hover:bg-[#19203A] border-[#2C3654] text-slate-300'
+                    }`}
+                  >
+                    <div className="text-[11px] font-mono font-bold truncate leading-tight">
+                      {opt.label}
+                    </div>
+                    <div className="text-[10px] text-slate-400 leading-tight mt-0.5">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* 2. Ultimate & Henshin Volume */}
           <VolumeSliderRow

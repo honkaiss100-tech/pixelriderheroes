@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Backpack,
   BookOpen,
   Crown,
   Flame,
   Gem,
+  HelpCircle,
   Lock,
   Play,
   Search,
@@ -27,6 +29,7 @@ import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../dat
 import {
   AnimState,
   CharacterDefinition,
+  ElementType,
   EquipSlot,
   PlayerSaveState,
   Rarity,
@@ -34,7 +37,8 @@ import {
   RiderFormMode,
   RiderRole,
 } from '../types/game';
-import { RARITY_COLORS } from '../utils/gameLogic';
+import { getCommanderLevel, RARITY_COLORS } from '../utils/gameLogic';
+import { ELEMENTS, ELEMENT_META, getCountersForElement } from '../utils/elementSystem';
 import { soundFx } from '../utils/soundFx';
 import { PixelSprite } from './PixelSprite';
 import { RelicIcon } from './RelicIcon';
@@ -42,6 +46,9 @@ import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 import { EvoltoUltimateCutscene } from './EvoltoUltimateCutscene';
 import { BuffCodexPanel } from './BuffCodexPanel';
 import { AttackVfxCodexPanel } from './AttackVfxCodexPanel';
+import { ElementsCodexPanel } from './ElementsCodexPanel';
+import { GameGuideCodexPanel, ItemsCodexPanel } from './ItemsAndGuideCodexPanel';
+import { ElementBadge, ElementIcon } from './ElementBadge';
 import { BuffIcon } from './BuffIcon';
 import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
 import { RarityCharacterFrame, RARITY_FRAME_META } from './RarityCharacterFrame';
@@ -52,14 +59,25 @@ interface CodexViewProps {
   save: PlayerSaveState;
 }
 
-type CodexSection = 'RIDERS' | 'BOSSES' | 'MONSTERS' | 'RELICS' | 'BUFFS' | 'ATTACK_VFX';
+type CodexSection =
+  | 'RIDERS'
+  | 'BOSSES'
+  | 'MONSTERS'
+  | 'RELICS'
+  | 'ELEMENTS'
+  | 'ITEMS'
+  | 'GUIDE'
+  | 'BUFFS'
+  | 'ATTACK_VFX';
 
 export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const [section, setSection] = useState<CodexSection>('RIDERS');
   const [search, setSearch] = useState('');
   const [riderRarityFilter, setRiderRarityFilter] = useState<'ALL' | 'EVENT' | Rarity>('ALL');
   const [riderRoleFilter, setRiderRoleFilter] = useState<'ALL' | RiderRole>('ALL');
+  const [riderElementFilter, setRiderElementFilter] = useState<'ALL' | ElementType>('ALL');
   const [bossTierFilter, setBossTierFilter] = useState<'ALL' | 'FINAL_BOSS' | 'MINI_BOSS'>('ALL');
+  const commanderLevel = getCommanderLevel(save);
 
   const [selectedRiderId, setSelectedRiderId] = useState<string>(CHARACTERS[0]?.id || 'PR-001');
   const [selectedBossId, setSelectedBossId] = useState<string>(CODEX_ENEMIES[0].id);
@@ -102,17 +120,20 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           return false;
         }
         if (riderRoleFilter !== 'ALL' && c.role !== riderRoleFilter) return false;
+        if (riderElementFilter !== 'ALL' && c.element !== riderElementFilter) return false;
         if (!q) return true;
         const form = getRiderFormDef(c.id);
+        const elMeta = ELEMENT_META[c.element];
         return (
           c.name.toLowerCase().includes(q) ||
           c.title.toLowerCase().includes(q) ||
           c.element.toLowerCase().includes(q) ||
+          elMeta.labelTh.toLowerCase().includes(q) ||
           c.role.toLowerCase().includes(q) ||
           (form?.formName.toLowerCase().includes(q) ?? false)
         );
       }),
-    [riderRarityFilter, riderRoleFilter, q]
+    [riderRarityFilter, riderRoleFilter, riderElementFilter, q]
   );
 
   const filteredBosses = useMemo(
@@ -186,7 +207,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             style={{ fontFamily: 'var(--font-display)' }}
           >
             <BookOpen className="w-5 h-5 text-cyan-300" />
-            <span>CODEX · สารานุกรมไรเดอร์ &amp; มอนสเตอร์</span>
+            <span>CODEX · ศูนย์รวมข้อมูลเกมทั้งหมด</span>
           </h2>
         </div>
 
@@ -215,11 +236,14 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           {(
             [
               { id: 'RIDERS' as const, label: `RIDERS (${CHARACTERS.length})`, icon: Shield },
+              { id: 'ELEMENTS' as const, label: 'ธาตุ & ดาเมจ (8)', icon: Flame },
+              { id: 'ITEMS' as const, label: 'ไอเทม & เหรียญ (19)', icon: Backpack },
+              { id: 'RELICS' as const, label: `RELICS (${RELIC_SETS.length})`, icon: Gem },
               { id: 'BOSSES' as const, label: `BOSSES (${bossList.length})`, icon: Crown },
               { id: 'MONSTERS' as const, label: `MONSTERS (${monsterList.length})`, icon: Skull },
-              { id: 'RELICS' as const, label: `RELICS (${RELIC_SETS.length})`, icon: Gem },
               { id: 'BUFFS' as const, label: 'BUFFS (6x5)', icon: Sparkles },
               { id: 'ATTACK_VFX' as const, label: 'ATTACK VFX (11)', icon: Swords },
+              { id: 'GUIDE' as const, label: 'คู่มือโหมด (8)', icon: HelpCircle },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -328,6 +352,44 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 );
               })}
             </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                onClick={() => {
+                  soundFx.tap();
+                  setRiderElementFilter('ALL');
+                }}
+                className={`px-2 py-0.5 text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+                  riderElementFilter === 'ALL'
+                    ? 'bg-cyan-500 text-[#090B14] border-cyan-200'
+                    : 'bg-[#12172B] text-slate-300 border-white/10 hover:border-white/30'
+                }`}
+              >
+                ALL EL
+              </button>
+              {ELEMENTS.map((el) => {
+                const em = ELEMENT_META[el];
+                const active = riderElementFilter === el;
+                const count = CHARACTERS.filter((c) => c.element === el).length;
+                return (
+                  <button
+                    key={el}
+                    onClick={() => {
+                      soundFx.tap();
+                      setRiderElementFilter((prev) => (prev === el ? 'ALL' : el));
+                    }}
+                    title={`${em.labelEn} (${em.labelTh}) — ${em.descTh}`}
+                    className={`px-1.5 py-0.5 text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
+                      active
+                        ? `${em.bgClass} ${em.borderClass} ${em.textClass}`
+                        : 'bg-[#12172B] text-slate-300 border-white/10 hover:border-white/30'
+                    }`}
+                  >
+                    <ElementIcon element={el} size={14} glow={active} />
+                    <span>{em.shortTh} ({count})</span>
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="max-h-[540px] overflow-y-auto space-y-1.5 pr-1">
               {filteredRiders.map((c) => {
@@ -378,8 +440,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                       </div>
                       <div className="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
                         <RoleIcon role={c.role} size={14} glow={false} />
+                        <ElementIcon element={c.element} size={14} />
                         <span className="truncate">
-                          {c.role} · {c.element}
+                          {c.role} · {ELEMENT_META[c.element].shortTh}
                           {c.isLimited ? ' · Event Limited' : ''}
                         </span>
                       </div>
@@ -471,11 +534,11 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
               <div className="flex-1 min-w-0 w-full space-y-2 text-center sm:text-left break-words">
                 <div className="text-[11px] font-mono text-amber-300 flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
                   <RoleBadge role={activeRider.role} size="sm" />
+                  <ElementBadge element={activeRider.element} size="sm" showThai />
                   <span className="break-words">
                     <strong className={RARITY_FRAME_META[activeRider.rarity].nameClass}>
                       {RARITY_FRAME_META[activeRider.rarity].label}
-                    </strong>{' '}
-                    · {activeRider.element}
+                    </strong>
                     {activeRider.isLimited ? ' · Event Limited' : ''}
                     {activeRiderProg?.unlocked ? ` · OWNED (LV ${activeRiderProg.level})` : ' · LOCKED'}
                   </span>
@@ -505,6 +568,35 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                   {effectivePreviewForm === 'FINAL' && activeRiderForm ? activeRiderForm.lore : activeRider.lore}
                 </p>
                 <div className="text-[11px] font-mono text-slate-400 break-words">{activeRider.visualNotes}</div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[10px] font-mono">
+                  <span className="inline-flex items-center gap-1 text-emerald-300 bg-emerald-950/50 border border-emerald-500/35 px-2 py-0.5">
+                    ชนะทาง:
+                    {ELEMENT_META[activeRider.element].strongAgainst.length > 0
+                      ? ELEMENT_META[activeRider.element].strongAgainst.map((s) => (
+                          <span key={s} className="inline-flex items-center gap-0.5 text-emerald-100">
+                            <ElementIcon element={s} size={13} />
+                            {ELEMENT_META[s].shortTh}
+                          </span>
+                        ))
+                      : ' —'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-rose-300 bg-rose-950/50 border border-rose-500/35 px-2 py-0.5">
+                    แพ้ทาง:
+                    {getCountersForElement(activeRider.element).length > 0
+                      ? getCountersForElement(activeRider.element).map((c) => (
+                          <span key={c.element} className="inline-flex items-center gap-0.5 text-rose-100">
+                            <ElementIcon element={c.element} size={13} />
+                            {ELEMENT_META[c.element].shortTh} ×{c.multiplier.toFixed(1)}
+                          </span>
+                        ))
+                      : ' ไม่แพ้ทาง'}
+                  </span>
+                  {activeRider.element === 'Psychic' && (
+                    <span className="text-fuchsia-200 bg-fuchsia-950/60 border border-fuchsia-400/50 px-2 py-0.5">
+                      ข้าม DEF 20%
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -782,8 +874,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-400 truncate">{e.thTitle}</div>
-                        <div className="text-[10px] font-mono text-slate-400 truncate">
-                          {e.element} · Skill: {e.skillName}
+                        <div className="text-[10px] font-mono text-slate-400 truncate inline-flex items-center gap-1">
+                          <ElementIcon element={e.element} size={13} />
+                          <span>{ELEMENT_META[e.element].shortTh} · Skill: {e.skillName}</span>
                         </div>
                       </div>
                     </button>
@@ -858,8 +951,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
 
                 <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
                   <div className="text-[11px] font-mono text-rose-300 flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                    <ElementBadge element={activeEntry.element} size="xs" showThai />
                     <span>
-                      {activeEntry.tier.replace('_', ' ')} · Element: {activeEntry.element} · {activeEntry.era}
+                      {activeEntry.tier.replace('_', ' ')} · {activeEntry.era}
                     </span>
                     {activeEntry.era.includes('My-th') && (
                       <span className="px-1.5 py-0.5 bg-rose-500/25 border border-rose-400/60 text-rose-200 text-[9px] font-bold">
@@ -920,6 +1014,20 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                     <Swords className="w-3.5 h-3.5" /> TACTICAL COUNTER TIP
                   </div>
                   <p className="text-xs text-emerald-100 leading-relaxed">{activeEntry.defeatTip}</p>
+                  {getCountersForElement(activeEntry.element).length > 0 && (
+                    <div className="pt-1.5 border-t border-emerald-500/25 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                      <span className="text-emerald-300">แนะนำธาตุชนะทาง:</span>
+                      {getCountersForElement(activeEntry.element).map((c) => (
+                        <span
+                          key={c.element}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-black/40 border border-emerald-400/50 text-white"
+                        >
+                          <ElementIcon element={c.element} size={14} />
+                          {ELEMENT_META[c.element].shortTh} ×{c.multiplier.toFixed(1)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1111,6 +1219,15 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
           </section>
         </div>
       )}
+
+      {/* ==================== TAB: ELEMENTS & DAMAGE FORMULA ==================== */}
+      {section === 'ELEMENTS' && <ElementsCodexPanel save={save} searchQuery={search} />}
+
+      {/* ==================== TAB: ITEMS & CURRENCIES ==================== */}
+      {section === 'ITEMS' && <ItemsCodexPanel save={save} searchQuery={search} />}
+
+      {/* ==================== TAB: GAME MODES & SYSTEM GUIDE ==================== */}
+      {section === 'GUIDE' && <GameGuideCodexPanel commanderLevel={commanderLevel} />}
 
       {/* ==================== TAB 5: 6-CATEGORY BUFF SYSTEM ==================== */}
       {section === 'BUFFS' && <BuffCodexPanel searchQuery={search} />}

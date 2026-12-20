@@ -22,6 +22,7 @@ import { EvoltoUltimateCutscene, EvoltoUltimateTargetHero } from './EvoltoUltima
 import { PixelExplosionEffect, UltimateTargetEnemy } from './CutsceneEffects';
 import { BattleBuffStrip, HeroBuffDetailModal, HeroBuffInspectorTarget } from './BuffIcon';
 import { RoleIcon } from './RoleBadge';
+import { computeFinalElementalDamage, getElementalMatchup } from '../utils/elementSystem';
 import { UnitBuffVfxOverlay } from './PixelBuffVfx';
 import { ArenaAttackTravelVfx, UnitAttackPhaseVfx } from './PixelAttackVfx';
 import { BuffIconId, resolveRiderBuffProfile } from '../data/buffSystem';
@@ -166,21 +167,13 @@ function getElementVfxKind(element?: ElementType, isCrit = false): VfxKind {
 
 function getElementBeamTone(element?: ElementType): ArenaBeamFxProps['tone'] {
   if (element === 'Fire') return 'crimson';
-  if (element === 'Shadow') return 'violet';
+  if (element === 'Shadow' || element === 'Psychic') return 'violet';
   if (element === 'Lightning' || element === 'Water' || element === 'Wind') return 'cyan';
   return 'amber';
 }
 
-function getModeElementalAdvantage(attacker?: ElementType, defender?: ElementType): number {
-  if (!attacker || !defender) return 1.0;
-  if (attacker === 'Fire' && defender === 'Wind') return 1.2;
-  if (attacker === 'Wind' && defender === 'Earth') return 1.2;
-  if (attacker === 'Earth' && defender === 'Lightning') return 1.2;
-  if (attacker === 'Lightning' && defender === 'Water') return 1.2;
-  if (attacker === 'Water' && defender === 'Fire') return 1.2;
-  if ((attacker === 'Light' && defender === 'Shadow') || (attacker === 'Shadow' && defender === 'Light')) return 1.2;
-  if (attacker === 'Steel' && defender === 'Physical') return 1.2;
-  return 1.0;
+function getModeElementalAdvantage(attacker?: ElementType, defender?: ElementType) {
+  return getElementalMatchup(attacker, defender);
 }
 
 type ActionKind = 'BASIC' | 'ACTIVE' | 'ULTIMATE' | 'GUARD';
@@ -917,7 +910,6 @@ export const ModeBattleModal: React.FC<{
               const isCrit = Math.random() < critChance;
               if (isCrit) anyCrit = true;
               const targetEl = t.enemyDef?.element || t.charDef?.element;
-              const elMult = getModeElementalAdvantage(char.element, targetEl);
               const cond = computeConditionalDamageMult({
                 actor,
                 target: nextUnits[tIdx],
@@ -935,33 +927,41 @@ export const ModeBattleModal: React.FC<{
               const hadBuffBefore = targetBefore.atkBuffTurns > 0 || targetBefore.defBuffTurns > 0 || targetBefore.spdBuffTurns > 0 || targetBefore.shieldHp > 0;
               const rb = actor.relicBonuses;
               const bonusDefPen = rb?.defPenPct || 0;
-              const effTargetDef =
-                t.def *
-                Math.max(0, 1 - (t.defDebuffPct || 0) / 100) *
-                Math.max(0, 1 - ((skill.ignoreDefPct || 0) + bonusDefPen) / 100);
               const relicDmgMult =
                 1 +
                 (wasDebuffedBefore ? (rb?.debuffedDmgPct || 0) : 0) / 100 +
                 (wasBurningBefore ? (rb?.burnDmgPct || 0) : 0) / 100 +
                 ((skill.hits ?? 1) > 1 ? (rb?.multiHitDmgPct || 0) : 0) / 100 +
                 (getEffectiveUnitSpd(actor) > getEffectiveUnitSpd(targetBefore) ? (rb?.spdDiffDmgPct || 0) : 0) / 100;
-              const raw =
-                effAtk *
-                totalMult *
-                skillScale *
-                cond.mult *
-                relicDmgMult *
-                elMult *
-                (isCrit ? critMult : 1) *
-                (0.94 + Math.random() * 0.12);
-              const dmg = Math.max(15, Math.round(raw * (100 / (100 + effTargetDef * 0.75))));
+              const dmgRes = computeFinalElementalDamage({
+                atk: effAtk,
+                skillMult: totalMult,
+                defenderDef: t.def,
+                defDebuffPct: t.defDebuffPct || 0,
+                ignoreDefPct: (skill.ignoreDefPct || 0) + bonusDefPen,
+                attackerElement: char.element,
+                defenderElement: targetEl,
+                critMult: isCrit ? critMult : 1,
+                extraMult: skillScale * cond.mult * relicDmgMult,
+                minDamageFloor: 15,
+              });
+              const elMult = dmgRes.matchup.multiplier;
+              const elTag = dmgRes.matchup.relation === 'OPPOSITE' ? 'COUNTER! ' : elMult >= 1.5 ? 'WEAK! ' : elMult < 1 ? 'RESIST ' : '';
+              const dmg = dmgRes.damage;
               let followUpDmg = 0;
               if (skill.followUpMult && skill.followUpMult > 0) {
                 const fuMult = 1 + (rb?.followUpDmgPct || 0) / 100;
-                followUpDmg = Math.max(
-                  10,
-                  Math.round(effAtk * skill.followUpMult * fuMult * skillScale * elMult * (100 / (100 + effTargetDef * 0.75)))
-                );
+                followUpDmg = computeFinalElementalDamage({
+                  atk: effAtk,
+                  skillMult: skill.followUpMult,
+                  defenderDef: t.def,
+                  defDebuffPct: t.defDebuffPct || 0,
+                  ignoreDefPct: (skill.ignoreDefPct || 0) + bonusDefPen,
+                  attackerElement: char.element,
+                  defenderElement: targetEl,
+                  extraMult: fuMult * skillScale,
+                  minDamageFloor: 10,
+                }).damage;
               }
               let combined = dmg + followUpDmg;
               const deb = applyHitDebuffsToTarget(
@@ -1018,7 +1018,7 @@ export const ModeBattleModal: React.FC<{
               const debTag = deb.tags.length > 0 ? ` ${deb.tags[0]}` : '';
               spawnPopup(
                 t.uid,
-                `${isCrit ? 'CRIT! ' : elMult > 1 ? 'WEAK! ' : ''}-${dmg}${hitsTag}${debTag}`,
+                `${isCrit ? 'CRIT! ' : elTag}-${dmg}${hitsTag}${debTag}`,
                 isCrit ? 'crit' : 'damage'
               );
               if (followUpDmg > 0) {
@@ -1331,10 +1331,16 @@ export const ModeBattleModal: React.FC<{
           (heroTarget.dmgCutTurns > 0 ? heroTarget.dmgCutPct / 100 : 0) +
           bossCut +
           ryuki4PcCut;
-        const rawDmg = Math.max(
-          10,
-          Math.round((effEnemyAtk * mult * (isAoe ? 0.72 : 1) - effDef * 0.42) * Math.max(0.35, 1 - dmgCut))
-        );
+        const enemyDmgRes = computeFinalElementalDamage({
+          atk: effEnemyAtk,
+          skillMult: mult * (isAoe ? 0.72 : 1),
+          defenderDef: effDef,
+          attackerElement: actor.enemyDef?.element || actor.charDef?.element,
+          defenderElement: heroTarget.charDef?.element,
+          extraMult: Math.max(0.35, 1 - dmgCut),
+          minDamageFloor: 10,
+        });
+        const rawDmg = enemyDmgRes.damage;
         const shieldRes = applyShieldDamageAbsorption(heroTarget.shieldHp, rawDmg);
         const gaugeGuardBonusEn = heroTarget.gaugeGuard && shieldRes.absorbed > 0 ? 10 : 0;
         let nextHp = Math.max(0, heroTarget.hp - shieldRes.remainingDmg);
@@ -1657,7 +1663,7 @@ export const ModeBattleModal: React.FC<{
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-1.5 sm:p-4 pl-safe pr-safe pt-safe pb-safe">
       <div
-        className={`mode-battle-shell relative w-full max-w-5xl h-[95dvh] sm:h-[90dvh] max-h-[740px] bg-[#090B10] border-2 border-[#D9B675] shadow-2xl flex flex-col overflow-hidden ${
+        className={`mode-battle-shell relative w-full max-w-6xl 2xl:max-w-[1260px] h-[95dvh] sm:h-[90dvh] max-h-[820px] bg-[#090B10] border-2 border-[#D9B675] shadow-2xl flex flex-col overflow-hidden ${
           arenaShake ? 'animate-arena-shake' : ''
         }`}
       >
@@ -1681,21 +1687,21 @@ export const ModeBattleModal: React.FC<{
         )}
 
         {/* Top Combat Header */}
-        <div className="mode-battle-header relative z-20 px-2.5 sm:px-5 py-1 sm:py-2 bg-[#0E1324]/95 border-b border-[#D9B675]/40 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0">
-          <div className="min-w-0">
-            <div className="text-[9.5px] sm:text-[10px] font-mono text-[#D9B675] uppercase truncate">{config.modeTitle}</div>
-            <div className="battle-stage-title text-xs sm:text-base font-bold text-white truncate" style={{ fontFamily: 'var(--font-display)' }}>
+        <div className="mode-battle-header relative z-20 px-2.5 sm:px-5 py-1 sm:py-2 bg-[#0E1324]/95 border-b border-[#D9B675]/40 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 shrink-0 overflow-hidden">
+          <div className="min-w-0 flex-1">
+            <div className="text-[9.5px] sm:text-[10px] font-mono text-[#D9B675] uppercase truncate leading-tight">{config.modeTitle}</div>
+            <div className="battle-stage-title text-xs sm:text-base font-bold text-white truncate leading-tight" style={{ fontFamily: 'var(--font-display)' }}>
               {config.stageTitle} · WAVE {roundNum}{config.maxWaves ? `/${config.maxWaves}` : ''}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+          <div className="flex flex-nowrap items-center gap-1 sm:gap-1.5 shrink-0">
             {config.isRaid && (
-              <div className="px-2 py-0.5 sm:py-1 bg-rose-950/90 border border-rose-500/70 text-[10px] sm:text-xs font-mono font-bold text-rose-200 tabular-nums">
+              <div className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-rose-950/90 border border-rose-500/70 text-[10px] sm:text-xs font-mono font-bold text-rose-200 tabular-nums whitespace-nowrap">
                 DMG {damageDealt.toLocaleString()}
               </div>
             )}
-            <div className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-[#141A30] border border-cyan-500/40 text-[10px] sm:text-xs font-mono font-bold text-cyan-300 tabular-nums">
+            <div className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-[#141A30] border border-cyan-500/40 text-[10px] sm:text-xs font-mono font-bold text-cyan-300 tabular-nums whitespace-nowrap">
               AP {teamAp}/{MAX_TEAM_AP}
             </div>
             <button

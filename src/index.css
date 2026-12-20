@@ -166,11 +166,11 @@
   }
 }
 
-/* ================= BATTLE CHARACTER & BOSS SCALING (PIXEL-SHARP PROPORTIONAL) ================= */
+/* ================= BATTLE CHARACTER & BOSS SCALING (FLUID PROPORTIONAL CLAMP) ================= */
 .battle-sprite-unit canvas,
 .battle-sprite-unit img {
-  width: 78px !important;
-  height: 78px !important;
+  width: clamp(66px, min(11.5vw, 17dvh), 146px) !important;
+  height: clamp(66px, min(11.5vw, 17dvh), 146px) !important;
   aspect-ratio: 1 / 1;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -178,26 +178,15 @@
 
 .battle-sprite-boss canvas,
 .battle-sprite-boss img {
-  width: 94px !important;
-  height: 94px !important;
+  width: clamp(82px, min(13.8vw, 20.5dvh), 172px) !important;
+  height: clamp(82px, min(13.8vw, 20.5dvh), 172px) !important;
   aspect-ratio: 1 / 1;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
-/* Compact Landscape Mobile (e.g. 844x390, 667x375): smaller symmetrical sprites & tighter auras */
+/* Compact Landscape Mobile (e.g. 844x390, 667x375): tighter auras & clean title framing */
 @media (max-height: 539px) {
-  .battle-sprite-unit canvas,
-  .battle-sprite-unit img {
-    width: 62px !important;
-    height: 62px !important;
-  }
-
-  .battle-sprite-boss canvas,
-  .battle-sprite-boss img {
-    width: 76px !important;
-    height: 76px !important;
-  }
 
   .battle-buff-vfx {
     width: 122% !important;
@@ -240,50 +229,7 @@
   }
 }
 
-/* Tablet Landscape (e.g. 1024x768) */
-@media (min-width: 768px) and (min-height: 540px) {
-  .battle-sprite-unit canvas,
-  .battle-sprite-unit img {
-    width: 118px !important;
-    height: 118px !important;
-  }
-
-  .battle-sprite-boss canvas,
-  .battle-sprite-boss img {
-    width: 136px !important;
-    height: 136px !important;
-  }
-}
-
-/* Desktop (1200px+ wide and >= 660px tall, e.g. 1366x768, 1920x1080) */
-@media (min-width: 1200px) and (min-height: 660px) {
-  .battle-sprite-unit canvas,
-  .battle-sprite-unit img {
-    width: 136px !important;
-    height: 136px !important;
-  }
-
-  .battle-sprite-boss canvas,
-  .battle-sprite-boss img {
-    width: 156px !important;
-    height: 156px !important;
-  }
-}
-
-/* Large Desktop (1600px+ wide and >= 900px tall, e.g. 1920x1080) */
-@media (min-width: 1600px) and (min-height: 900px) {
-  .battle-sprite-unit canvas,
-  .battle-sprite-unit img {
-    width: 146px !important;
-    height: 146px !important;
-  }
-
-  .battle-sprite-boss canvas,
-  .battle-sprite-boss img {
-    width: 168px !important;
-    height: 168px !important;
-  }
-}
+/* Fluid clamp() handles Phone landscape, iPad, Laptop, and PC cleanly */
 
 @keyframes floatDamage {
   0% {
@@ -2249,13 +2195,13 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 
 /* ================= RESPONSIVE GAME HUD, DOCK & ARENA LAYOUT ================= */
 .battle-top-hud {
-  height: 44px;
+  height: calc(44px + env(safe-area-inset-top));
 }
 
 .battle-nav-dock {
   position: fixed;
   left: max(0.5rem, env(safe-area-inset-left));
-  top: 56px;
+  top: calc(56px + env(safe-area-inset-top));
   bottom: max(0.5rem, env(safe-area-inset-bottom));
   z-index: 30;
   display: flex;
@@ -2270,7 +2216,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 }
 
 .battle-subheader {
-  padding-top: 50px;
+  padding-top: calc(50px + env(safe-area-inset-top));
   padding-left: max(4.5rem, calc(4.5rem + env(safe-area-inset-left)));
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
@@ -2291,7 +2237,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 }
 
 .battle-cutin-wrap {
-  top: 128px;
+  top: calc(128px + env(safe-area-inset-top));
   left: max(4.35rem, calc(4.35rem + env(safe-area-inset-left)));
   right: max(0.75rem, env(safe-area-inset-right));
 }
@@ -2304,12 +2250,12 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 /* Tablet (600px–1199px, height >= 540px): Compact Left Sidebar & Reduced HUD Spacing */
 @media (min-width: 600px) and (max-width: 1199px) and (min-height: 540px) {
   .battle-top-hud {
-    height: 40px;
+    height: calc(40px + env(safe-area-inset-top));
   }
 
   .battle-nav-dock {
     left: max(0.35rem, env(safe-area-inset-left));
-    top: 48px;
+    top: calc(48px + env(safe-area-inset-top));
     gap: 0.25rem;
   }
 
@@ -2319,7 +2265,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .battle-subheader {
-    padding-top: 44px;
+    padding-top: calc(44px + env(safe-area-inset-top));
     padding-left: max(3.75rem, calc(3.75rem + env(safe-area-inset-left)));
   }
 
@@ -2336,7 +2282,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .battle-cutin-wrap {
-    top: 110px;
+    top: calc(110px + env(safe-area-inset-top));
     left: max(3.75rem, calc(3.75rem + env(safe-area-inset-left)));
   }
 
@@ -2372,22 +2318,28 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 
   /* Battle Top HUD */
   .battle-top-hud {
-    height: 28px;
+    height: calc(34px + env(safe-area-inset-top));
     padding-left: max(0.35rem, env(safe-area-inset-left)) !important;
     padding-right: max(0.35rem, env(safe-area-inset-right)) !important;
   }
 
   .battle-hud-btn {
-    height: 20px !important;
+    height: 22px !important;
     padding-left: 0.325rem !important;
     padding-right: 0.325rem !important;
     font-size: 9px !important;
     gap: 0.2rem !important;
   }
 
+  .battle-hud-profile-btn {
+    height: 27px !important;
+    padding-left: 0.2rem !important;
+    padding-right: 0.35rem !important;
+  }
+
   .battle-hud-icon-btn {
-    height: 20px !important;
-    width: 20px !important;
+    height: 22px !important;
+    width: 22px !important;
     padding: 0 !important;
   }
 
@@ -2414,9 +2366,18 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 
   /* Subheader & Battle Controls */
   .battle-subheader {
-    padding-top: 30px;
+    padding-top: calc(36px + env(safe-area-inset-top));
     padding-right: max(0.4rem, env(safe-area-inset-right));
     gap: 0.3rem !important;
+  }
+
+  .battle-patrol-card {
+    width: 108px !important;
+    padding: 0.22rem 0.35rem !important;
+  }
+
+  .battle-patrol-sync {
+    display: none !important;
   }
 
   .battle-event-btn {
@@ -2490,14 +2451,14 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 
   .battle-sprite-unit canvas,
   .battle-sprite-unit img {
-    width: 82px !important;
-    height: 82px !important;
+    width: clamp(58px, min(10.5vw, 19.5dvh), 82px) !important;
+    height: clamp(58px, min(10.5vw, 19.5dvh), 82px) !important;
   }
 
   .battle-sprite-boss canvas,
   .battle-sprite-boss img {
-    width: 102px !important;
-    height: 102px !important;
+    width: clamp(72px, min(13vw, 24dvh), 100px) !important;
+    height: clamp(72px, min(13vw, 24dvh), 100px) !important;
   }
 
   .battle-cutin-sprite canvas,
@@ -2628,7 +2589,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
   }
 
   .battle-cutin-wrap {
-    top: 30px;
+    top: calc(36px + env(safe-area-inset-top));
     right: max(0.5rem, env(safe-area-inset-right));
     max-width: 290px;
     margin-left: auto;
@@ -2652,7 +2613,7 @@ html[data-gfx-vfx="off"] .title-vfx-layer {
 @media (min-width: 560px) and ((max-height: 539px) or (max-width: 599px)) {
   .battle-nav-dock {
     left: max(0.25rem, env(safe-area-inset-left));
-    top: 32px;
+    top: calc(38px + env(safe-area-inset-top));
     bottom: max(0.25rem, env(safe-area-inset-bottom));
     gap: 0.2rem;
     padding: 1px 0;

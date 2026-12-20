@@ -255,7 +255,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
         ],
         enemies: [
           makeEnemy('s13-a', 'Shocker Guard', 'shocker-combatman', 6, 'Shadow', 1120, 118, 48, 92, 'Dark Strike', 1.3),
-          makeEnemy('s13-b', 'Shadow Moon', 'shadow-moon', 7, 'Steel', 1850, 148, 62, 102, 'Satan Saber Slash', 1.55, true),
+          makeEnemy('s13-b', 'Shadow Moon', 'shadow-moon', 7, 'Shadow', 1850, 148, 62, 102, 'Satan Saber Slash', 1.55, true),
         ],
         firstClearRewards: { gold: 1400, exp: 1000, gems: 80, commanderExp: 120, coreCrystal: 3, relicDropChance: 0.6, relicRarity: 'SR' },
         repeatRewards: { gold: 650, exp: 480, gems: 0, commanderExp: 60, coreCrystal: 1, relicDropChance: 0.25, relicRarity: 'R' },
@@ -277,7 +277,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
           { speaker: 'ผู้บรรยาย', role: 'NARRATOR', text: 'หมอกหนาสีดำแผ่ปกคลุมแท่นบูชา เหล่ามอนสเตอร์เริ่มรวมพลรอบแกนพลังงาน' },
         ],
         enemies: [
-          makeEnemy('s14-a', 'Orphnoch Lancer', 'orphnoch-monster', 8, 'Steel', 1350, 138, 60, 98, 'Ash Impale', 1.4),
+          makeEnemy('s14-a', 'Orphnoch Lancer', 'orphnoch-monster', 8, 'Earth', 1350, 138, 60, 98, 'Ash Impale', 1.4),
           makeEnemy('s14-b', 'Gurongi Hunter', 'gurongi-monster', 8, 'Fire', 1420, 145, 56, 100, 'Gegeru Dive', 1.42),
         ],
         firstClearRewards: { gold: 1600, exp: 1150, gems: 70, commanderExp: 125, gearAlloy: 5, relicDropChance: 0.45, relicRarity: 'SR' },
@@ -301,7 +301,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
         ],
         enemies: [
           makeEnemy('s15-a', 'Ghost Sentinel', 'ghost-cloak-monster', 9, 'Shadow', 1580, 158, 64, 104, 'Spectral Scythe', 1.45),
-          makeEnemy('s15-b', 'Dopant Enforcer', 'dopant-monster', 10, 'Steel', 1650, 152, 70, 98, 'Memory Surge', 1.4),
+          makeEnemy('s15-b', 'Dopant Enforcer', 'dopant-monster', 10, 'Psychic', 1650, 152, 70, 98, 'Memory Surge', 1.4),
         ],
         firstClearRewards: { gold: 1850, exp: 1350, gems: 80, commanderExp: 140, skillModule: 3, coreCrystal: 2 },
         repeatRewards: { gold: 800, exp: 580, gems: 0, commanderExp: 70, skillModule: 1, gearAlloy: 2 },
@@ -403,7 +403,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
         ],
         enemies: [
           makeEnemy('s22-a', 'Worm Speedster', 'worm-monster', 15, 'Wind', 2400, 204, 82, 126, 'Hyper Dash', 1.48),
-          makeEnemy('s22-b', 'Orphnoch Guard', 'orphnoch-monster', 15, 'Steel', 2600, 198, 92, 108, 'Iron Lance', 1.42),
+          makeEnemy('s22-b', 'Orphnoch Guard', 'orphnoch-monster', 15, 'Earth', 2600, 198, 92, 108, 'Iron Lance', 1.42),
         ],
         firstClearRewards: { gold: 2400, exp: 1800, gems: 80, commanderExp: 155, skillModule: 3, relicDropChance: 0.5, relicRarity: 'SR' },
         repeatRewards: { gold: 980, exp: 720, gems: 0, commanderExp: 80, skillModule: 1 },
@@ -449,7 +449,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
           { speaker: 'Kabuto', role: 'HERO', text: 'คุณย่าเคยพูดไว้ว่า… ผู้ที่เดินบนเส้นทางแห่งสวรรค์ จะเป็นผู้ควบคุมทุกอย่างได้เอง!' },
         ],
         enemies: [
-          makeEnemy('s24-a', 'Dopant Striker', 'dopant-monster', 19, 'Steel', 2950, 224, 104, 118, 'Memory Surge', 1.5),
+          makeEnemy('s24-a', 'Dopant Striker', 'dopant-monster', 19, 'Psychic', 2950, 224, 104, 118, 'Memory Surge', 1.5),
           makeEnemy('s24-b', 'Deadman Zealot', 'deadman-monster', 19, 'Shadow', 2850, 232, 96, 120, 'Vistamp Burst', 1.52),
         ],
         firstClearRewards: { gold: 3200, exp: 2400, gems: 90, commanderExp: 180, gearAlloy: 6, relicRemains: 20 },
@@ -552,7 +552,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
         ],
         enemies: [
           makeEnemy('s31-a', 'Jyamato Stalker', 'jyamato-monster', 26, 'Earth', 4400, 290, 128, 124, 'Thorn Lash', 1.5),
-          makeEnemy('s31-b', 'Dopant Enforcer', 'dopant-monster', 26, 'Steel', 4200, 282, 134, 120, 'Memory Pulse', 1.48),
+          makeEnemy('s31-b', 'Dopant Enforcer', 'dopant-monster', 26, 'Psychic', 4200, 282, 134, 120, 'Memory Pulse', 1.48),
         ],
         firstClearRewards: { gold: 3800, exp: 3000, gems: 100, commanderExp: 210, gearAlloy: 8 },
         repeatRewards: { gold: 1500, exp: 1100, gems: 0, commanderExp: 100, gearAlloy: 4 },
@@ -794,7 +794,7 @@ export const STORY_EPISODES: StoryEpisodeDefinition[] = [
         ],
         enemies: [
           makeEnemy('s44-a', 'Evolto Phantom', 'evolto-cobra', 46, 'Shadow', 11200, 555, 224, 154, 'Cobra Break', 1.88),
-          makeEnemy('s44-b', 'Shadow Moon Apex', 'shadow-moon', 46, 'Steel', 10500, 535, 228, 150, 'Satan Saber', 1.82),
+          makeEnemy('s44-b', 'Shadow Moon Apex', 'shadow-moon', 46, 'Shadow', 10500, 535, 228, 150, 'Satan Saber', 1.82),
         ],
         firstClearRewards: { gold: 8800, exp: 7200, gems: 190, commanderExp: 365, gearAlloy: 14, skillModule: 6 },
         repeatRewards: { gold: 3000, exp: 2350, gems: 0, commanderExp: 162, coreCrystal: 3 },

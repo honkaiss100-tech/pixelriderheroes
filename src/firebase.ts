@@ -5,15 +5,25 @@ import {
   enableNetwork,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// Standard initialization uses Firebase SDK's built-in auto-detect long-polling
-// (HTTP/2 streaming by default, automatically falling back to long-polling behind
-// buffering proxies) instead of forcing long-polling with a shortened timeout.
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Use HTTPS long-polling in browser environments to prevent WebChannel HTTP/2 streaming
+// handshake failures (`[code=unavailable]: The operation could not be completed`) behind
+// buffering proxies and cross-origin iframes. Uses SDK default timeout (no shortened timeout).
+export const db =
+  typeof window !== 'undefined'
+    ? initializeFirestore(
+        app,
+        {
+          experimentalForceLongPolling: true,
+        },
+        firebaseConfig.firestoreDatabaseId
+      )
+    : getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 void setPersistence(auth, browserLocalPersistence).catch(() => {
   // Ignore if storage persistence is restricted by browser privacy mode

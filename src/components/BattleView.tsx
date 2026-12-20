@@ -43,6 +43,8 @@ import { EvoltoUltimateCutscene, EvoltoUltimateTargetHero } from './EvoltoUltima
 import { PixelExplosionEffect, UltimateTargetEnemy } from './CutsceneEffects';
 import { BattleBuffStrip, HeroBuffDetailModal, HeroBuffInspectorTarget } from './BuffIcon';
 import { RoleIcon } from './RoleBadge';
+import { ElementIcon } from './ElementBadge';
+import { computeFinalElementalDamage, getElementalMatchup } from '../utils/elementSystem';
 import { UnitBuffVfxOverlay } from './PixelBuffVfx';
 import { ArenaAttackTravelVfx, UnitAttackPhaseVfx } from './PixelAttackVfx';
 import { getRookieRoadmap } from './StarterGuideModal';
@@ -157,20 +159,9 @@ function getElementVfxKind(element: ElementType, isCrit = false): VfxKind {
 
 function getElementBeamTone(element: ElementType): ArenaBeamFxProps['tone'] {
   if (element === 'Fire') return 'crimson';
-  if (element === 'Shadow') return 'violet';
+  if (element === 'Shadow' || element === 'Psychic') return 'violet';
   if (element === 'Lightning' || element === 'Water' || element === 'Wind') return 'cyan';
   return 'amber';
-}
-
-function getElementalAdvantage(attacker: ElementType, defender: ElementType): number {
-  if (attacker === 'Fire' && defender === 'Wind') return 1.2;
-  if (attacker === 'Wind' && defender === 'Earth') return 1.2;
-  if (attacker === 'Earth' && defender === 'Lightning') return 1.2;
-  if (attacker === 'Lightning' && defender === 'Water') return 1.2;
-  if (attacker === 'Water' && defender === 'Fire') return 1.2;
-  if ((attacker === 'Light' && defender === 'Shadow') || (attacker === 'Shadow' && defender === 'Light')) return 1.2;
-  if (attacker === 'Steel' && defender === 'Physical') return 1.2;
-  return 1.0;
 }
 
 interface SkillCutIn {
@@ -1143,11 +1134,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 isUltimate: actionType === 'ULTIMATE',
               });
               consumedStacks = Math.max(consumedStacks, cond.consumedStacks);
-              const effEnemyDef =
-                target.def *
-                Math.max(0, 1 - (target.defDebuffPercent || 0) / 100) *
-                Math.max(0, 1 - ((skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0)) / 100);
-              const elMult = target.enemyDef ? getElementalAdvantage(charDef.element, target.enemyDef.element) : 1;
               const targetIsDebuffed = target.defDebuffTurns > 0 || target.burnTurns > 0 || target.atkDebuffTurns > 0 || target.spdDebuffTurns > 0 || target.vulnTurns > 0 || target.silenceTurns > 0;
               const targetHadBuff = target.atkBuffTurns > 0 || target.defBuffTurns > 0 || target.spdBuffTurns > 0 || target.critBuffTurns > 0 || target.shieldHp > 0 || target.invincibleTurns > 0;
               const relic2PcDmgMult =
@@ -1156,15 +1142,21 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 (target.burnTurns > 0 ? (actor.relicBonuses?.burnDmgPct || 0) / 100 : 0) +
                 ((skill.hits || 1) > 1 ? (actor.relicBonuses?.multiHitDmgPct || 0) / 100 : 0) +
                 (actor.spd > target.spd ? (actor.relicBonuses?.spdDiffDmgPct || 0) / 100 : 0);
-              const raw =
-                effectiveAtk *
-                totalMult *
-                skillScale *
-                cond.mult *
-                relic2PcDmgMult *
-                elMult *
-                (isCrit ? actorCritMult : 1);
-              let mitigated = Math.max(25, Math.round(raw * (100 / (100 + effEnemyDef * 0.85))));
+              const dmgRes = computeFinalElementalDamage({
+                atk: effectiveAtk,
+                skillMult: totalMult,
+                defenderDef: target.def,
+                defDebuffPct: target.defDebuffPercent || 0,
+                ignoreDefPct: (skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0),
+                attackerElement: charDef.element,
+                defenderElement: target.enemyDef?.element,
+                critMult: isCrit ? actorCritMult : 1,
+                extraMult: skillScale * cond.mult * relic2PcDmgMult,
+                minDamageFloor: 25,
+              });
+              const elMult = dmgRes.matchup.multiplier;
+              const elTag = dmgRes.matchup.relation === 'OPPOSITE' ? 'COUNTER! ' : elMult >= 1.5 ? 'WEAK! ' : elMult < 1 ? 'RESIST ' : '';
+              let mitigated = dmgRes.damage;
               const deb = applyHitDebuffsToTarget(
                 { ...target, hp: Math.max(0, target.hp - mitigated), anim: 'DAMAGE' as const },
                 skill,
@@ -1224,7 +1216,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               const suffix = deb.tags.length > 0 ? ` ${deb.tags[0]}` : '';
               spawnPopup(
                 target.uid,
-                `${isCrit ? 'CRIT! ' : elMult > 1 ? 'WEAK! ' : ''}-${mitigated}${suffix}`,
+                `${isCrit ? 'CRIT! ' : elTag}-${mitigated}${suffix}`,
                 isCrit ? 'crit' : 'damage'
               );
             });
@@ -1267,11 +1259,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   isUltimate: actionType === 'ULTIMATE',
                 });
                 consumedStacks = cond.consumedStacks;
-                const effEnemyDef =
-                  curTarget.def *
-                  Math.max(0, 1 - (curTarget.defDebuffPercent || 0) / 100) *
-                  Math.max(0, 1 - ((skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0)) / 100);
-                const elMult = curTarget.enemyDef ? getElementalAdvantage(charDef.element, curTarget.enemyDef.element) : 1;
                 const targetIsDebuffed = curTarget.defDebuffTurns > 0 || curTarget.burnTurns > 0 || curTarget.atkDebuffTurns > 0 || curTarget.spdDebuffTurns > 0 || curTarget.vulnTurns > 0 || curTarget.silenceTurns > 0;
                 const targetHadBuff = curTarget.atkBuffTurns > 0 || curTarget.defBuffTurns > 0 || curTarget.spdBuffTurns > 0 || curTarget.critBuffTurns > 0 || curTarget.shieldHp > 0 || curTarget.invincibleTurns > 0;
                 const relic2PcDmgMult =
@@ -1280,22 +1267,35 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   (curTarget.burnTurns > 0 ? (actor.relicBonuses?.burnDmgPct || 0) / 100 : 0) +
                   ((skill.hits || 1) > 1 ? (actor.relicBonuses?.multiHitDmgPct || 0) / 100 : 0) +
                   (actor.spd > curTarget.spd ? (actor.relicBonuses?.spdDiffDmgPct || 0) / 100 : 0);
-                const raw =
-                  effectiveAtk *
-                  totalMult *
-                  skillScale *
-                  cond.mult *
-                  relic2PcDmgMult *
-                  elMult *
-                  (isCrit ? actorCritMult : 1);
-                const mitigated = Math.max(25, Math.round(raw * (100 / (100 + effEnemyDef * 0.85))));
+                const dmgRes = computeFinalElementalDamage({
+                  atk: effectiveAtk,
+                  skillMult: totalMult,
+                  defenderDef: curTarget.def,
+                  defDebuffPct: curTarget.defDebuffPercent || 0,
+                  ignoreDefPct: (skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0),
+                  attackerElement: charDef.element,
+                  defenderElement: curTarget.enemyDef?.element,
+                  critMult: isCrit ? actorCritMult : 1,
+                  extraMult: skillScale * cond.mult * relic2PcDmgMult,
+                  minDamageFloor: 25,
+                });
+                const elMult = dmgRes.matchup.multiplier;
+                const elTag = dmgRes.matchup.relation === 'OPPOSITE' ? 'COUNTER! ' : elMult >= 1.5 ? 'WEAK! ' : elMult < 1 ? 'RESIST ' : '';
+                const mitigated = dmgRes.damage;
                 let followUpDmg = 0;
                 if (skill.followUpMult && skill.followUpMult > 0) {
                   const fuMult = 1 + (actor.relicBonuses?.followUpDmgPct || 0) / 100;
-                  followUpDmg = Math.max(
-                    15,
-                    Math.round(effectiveAtk * skill.followUpMult * fuMult * skillScale * elMult * (100 / (100 + effEnemyDef * 0.85)))
-                  );
+                  followUpDmg = computeFinalElementalDamage({
+                    atk: effectiveAtk,
+                    skillMult: skill.followUpMult,
+                    defenderDef: curTarget.def,
+                    defDebuffPct: curTarget.defDebuffPercent || 0,
+                    ignoreDefPct: (skill.ignoreDefPct || 0) + (actor.relicBonuses?.defPenPct || 0),
+                    attackerElement: charDef.element,
+                    defenderElement: curTarget.enemyDef?.element,
+                    extraMult: fuMult * skillScale,
+                    minDamageFloor: 15,
+                  }).damage;
                 }
                 let combined = mitigated + followUpDmg;
                 const deb = applyHitDebuffsToTarget(
@@ -1363,7 +1363,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 const debTag = deb.tags.length > 0 ? ` ${deb.tags[0]}` : '';
                 spawnPopup(
                   target.uid,
-                  `${isCrit ? 'CRIT! ' : elMult > 1 ? 'WEAK! ' : ''}-${mitigated}${hitsTag}${debTag}`,
+                  `${isCrit ? 'CRIT! ' : elTag}-${mitigated}${hitsTag}${debTag}`,
                   isCrit ? 'crit' : 'damage'
                 );
                 if (followUpDmg > 0) {
@@ -1371,7 +1371,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 }
                 pushLog(
                   `${actor.name} ใช้ ${displaySkillName} ใส่ ${target.name} (-${combined.toLocaleString()}${
-                    elMult > 1 ? ' · WEAKNESS!' : ''
+                    elMult > 1 ? ` · ${dmgRes.matchup.labelTh}` : elMult < 1 ? ` · ${dmgRes.matchup.labelTh}` : ''
                   }${deb.tags.length > 0 ? `, ${deb.tags.join(', ')}` : ''})`
                 );
               }
@@ -1677,11 +1677,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
               (enemyDef.isBoss ? (heroTarget.relicBonuses?.bossDmgCutPct || 0) / 100 : 0) +
               ((heroTarget.tauntTurns > 0 || heroTarget.shieldHp > 0) && has4PcSet(heroTarget.relic4PcSets, 'ryuki-dragvisor') ? 0.1 : 0);
             const mult = useSkill ? enemyDef.skillMultiplier : 1.0;
-            const raw = effEnemyAtk * mult;
-            const dmg = Math.max(
-              18,
-              Math.round(raw * (100 / (100 + effDef * 0.9)) * Math.max(0.35, 1 - passiveDmgCut))
-            );
+            const enemyDmgRes = computeFinalElementalDamage({
+              atk: effEnemyAtk,
+              skillMult: mult,
+              defenderDef: effDef,
+              attackerElement: enemyDef.element,
+              defenderElement: heroTarget.charDef?.element,
+              extraMult: Math.max(0.35, 1 - passiveDmgCut),
+              minDamageFloor: 18,
+            });
+            const dmg = enemyDmgRes.damage;
             const shieldResult = applyShieldDamageAbsorption(heroTarget.shieldHp, dmg);
             const gaugeGuardBonusEn = heroTarget.gaugeGuard && shieldResult.absorbed > 0 ? 10 : 0;
             let nextHp = Math.max(0, heroTarget.hp - shieldResult.remainingDmg);
@@ -2072,8 +2077,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
       if (waveAdvanceTimerRef.current) window.clearTimeout(waveAdvanceTimerRef.current);
+      Object.values(unitAnimTimerRef.current).forEach((id) => window.clearTimeout(id));
+      unitAnimTimerRef.current = {};
     };
   }, [stage, prepKey]);
+
+  // Keep arcade BGM synced with boss vs regular stage when battle is foregrounded
+  useEffect(() => {
+    if (isBackgroundMode || isOverlayOpen) return;
+    soundFx.setBgmScene(stage.isBossStage ? 'boss' : 'battle');
+  }, [stage.isBossStage, isBackgroundMode, isOverlayOpen]);
 
   // Infinite Mode auto-advance on Floor Clear or auto-restart Floor 1 on Defeat
   useEffect(() => {
@@ -2552,7 +2565,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 }}
                 aria-label="เปิดระบบฟาร์มเจมและลาดตระเวน"
                 title={`ฟาร์มเจม · Energy Capsule ${patrolSummary.energyCapsules}/${patrolSummary.maxEnergyCapsules} · Sync ${syncPctClamped}%`}
-                className={`group w-[124px] sm:w-[162px] bg-[#0B1726]/92 border-2 px-2 py-1.5 sm:px-2.5 sm:py-2 text-left transition-all ${
+                className={`battle-patrol-card group w-[124px] sm:w-[162px] bg-[#0B1726]/92 border-2 px-2 py-1.5 sm:px-2.5 sm:py-2 text-left transition-all ${
                   patrolSummary.isPatrolling
                     ? 'border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
                     : 'border-cyan-400/70 hover:border-amber-300 shadow-[0_4px_14px_rgba(0,0,0,0.45)]'
@@ -2604,7 +2617,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="mt-1 sm:mt-1.5">
+                <div className="battle-patrol-sync mt-1 sm:mt-1.5">
                   <div className="flex items-center justify-between text-[8.5px] sm:text-[9px] font-mono text-slate-300/90 leading-none mb-0.5">
                     <span>SYNC</span>
                     <span className={patrolSummary.isPatrolling ? 'text-emerald-300 font-bold' : 'text-cyan-200'}>
@@ -3255,7 +3268,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   </div>
                   <div className="hidden lg:flex items-center justify-between text-[9px] font-mono text-slate-300">
                     <span>
-                      {hero.charDef?.role} · {hero.charDef?.rarity} · {hero.charDef?.element}
+                      <span className="inline-flex items-center gap-1">
+                        {hero.charDef?.element && <ElementIcon element={hero.charDef.element} size={13} />}
+                        {hero.charDef?.role} · {hero.charDef?.rarity} · {hero.charDef?.element}
+                      </span>
                     </span>
                     <span className={hero.energy >= 100 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
                       EN {hero.energy}/100

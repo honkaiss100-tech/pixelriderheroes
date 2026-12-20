@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, BuffCategoryId, BuffIconId } from '../data/buffSystem';
 import { isRiderRole, RoleIcon } from './RoleBadge';
+import { ElementIcon } from './ElementBadge';
 
 interface BuffIconProps {
   id: BuffIconId;
@@ -635,7 +636,12 @@ export const HeroBuffDetailModal: React.FC<HeroBuffDetailModalProps> = ({ target
             <div className="text-[10px] font-mono text-cyan-300 uppercase flex items-center gap-1.5">
               <span>COMBAT STATUS &amp; BUFF DETAILS ·</span>
               {isRiderRole(target.role) && <RoleIcon role={target.role} size={13} glow={false} />}
-              <span>{target.role || 'RIDER'} {target.element ? `· ${target.element}` : ''}</span>
+              <span>{target.role || 'RIDER'}</span>
+              {target.element && (
+                <span className="inline-flex items-center gap-1">
+                  · <ElementIcon element={target.element} size={13} /> {target.element}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-bold text-white truncate">{target.name}</h3>

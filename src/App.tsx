@@ -626,9 +626,46 @@ export default function App() {
     };
   }, []);
 
-  // Apply sound settings immediately, debounce localStorage JSON serialization for mobile smoothness
+  // Apply sound settings only when audio preferences actually change (avoids spamming BGM sync every save tick)
   useEffect(() => {
-    soundFx.applySettings(normalizeSoundSettings(save.soundSettings, save.soundEnabled));
+    soundFx.applySettings(effectiveSoundSettings);
+  }, [
+    effectiveSoundSettings.masterEnabled,
+    effectiveSoundSettings.masterVolume,
+    effectiveSoundSettings.bgmVolume,
+    effectiveSoundSettings.bgmTrackMode,
+    effectiveSoundSettings.uiVolume,
+    effectiveSoundSettings.sfxVolume,
+    effectiveSoundSettings.ultimateVolume,
+    effectiveSoundSettings.ultimateAudioMode,
+  ]);
+
+  // Keep arcade BGM scene synchronized with current screen, active modal battle, or menu panel
+  useEffect(() => {
+    if (screen === 'TITLE') {
+      soundFx.setBgmScene('title');
+      return;
+    }
+    if (showMythicEventModal) {
+      soundFx.setBgmScene('event');
+      return;
+    }
+    if (activeModeBattle) {
+      const isBossMode = Boolean(
+        activeModeBattle.isRaid || /boss|raid|lord|titan|king/i.test(activeModeBattle.stageTitle)
+      );
+      soundFx.setBgmScene(isBossMode ? 'boss' : 'battle');
+      return;
+    }
+    if (activePanel !== 'BATTLE') {
+      soundFx.setBgmScene('menu');
+      return;
+    }
+    soundFx.setBgmScene((save.infiniteFloor || 1) % 3 === 0 ? 'boss' : 'battle');
+  }, [screen, showMythicEventModal, activeModeBattle, activePanel, save.infiniteFloor]);
+
+  // Debounce localStorage JSON serialization for mobile smoothness
+  useEffect(() => {
     saveDirtyRef.current = true;
     const timer = window.setTimeout(() => {
       if (!saveDirtyRef.current) return;
@@ -756,7 +793,16 @@ export default function App() {
         },
       };
     });
-  }, [screen, save.tutorialStep, activeModeBattle, commanderLevel, modeTut?.activeMode, modeTut?.completedModes]);
+  }, [
+    screen,
+    save.tutorialStep,
+    save.totalBattlesWon,
+    save.infiniteBestFloor,
+    activeModeBattle,
+    commanderLevel,
+    modeTut?.activeMode,
+    modeTut?.completedModes,
+  ]);
 
   // Keep player locked inside the unlocked mode's guide until tutorial completes (survives reload)
   useEffect(() => {
@@ -1877,7 +1923,7 @@ export default function App() {
                 }}
                 aria-label="โปรไฟล์ เพื่อนออนไลน์ และเลเวลผู้บัญชาการ"
                 title={`โปรไฟล์ · เพื่อนออนไลน์ · Commander LV ${commanderLevel} (${commanderProgress.currentLevelExp.toLocaleString()}/${commanderProgress.nextLevelExp.toLocaleString()} TB)`}
-                className={`battle-hud-btn relative h-7 md:h-9 bg-gradient-to-r from-[#1A2040] via-[#1B1836] to-[#13203A] border-2 border-[#D9B675]/65 pl-1 pr-2 md:pr-2.5 flex items-center gap-1.5 md:gap-2 shrink-0 shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-all ${
+                className={`battle-hud-btn battle-hud-profile-btn relative h-7 md:h-9 bg-gradient-to-r from-[#1A2040] via-[#1B1836] to-[#13203A] border-2 border-[#D9B675]/65 pl-1 pr-2 md:pr-2.5 flex items-center gap-1.5 md:gap-2 shrink-0 shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-all ${
                   isProfileLocked
                     ? 'opacity-40 cursor-not-allowed'
                     : 'hover:border-amber-300 hover:brightness-110 cursor-pointer'
@@ -2337,7 +2383,7 @@ export default function App() {
 
             {/* Full-Width Realm Workspace */}
             <main
-              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 pl-safe pr-safe pb-safe overflow-y-auto ${
+              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] 2xl:max-w-[1640px] mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 pl-safe pr-safe pb-safe overflow-y-auto ${
                 activePanel === 'HEROES' || activePanel === 'INVENTORY' ? 'lg:overflow-hidden' : ''
               }`}
             >
