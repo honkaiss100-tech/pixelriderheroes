@@ -52,6 +52,19 @@ export interface UnitBuffTrackers {
   gaugeGuard: boolean;
   extraLife: boolean;
   stackCount: number;
+  // Extended enemy 6-System debuff & passive trackers
+  poisonTurns: number;
+  bleedTurns: number;
+  healBlockPct: number;
+  healBlockTurns: number;
+  accDebuffPct: number;
+  accDebuffTurns: number;
+  freezeTurns: number;
+  enemyPowerStacks: number;
+  lowHpTriggered: boolean;
+  clockResetTriggered: boolean;
+  antiHackBlockUsed: boolean;
+  revivePctOverride?: number;
 }
 
 export const INITIAL_BUFF_TRACKERS: UnitBuffTrackers = {
@@ -84,6 +97,17 @@ export const INITIAL_BUFF_TRACKERS: UnitBuffTrackers = {
   gaugeGuard: false,
   extraLife: false,
   stackCount: 0,
+  poisonTurns: 0,
+  bleedTurns: 0,
+  healBlockPct: 0,
+  healBlockTurns: 0,
+  accDebuffPct: 0,
+  accDebuffTurns: 0,
+  freezeTurns: 0,
+  enemyPowerStacks: 0,
+  lowHpTriggered: false,
+  clockResetTriggered: false,
+  antiHackBlockUsed: false,
 };
 
 export function getEffectiveUnitSpd(
@@ -97,16 +121,30 @@ export function getEffectiveUnitSpd(
 export function countUnitDebuffs(
   unit: Pick<
     UnitBuffTrackers,
-    'burnTurns' | 'atkDebuffTurns' | 'spdDebuffTurns' | 'vulnTurns' | 'silenceTurns'
+    | 'burnTurns'
+    | 'atkDebuffTurns'
+    | 'spdDebuffTurns'
+    | 'vulnTurns'
+    | 'silenceTurns'
+    | 'poisonTurns'
+    | 'bleedTurns'
+    | 'healBlockTurns'
+    | 'accDebuffTurns'
+    | 'freezeTurns'
   > & { defDebuffTurns: number }
 ): number {
   let count = 0;
   if (unit.defDebuffTurns > 0) count++;
   if (unit.burnTurns > 0) count++;
+  if (unit.poisonTurns > 0) count++;
+  if (unit.bleedTurns > 0) count++;
   if (unit.atkDebuffTurns > 0) count++;
   if (unit.spdDebuffTurns > 0) count++;
   if (unit.vulnTurns > 0) count++;
   if (unit.silenceTurns > 0) count++;
+  if (unit.healBlockTurns > 0) count++;
+  if (unit.accDebuffTurns > 0) count++;
+  if (unit.freezeTurns > 0) count++;
   return count;
 }
 
@@ -146,6 +184,28 @@ export function cleanseTrackers<
   if (removed < limit && next.spdDebuffTurns > 0) {
     next.spdDebuffPct = 0;
     next.spdDebuffTurns = 0;
+    removed++;
+  }
+  if (removed < limit && next.freezeTurns > 0) {
+    next.freezeTurns = 0;
+    removed++;
+  }
+  if (removed < limit && next.poisonTurns > 0) {
+    next.poisonTurns = 0;
+    removed++;
+  }
+  if (removed < limit && next.bleedTurns > 0) {
+    next.bleedTurns = 0;
+    removed++;
+  }
+  if (removed < limit && next.healBlockTurns > 0) {
+    next.healBlockPct = 0;
+    next.healBlockTurns = 0;
+    removed++;
+  }
+  if (removed < limit && next.accDebuffTurns > 0) {
+    next.accDebuffPct = 0;
+    next.accDebuffTurns = 0;
     removed++;
   }
 

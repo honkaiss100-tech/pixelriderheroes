@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CHARACTERS } from '../data/characters';
 import { CODEX_ENEMIES, CodexEnemyEntry, toCodexEnemyDef } from '../data/codexData';
+import { resolveEnemyKit } from '../data/enemySkillSystem';
 import {
   getRelicMainStatPool,
   getSignatureRiderLabel,
@@ -987,15 +988,72 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 ))}
               </div>
 
-              <div className="bg-[#12172B] border border-rose-500/40 p-3 space-y-1">
-                <div className="text-[10px] font-mono font-bold text-rose-300 inline-flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5" /> SIGNATURE SKILL
-                </div>
-                <div className="text-sm font-bold text-white">{activeEntry.skillName}</div>
-                <div className="text-xs text-slate-300">
-                  ตัวคูณพลังโจมตีอ้างอิง {Math.round(sampleEnemy.skillMultiplier * 100)}% ATK
-                </div>
-              </div>
+              {(() => {
+                const enemyKit = resolveEnemyKit(sampleEnemy);
+                const skills = [
+                  { label: 'BASIC', color: 'border-slate-500/40 text-slate-200', badge: 'bg-slate-600/40 text-slate-100', spec: enemyKit.basic },
+                  ...(enemyKit.active
+                    ? [{ label: 'ACTIVE', color: 'border-cyan-500/45 text-cyan-200', badge: 'bg-cyan-600/35 text-cyan-100', spec: enemyKit.active }]
+                    : []),
+                  ...(enemyKit.ultimate
+                    ? [{ label: 'ULTIMATE', color: 'border-amber-500/55 text-amber-200', badge: 'bg-amber-600/35 text-amber-100', spec: enemyKit.ultimate }]
+                    : []),
+                ];
+                return (
+                  <div className="space-y-2.5">
+                    {/* 6-System Buff Profile */}
+                    <div className="bg-[#12172B] border border-fuchsia-500/35 p-3 space-y-2">
+                      <div className="text-[10px] font-mono font-bold text-fuchsia-300 inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5" /> 6-SYSTEM BUFF PROFILE & PASSIVE
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {enemyKit.passive.profileBuffs.map((bId) => {
+                          const bDef = BUFF_MAP[bId];
+                          return (
+                            <div
+                              key={bId}
+                              className="inline-flex items-center gap-1.5 px-2 py-1 bg-[#0B0E1A] border border-white/15"
+                            >
+                              <BuffIcon id={bId} size={20} />
+                              <div className="leading-tight">
+                                <div className="text-[10px] font-bold text-white">{bDef?.riderName || bId}</div>
+                                <div className="text-[8.5px] font-mono text-slate-400">
+                                  {bDef ? BUFF_CATEGORY_MAP[bDef.category]?.titleEn : ''}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="text-xs font-bold text-amber-200">{enemyKit.passive.name}</div>
+                      <div className="text-[11px] text-slate-300 leading-relaxed">{enemyKit.passive.descTh}</div>
+                    </div>
+
+                    {/* Basic / Active / Ultimate Skills */}
+                    <div className="grid grid-cols-1 gap-2">
+                      {skills.map((item) => (
+                        <div key={item.label} className={`bg-[#12172B] border ${item.color} p-2.5 space-y-1`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-1.5">
+                              <span className={`px-1.5 py-0.5 text-[9px] font-mono font-bold ${item.badge}`}>
+                                {item.label}
+                              </span>
+                              <span className="text-xs sm:text-sm font-bold text-white">{item.spec.name}</span>
+                            </div>
+                            <span className="text-[10px] font-mono text-rose-300">
+                              {item.spec.multiplier > 0
+                                ? `${Math.round(item.spec.multiplier * 100)}% ATK${item.spec.hits && item.spec.hits > 1 ? ` · ${item.spec.hits} ฮิต` : ''}`
+                                : 'UTILITY / BUFF'}
+                              {item.spec.cooldownTurns ? ` · CD ${item.spec.cooldownTurns}T` : ''}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 leading-relaxed">{item.spec.descTh}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-[#12172B] border border-white/10 p-3 space-y-1.5">

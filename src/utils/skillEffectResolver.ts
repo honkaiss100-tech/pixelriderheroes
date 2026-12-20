@@ -764,15 +764,24 @@ export function decayExtendedTrackers<T extends UnitBuffTrackers>(unit: T): T {
   const nextVulnTurns = Math.max(0, unit.vulnTurns - 1);
   const nextReflectTurns = Math.max(0, unit.reflectTurns - 1);
   const nextDmgCutTurns = Math.max(0, unit.dmgCutTurns - 1);
+  const nextHealBlockTurns = Math.max(0, unit.healBlockTurns - 1);
+  const nextAccDebuffTurns = Math.max(0, unit.accDebuffTurns - 1);
   return {
     ...unit,
     burnTurns: Math.max(0, unit.burnTurns - 1),
+    poisonTurns: Math.max(0, unit.poisonTurns - 1),
+    bleedTurns: Math.max(0, unit.bleedTurns - 1),
     atkDebuffTurns: nextAtkDebuffTurns,
     atkDebuffPct: nextAtkDebuffTurns > 0 ? unit.atkDebuffPct : 0,
     spdDebuffTurns: nextSpdDebuffTurns,
     spdDebuffPct: nextSpdDebuffTurns > 0 ? unit.spdDebuffPct : 0,
     vulnTurns: nextVulnTurns,
     vulnPct: nextVulnTurns > 0 ? unit.vulnPct : 0,
+    healBlockTurns: nextHealBlockTurns,
+    healBlockPct: nextHealBlockTurns > 0 ? unit.healBlockPct : 0,
+    accDebuffTurns: nextAccDebuffTurns,
+    accDebuffPct: nextAccDebuffTurns > 0 ? unit.accDebuffPct : 0,
+    freezeTurns: Math.max(0, unit.freezeTurns - 1),
     silenceTurns: Math.max(0, unit.silenceTurns - 1),
     tauntTurns: Math.max(0, unit.tauntTurns - 1),
     counterTurns: Math.max(0, unit.counterTurns - 1),
