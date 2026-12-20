@@ -55,8 +55,8 @@ function renderRewardRow(r: MissionReward) {
       {r.dimensionCoins ? <ItemAmount id="dimensionCoin" amount={r.dimensionCoins} prefix="+" size={15} /> : null}
       {r.raidCoins ? <ItemAmount id="raidCoin" amount={r.raidCoins} prefix="+" size={15} /> : null}
       {r.arenaPoints ? <ItemAmount id="arenaPoint" amount={r.arenaPoints} prefix="+" size={15} /> : null}
-      {r.relicRemains ? <span className="text-violet-300 font-bold">+{r.relicRemains} Remains</span> : null}
-      {r.selfModelingResin ? <span className="text-fuchsia-300 font-bold">+{r.selfModelingResin} Resin</span> : null}
+      {r.relicRemains ? <span className="text-amber-200 font-bold">+{r.relicRemains} Scrap</span> : null}
+      {r.selfModelingResin ? <span className="text-fuchsia-300 font-bold">+{r.selfModelingResin} Driver Core</span> : null}
     </div>
   );
 }

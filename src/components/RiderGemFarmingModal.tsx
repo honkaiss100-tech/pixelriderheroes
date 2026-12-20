@@ -359,7 +359,7 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
                     <span className="text-sky-300 font-bold">+{offlineReport.gemsGained} Gem</span>
                     <span className="text-amber-300">+{offlineReport.goldGained.toLocaleString()} G</span>
                     <span className="text-violet-300">+{offlineReport.expGained.toLocaleString()} Hero EXP</span>
-                    <span className="text-cyan-200">+{offlineReport.tbExpGained} TB EXP</span>
+                    <span className="text-cyan-200">+{offlineReport.tbExpGained} Rank EXP</span>
                     {(offlineReport.coreCrystalGained > 0 || offlineReport.gearAlloyGained > 0) && (
                       <span className="text-emerald-300">
                         วัสดุ +{offlineReport.coreCrystalGained} Core / +{offlineReport.skillModuleGained} Skill / +{offlineReport.gearAlloyGained} Alloy
@@ -457,13 +457,13 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
                 และนำ Gems ที่ได้มาแลกซื้อ <strong>แคปซูลพลังงาน</strong> เพื่อฟาร์มต่อได้อย่างต่อเนื่อง
               </p>
               <p className="text-[#27405C]">
-                ระบบ <strong>[ต่อสู้ซ้ำ]</strong> ทำงานแบบออฟไลน์ แม้ปิดเกมก็ฟาร์มได้! พร้อมรับ Hero EXP, Commander EXP (สมดุลแบบ Seven Knights),
+                ระบบ <strong>[ต่อสู้ซ้ำ]</strong> ทำงานแบบออฟไลน์ แม้ปิดเกมก็ฟาร์มได้! พร้อมรับ Rider EXP, Rank EXP,
                 Gold และวัตถุดิบอัปเกรดไรเดอร์
               </p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-1 text-[10px] font-mono text-[#1E3A5F] border-t border-[#CBD9E6]">
                 <span>ต่อรอบ: +{rewards.goldPerRun} G</span>
-                <span>+{rewards.heroExpPerRun} Hero EXP</span>
-                <span>+{rewards.tbExpPerRun} TB EXP</span>
+                <span>+{rewards.heroExpPerRun} Rider EXP</span>
+                <span>+{rewards.tbExpPerRun} Rank EXP</span>
                 <span>ฟาร์มแล้ว: {patrol.totalPatrolRuns} รอบ ({patrol.totalGemsFarmed.toLocaleString()} Gem)</span>
               </div>
             </div>

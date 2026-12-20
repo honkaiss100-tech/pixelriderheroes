@@ -165,7 +165,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
         },
       };
     });
-    showNotice(`เติมพลังงานสำเร็จ +${STORY_REFILL_AMOUNT} Stamina!`);
+    showNotice(`เติมพลังงานสำเร็จ +${STORY_REFILL_AMOUNT} Energy!`);
   };
 
   const handleClaimChest = (chest: StoryEpisodeChest) => {
@@ -214,8 +214,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     showNotice(
       `เปิดหีบ ${chest.label} (${selectedEpisode.title} · ${diffMeta.label})! +${gemsGain} Gems · +${goldGain.toLocaleString()} Gold${
         catalystGain > 0 ? ` · +${catalystGain} Form Catalyst` : ''
-      }${resinGain > 0 ? ` · +${resinGain} Resin` : ''}${
-        droppedRelic ? ` · Relic ${droppedRelic.name} (${droppedRelic.rarity})` : ''
+      }${resinGain > 0 ? ` · +${resinGain} Driver Core` : ''}${
+        droppedRelic ? ` · ${droppedRelic.name} (${droppedRelic.rarity})` : ''
       }`,
       4600
     );
@@ -346,8 +346,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           `เคลียร์ ${stage.code} (${'★'.repeat(earnedStars)}${'☆'.repeat(3 - earnedStars)}) · +${rw.gold.toLocaleString()} Gold · +${rw.exp.toLocaleString()} EXP${
             rw.gems > 0 ? ` · +${rw.gems} Gems` : ''
           }${rw.coreCrystal ? ` · +${rw.coreCrystal} Core` : ''}${
-            rw.relicRemains ? ` · +${rw.relicRemains} Remains` : ''
-          }${droppedRelic ? ` · Relic ${droppedRelic.name} (${droppedRelic.rarity})${statText}` : ''}`,
+            rw.relicRemains ? ` · +${rw.relicRemains} Scrap` : ''
+          }${droppedRelic ? ` · ${droppedRelic.name} (${droppedRelic.rarity})${statText}` : ''}`,
           4800
         );
       },
@@ -382,7 +382,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
       <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
           <div className="text-[11px] font-mono text-amber-300/90">
-            01 · WORLD EXPLORATION (COOKIE RUN: KINGDOM STYLE)
+            01 · แผนที่สำรวจโลกไรเดอร์
           </div>
           <h2
             className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
@@ -799,7 +799,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         {rw.gearAlloy ? <ItemAmount id="gearAlloy" amount={rw.gearAlloy} prefix="+" size={16} /> : null}
                         {rw.formCatalyst ? <ItemAmount id="formCatalyst" amount={rw.formCatalyst} prefix="+" size={16} /> : null}
                         {rw.relicRemains ? (
-                          <span className="text-violet-300 font-bold">+{rw.relicRemains} Remains</span>
+                          <span className="text-amber-200 font-bold">+{rw.relicRemains} Scrap</span>
                         ) : null}
                         {rw.relicRarity && rw.relicDropChance ? (
                           <span className="inline-flex items-center gap-1 text-amber-300">

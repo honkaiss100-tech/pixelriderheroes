@@ -1103,10 +1103,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
             </div>
           </div>
 
-          {/* HSR Relic Mechanics Guide Card */}
+          {/* Rider Gear Enhancement Guide Card */}
           <section className="bg-[#0B0E1A] border border-cyan-500/35 p-3.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <strong className="text-cyan-300">HSR Relic Enhancement Rule:</strong> อัปเกรดได้สูงสุด +15 · ทุกขั้น +3 / +6 / +9 / +12 / +15 จะปลดล็อกหรือสุ่มเพิ่มค่า Sub-Stat · หา Relic ได้จากโหมด Crisis, Tower, Dimension, Arena และ Raid (หรือสร้างที่ Bag → Synthesize)
+              <strong className="text-cyan-300">กฎการอัปเกรดอุปกรณ์ไรเดอร์:</strong> อัปเกรดได้สูงสุด +15 · ทุกขั้น +3 / +6 / +9 / +12 / +15 จะปลดล็อกหรือสุ่มเพิ่มค่า Sub-Stat · หาอุปกรณ์ได้จากโหมด Crisis, Tower, Dimension, Arena และ Raid (หรือหลอมที่ Bag → Belt Forge)
             </div>
           </section>
         </div>

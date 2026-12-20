@@ -82,7 +82,7 @@ export const DIMENSION_BLESSINGS: DimensionBlessing[] = [
 
 export const DIMENSION_DIFFICULTIES = [
   { level: 1, label: 'World I · Divergent', recPower: 2600, mult: 1.25, coinReward: 150 },
-  { level: 2, label: 'World II · Astral', recPower: 6800, mult: 2.25, coinReward: 280 },
+  { level: 2, label: 'World II · Mirror', recPower: 6800, mult: 2.25, coinReward: 280 },
   { level: 3, label: 'World III · Abyssal', recPower: 13500, mult: 3.6, coinReward: 460 },
   { level: 4, label: 'World IV · Torture', recPower: 22500, mult: 5.4, coinReward: 720 },
 ];
@@ -794,7 +794,7 @@ export const DISPATCH_MISSIONS: DispatchMissionTemplate[] = [
   },
   {
     id: 'disp-research',
-    name: 'Astral Ruin Survey',
+    name: 'Kurogatake Ruin Survey',
     durationSec: 45,
     energyCost: 25,
     requiredCenterLevel: 1,
@@ -820,8 +820,8 @@ export const WORKSHOP_RECIPES: Array<{
   energyCost: number;
 }> = [
   { id: 'craft-sr', name: 'Forged SR Rider Gear', rarity: 'SR', requiredWorkshopLevel: 1, goldCost: 500, alloyCost: 8, energyCost: 15 },
-  { id: 'craft-ssr', name: 'Masterwork SSR Relic', rarity: 'SSR', requiredWorkshopLevel: 2, goldCost: 1400, alloyCost: 20, energyCost: 30 },
-  { id: 'craft-ur', name: 'Mythic UR Sovereign Relic', rarity: 'UR', requiredWorkshopLevel: 3, goldCost: 3200, alloyCost: 45, energyCost: 50 },
+  { id: 'craft-ssr', name: 'Masterwork SSR Rider Gear', rarity: 'SSR', requiredWorkshopLevel: 2, goldCost: 1400, alloyCost: 20, energyCost: 30 },
+  { id: 'craft-ur', name: 'Mythic UR Sovereign Gear', rarity: 'UR', requiredWorkshopLevel: 3, goldCost: 3200, alloyCost: 45, energyCost: 50 },
 ];
 
 export const ARENA_LEAGUES: Array<{

@@ -61,12 +61,12 @@ const MODE_TABS: Array<{
   { id: 'OVERVIEW', shortLabel: 'ศูนย์รวม', icon: LayoutGrid },
   { id: 'STORY', shortLabel: '1. Story', icon: BookOpen },
   { id: 'CRISIS', shortLabel: '2. Crisis', icon: ShieldAlert },
-  { id: 'CHESS', shortLabel: '3. Chess', icon: Crown },
-  { id: 'BASE', shortLabel: '4. Base', icon: Building2 },
-  { id: 'TOWER', shortLabel: '5. Tower', icon: Castle },
-  { id: 'DIMENSION', shortLabel: '6. Dimension', icon: Compass },
-  { id: 'ARENA', shortLabel: '7. Arena', icon: Swords },
-  { id: 'RAID', shortLabel: '8. Raid', icon: Flame },
+  { id: 'BASE', shortLabel: '3. Base', icon: Building2 },
+  { id: 'RAID', shortLabel: '4. Raid', icon: Flame },
+  { id: 'ARENA', shortLabel: '5. Arena', icon: Swords },
+  { id: 'CHESS', shortLabel: '6. Chess', icon: Crown },
+  { id: 'TOWER', shortLabel: '7. Tower', icon: Castle },
+  { id: 'DIMENSION', shortLabel: '8. Dimension', icon: Compass },
 ];
 
 export const ModesHubView: React.FC<ModesHubViewProps> = ({
@@ -125,7 +125,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
       num: '01',
       title: 'Story Mode',
       thTitle: 'สำรวจโลกเนื้อเรื่อง',
-      summary: 'แผนที่ผจญภัย 4 ตอน 24 ด่าน (Normal/Hard/Dark) สไตล์ Cookie Run: Kingdom สะสมดาว 3★ เปิดหีบ Episode',
+      summary: 'แผนที่ผจญภัย 4 ตอน 24 ด่าน (Normal/Hard/Dark) สะสมดาว 3★ เปิดหีบประจำตอน',
       keyRole: 'แหล่งหลักปลดล็อกเนื้อเรื่อง เพชร หีบดาว & Form Catalyst',
       rewardItems: ['gem', 'gold', 'exp', 'coreCrystal', 'formCatalyst', 'relic'],
       statusText: `สะสมดาวรวม ${storyStarsEarned}/216 ★`,
@@ -145,8 +145,44 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
       icon: ShieldAlert,
     },
     {
-      id: 'CHESS',
+      id: 'BASE',
       num: '03',
+      title: 'Rider Base',
+      thTitle: 'ฐานบัญชาการ',
+      summary: 'อัปเกรด 6 อาคาร วิจัยบัฟถาวรทั้งทีม คราฟต์เกียร์ SR–UR และเก็บผลผลิตออฟไลน์',
+      keyRole: 'จำเป็นสำหรับบัฟ ATK/HP/DEF/SPD ถาวรทั้งบัญชี',
+      rewardItems: ['gold', 'exp', 'researchData', 'baseEnergy', 'gearAlloy'],
+      statusText: `ฐาน Lv.${save.base.buildings.commandCenter} · รอเก็บ +${prod.gold}G`,
+      accentColor: 'text-emerald-300',
+      icon: Building2,
+    },
+    {
+      id: 'RAID',
+      num: '04',
+      title: 'Rider Raid',
+      thTitle: 'ศึกบอส Evolto',
+      summary: 'ปะทะบอส Evolto และ Ohma Zi-O ระดับ Endgame และร่วมตี World Boss ทั้งเซิร์ฟเวอร์',
+      keyRole: 'แหล่งเดียวที่ดรอป Relic เซต SECRET & UR ระดับท็อป',
+      rewardItems: ['raidCoin', 'coreCrystal', 'skillModule', 'relic'],
+      statusText: `Best ${Math.max(save.raid.dailyBestScore, save.raid.weeklyBestScore, save.raid.seasonBestScore).toLocaleString()}`,
+      accentColor: 'text-rose-300',
+      icon: Flame,
+    },
+    {
+      id: 'ARENA',
+      num: '05',
+      title: 'Rider Arena',
+      thTitle: 'สนามประลอง',
+      summary: 'จัดทีมรุกและรับ 3v3 ไต่แรงก์ Bronze → Champion ชิงรางวัลซีซันและกรอบโปรไฟล์',
+      keyRole: 'ชิงเพชรซีซัน แต้มประลอง และของรางวัลPvP',
+      rewardItems: ['arenaPoint', 'gemCluster'],
+      statusText: `${arenaLeague.league} · ${save.arena.rating} pts`,
+      accentColor: 'text-orange-300',
+      icon: Swords,
+    },
+    {
+      id: 'CHESS',
+      num: '06',
       title: 'Rider Chess',
       thTitle: 'ออโต้แบตเทิล',
       summary: 'จัดหมากไรเดอร์บนกระดาน 6 เหลี่ยม ผสมดาว 1★→3★ เปิด Synergy และหลอม Driver Key',
@@ -160,20 +196,8 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
       icon: Crown,
     },
     {
-      id: 'BASE',
-      num: '04',
-      title: 'Rider Base',
-      thTitle: 'ฐานบัญชาการ',
-      summary: 'อัปเกรด 6 อาคาร วิจัยบัฟถาวรทั้งทีม คราฟต์เกียร์ SR–UR และเก็บผลผลิตออฟไลน์',
-      keyRole: 'จำเป็นสำหรับบัฟ ATK/HP/DEF/SPD ถาวรทั้งบัญชี',
-      rewardItems: ['gold', 'exp', 'researchData', 'baseEnergy', 'gearAlloy'],
-      statusText: `ฐาน Lv.${save.base.buildings.commandCenter} · รอเก็บ +${prod.gold}G`,
-      accentColor: 'text-emerald-300',
-      icon: Building2,
-    },
-    {
       id: 'TOWER',
-      num: '05',
+      num: '07',
       title: 'Rider Tower',
       thTitle: 'หอคอยไรเดอร์',
       summary: 'ไต่หอคอย 100 ชั้น ทุก 10 ชั้นพบบอสใหญ่พร้อมร้านแลก Form Catalyst เฉพาะโหมด',
@@ -185,41 +209,17 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
     },
     {
       id: 'DIMENSION',
-      num: '06',
+      num: '08',
       title: 'Rider Dimension',
       thTitle: 'สำรวจมิติ',
       summary: 'แผนที่สุ่ม 5 ขั้นตอน เลือกเส้นทางสู้ ร้านค้า ห้องสมบัติ และบอส พร้อมสะสม Blessing',
-      keyRole: 'ฟาร์ม Dimension Coin แลก Relic ระดับสูง & Resin',
+      keyRole: 'ฟาร์ม Dimension Coin แลกอุปกรณ์ระดับสูง & Driver Core',
       rewardItems: ['dimensionCoin', 'coreCrystal', 'gem', 'relic'],
       statusText: save.dimension.activeRun?.active
         ? `กำลังสำรวจขั้น ${save.dimension.activeRun.currentStep + 1}/5`
         : `Weekly ${save.dimension.weeklyScore.toLocaleString()} แต้ม`,
       accentColor: 'text-violet-300',
       icon: Compass,
-    },
-    {
-      id: 'ARENA',
-      num: '07',
-      title: 'Rider Arena',
-      thTitle: 'สนามประลอง',
-      summary: 'จัดทีมรุกและรับ 3v3 ไต่แรงก์ Bronze → Champion ชิงรางวัลซีซันและกรอบโปรไฟล์',
-      keyRole: 'ชิงเพชรซีซัน แต้มประลอง และของรางวัลPvP',
-      rewardItems: ['arenaPoint', 'gemCluster'],
-      statusText: `${arenaLeague.league} · ${save.arena.rating} pts`,
-      accentColor: 'text-orange-300',
-      icon: Swords,
-    },
-    {
-      id: 'RAID',
-      num: '08',
-      title: 'Rider Raid',
-      thTitle: 'ศึกบอส Evolto',
-      summary: 'ปะทะบอส Evolto และ Ohma Zi-O ระดับ Endgame และร่วมตี World Boss ทั้งเซิร์ฟเวอร์',
-      keyRole: 'แหล่งเดียวที่ดรอป Relic เซต SECRET & UR ระดับท็อป',
-      rewardItems: ['raidCoin', 'coreCrystal', 'skillModule', 'relic'],
-      statusText: `Best ${Math.max(save.raid.dailyBestScore, save.raid.weeklyBestScore, save.raid.seasonBestScore).toLocaleString()}`,
-      accentColor: 'text-rose-300',
-      icon: Flame,
     },
   ];
 
@@ -606,7 +606,7 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
                   getTotalCommanderExpForLevel(lockedDef.requiredLevel) - effectiveCmdExp
                 ).toLocaleString()}
               </strong>{' '}
-              TB EXP เพื่อปลดล็อกและรับโบนัส{' '}
+              Rank EXP เพื่อปลดล็อกและรับโบนัส{' '}
               <ItemAmount id="gem" amount={`+${lockedDef.rewardGems}`} size={15} className="inline-flex align-middle" />
             </p>
           </div>

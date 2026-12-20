@@ -197,8 +197,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             ? ` [${RELIC_STAT_LABELS[relicDrop.mainStat.key].label} ${formatRelicStatValue(relicDrop.mainStat)}]`
             : '';
           showNotice(
-            `ชนะ ${opp.commanderName}! +${ratingGain} Rating · +${ptsGain} Arena Points · +200 TB EXP · +${gemGain} Gems${
-              relicDrop ? ` · ได้รับ Relic: ${relicDrop.name} (${relicDrop.rarity})${statText}` : ''
+            `ชนะ ${opp.commanderName}! +${ratingGain} Rating · +${ptsGain} Arena Points · +200 Rank EXP · +${gemGain} Gems${
+              relicDrop ? ` · ได้รับอุปกรณ์: ${relicDrop.name} (${relicDrop.rarity})${statText}` : ''
             }`
           );
         } else {
@@ -300,7 +300,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
       <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
           <div className="text-[11px] font-mono text-amber-300/90">
-            06 · สนามประลองซีซัน {save.arena.seasonNumber} · {activeCosmetic.badge}
+            05 · สนามประลองซีซัน {save.arena.seasonNumber} · {activeCosmetic.badge}
           </div>
           <h2
             className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"

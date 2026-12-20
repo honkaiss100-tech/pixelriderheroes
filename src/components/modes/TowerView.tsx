@@ -135,9 +135,9 @@ export const TowerView: React.FC<TowerViewProps> = ({
             ? ` [${RELIC_STAT_LABELS[drop.mainStat.key].label} ${formatRelicStatValue(drop.mainStat)}]`
             : '';
           showNotice(
-            `ผ่านชั้น ${f} สำเร็จ! +${medalGain} Tower Medals · +${rw.gold} Gold · +${cmdExpGain} TB EXP${
+            `ผ่านชั้น ${f} สำเร็จ! +${medalGain} Tower Medals · +${rw.gold} Gold · +${cmdExpGain} Rank EXP${
               gemGain > 0 ? ` · +${gemGain} Gems` : ''
-            }${drop ? ` · ได้รับ Relic: ${drop.name} (${drop.rarity})${statText}` : ''}`
+            }${drop ? ` · ได้รับอุปกรณ์: ${drop.name} (${drop.rarity})${statText}` : ''}`
           );
         }
       },
@@ -199,7 +199,7 @@ export const TowerView: React.FC<TowerViewProps> = ({
       <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
           <div className="text-[11px] font-mono text-cyan-300/90">
-            04 · หอคอยไรเดอร์ 100 ชั้น
+            07 · หอคอยไรเดอร์ 100 ชั้น
           </div>
           <h2
             className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"

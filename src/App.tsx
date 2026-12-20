@@ -140,7 +140,7 @@ const MENU_SPACE_META: Record<
 > = {
   HEROES: {
     title: 'ตัวละครไรเดอร์ · HEROES',
-    subtitle: 'อัปเลเวล · วิวัฒนาการ · สวมใส่ Relic & เปลี่ยนร่าง',
+    subtitle: 'อัปเลเวล · วิวัฒนาการ · สวมใส่อุปกรณ์ & เปลี่ยนร่าง',
     transitionSubtitle: 'RIDER BARRACKS · HEROES',
     accentText: 'text-amber-300',
     iconBg: 'from-indigo-500 to-blue-700',
@@ -165,9 +165,9 @@ const MENU_SPACE_META: Record<
     ].join(', '),
   },
   INVENTORY: {
-    title: 'คลังอุปกรณ์ · ARMORY & RELICS',
-    subtitle: 'จัดการ อาวุธ ชุดเกราะ Relic และแปรธาตุสังเคราะห์',
-    transitionSubtitle: 'TREASURY ARMORY · RELICS',
+    title: 'คลังอุปกรณ์ · RIDER ARMORY',
+    subtitle: 'จัดการอุปกรณ์ไรเดอร์ วัสดุ และหลอมเข็มขัดใน Belt Forge',
+    transitionSubtitle: 'RIDER ARMORY · INVENTORY',
     accentText: 'text-amber-300',
     iconBg: 'from-amber-500 to-orange-700',
     backgroundColor: '#100E18',
@@ -178,9 +178,9 @@ const MENU_SPACE_META: Record<
     ].join(', '),
   },
   SUMMON: {
-    title: 'การอธิษฐาน · WISH',
-    subtitle: 'อัญเชิญมาสค์ไรเดอร์แห่งห้วงดาราจักร',
-    transitionSubtitle: 'CELESTIAL WISH · SUMMON',
+    title: 'อัญเชิญไรเดอร์ · SUMMON',
+    subtitle: 'เรียกมาสค์ไรเดอร์แห่งห้วงมิติเข้าร่วมทีม',
+    transitionSubtitle: 'RIDER SUMMON · BANNER',
     accentText: 'text-sky-200',
     iconBg: 'from-sky-400 to-indigo-600',
     backgroundColor: '#0A1329',
@@ -193,7 +193,7 @@ const MENU_SPACE_META: Record<
   },
   MODES: {
     title: 'โหมดการเล่น · GAME MODES',
-    subtitle: 'มิติพิเศษ ดันเจี้ยน Relic บอสรายสัปดาห์ & Rider Chess',
+    subtitle: 'เนื้อเรื่อง ดันเจี้ยนอุปกรณ์ บอสรายสัปดาห์ & Rider Chess',
     transitionSubtitle: 'PIXEL RIDER · GAME MODES',
     accentText: 'text-violet-300',
     iconBg: 'from-violet-500 to-purple-700',
@@ -1681,7 +1681,7 @@ export default function App() {
             gold: prev.gold + 250,
             commanderExp: getEffectiveCommanderExp(prev) + 30,
           }));
-          setIdleNotice(`ชนะศึกกระชับมิตรกับ ${opponent.displayName}! (+250 Gold, +30 TB EXP)`);
+          setIdleNotice(`ชนะศึกกระชับมิตรกับ ${opponent.displayName}! (+250 Gold, +30 Rank EXP)`);
         } else {
           soundFx.defeat();
           setIdleNotice(`จบศึกกระชับมิตรกับ ${opponent.displayName} — ลองปรับทีมแล้วสู้ใหม่!`);
@@ -2167,7 +2167,7 @@ export default function App() {
                 {infiniteBossIn === 0 ? 'ชั้นนี้คือชั้นบอส!' : `อีก ${infiniteBossIn} ชั้นพบบอส`}
               </li>
               <li>
-                • <strong className="text-amber-300">รางวัล:</strong> Trailblaze EXP · Hero EXP · Gold · Gems (ไม่ดรอป Relic)
+                • <strong className="text-amber-300">รางวัล:</strong> Rank EXP · Rider EXP · Gold · Gems (ไม่ดรอปอุปกรณ์)
               </li>
               <li>
                 • <strong className="text-slate-300">Defeat Rule:</strong> หากแพ้จะรีเซ็ตกลับชั้น 1 ใหม่ทันที

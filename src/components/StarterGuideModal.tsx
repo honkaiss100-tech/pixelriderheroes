@@ -80,8 +80,8 @@ export function getRookieRoadmap(save: PlayerSaveState): {
     {
       id: 'upgrade',
       stepNumber: 4,
-      title: 'อัปเลเวลหรือสวมใส่ Relic',
-      detail: 'เข้าหน้า HEROES เพื่อใช้ EXP อัปเลเวลไรเดอร์ หรือกด Auto-Equip ใส่ Relic เพิ่มพลัง',
+      title: 'อัปเลเวลหรือสวมใส่อุปกรณ์ไรเดอร์',
+      detail: 'เข้าหน้า HEROES เพื่อใช้ EXP อัปเลเวลไรเดอร์ หรือกด Auto-Equip ใส่อุปกรณ์เพิ่มพลัง',
       ctaLabel: 'ไปหน้า HEROES',
       targetPanel: 'HEROES',
       done: hasUpgradedHero,
@@ -311,8 +311,8 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
                   { icon: Swords, color: 'text-orange-300', name: 'PLAY / INFINITE', desc: 'โหมดลุยด่านไม่สิ้นสุด เก็บ Gold & EXP ไต่ชั้นพบบอสทุก 3 ชั้น' },
                   { icon: Sparkles, color: 'text-pink-300', name: 'SUMMON', desc: 'สุ่มกาชาหาไรเดอร์ใหม่ด้วย Gems หรือตั๋วกิจกรรม (การันตีทุก 10 โรล)' },
                   { icon: Users, color: 'text-emerald-300', name: 'TEAM', desc: 'จัดตำแหน่ง 3 ไรเดอร์ (หน้า-กลาง-หลัง) หรือกดจัดทีมอัตโนมัติ' },
-                  { icon: Shield, color: 'text-indigo-300', name: 'HEROES', desc: 'อัปเลเวล อัปสกิล ปลดล็อกร่าง Final Form และสวมใส่ Relic' },
-                  { icon: Backpack, color: 'text-amber-300', name: 'BAG', desc: 'จัดการ Relic ย่อยของเหลือใช้ และคราฟต์ Relic ระดับสูง' },
+                  { icon: Shield, color: 'text-indigo-300', name: 'HEROES', desc: 'อัปเลเวล อัปสกิล ปลดล็อกร่าง Final Form และใส่อุปกรณ์ไรเดอร์' },
+                  { icon: Backpack, color: 'text-amber-300', name: 'BAG', desc: 'จัดการอุปกรณ์ไรเดอร์ แยกชิ้นส่วนรับ Rider Scrap และหลอมใน Belt Forge' },
                   { icon: Compass, color: 'text-violet-300', name: 'MODES & CODEX', desc: 'เข้าเล่น Rider Chess, เนื้อเรื่อง Crisis, หอคอย 100 ชั้น, ฐานทัพ และ Raid' },
                 ].map((item) => {
                   const Icon = item.icon;

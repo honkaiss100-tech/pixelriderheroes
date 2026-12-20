@@ -65,7 +65,7 @@ export const STORY_DIFFICULTY_META: Record<
     staminaAdd: 4,
     rewardMult: 2.85,
     badgeClass: 'bg-rose-950/80 border-rose-400/80 text-rose-300',
-    descTh: 'ระดับ Endgame สุดโหด ล่า Relic SSR–UR, Relic Remains และ Form Catalyst!',
+    descTh: 'ระดับ Endgame สุดโหด ล่าอุปกรณ์ SSR–UR, Rider Scrap และ Form Catalyst!',
   },
 };
 

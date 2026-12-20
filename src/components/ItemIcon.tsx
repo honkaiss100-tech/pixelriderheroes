@@ -66,10 +66,10 @@ export const ITEM_META: Record<ItemIconId, ItemMeta> = {
   commanderExp: {
     id: 'commanderExp',
     label: 'Commander EXP',
-    shortLabel: 'TB EXP',
+    shortLabel: 'Rank EXP',
     iconSrc: '/assets/items/commander_exp.png',
     textClass: 'text-amber-300',
-    descTh: 'ค่าประสบการณ์ผู้บัญชาการเพื่อปลดล็อกโหมดใหม่',
+    descTh: 'ค่าประสบการณ์แรงก์ไรเดอร์เพื่อปลดล็อกโหมดใหม่',
   },
   dimensionCoin: {
     id: 'dimensionCoin',
@@ -121,11 +121,11 @@ export const ITEM_META: Record<ItemIconId, ItemMeta> = {
   },
   energyCapsule: {
     id: 'energyCapsule',
-    label: 'Energy Capsule',
-    shortLabel: 'Capsule',
+    label: 'Rider Energy Cell',
+    shortLabel: 'Energy Cell',
     iconSrc: '/assets/items/rider_energy_capsule.png',
     textClass: 'text-emerald-300',
-    descTh: 'แคปซูลพลังงานไรเดอร์สำหรับฟาร์มลาดตระเวน',
+    descTh: 'เซลล์พลังงานไรเดอร์สำหรับออกลาดตระเวน',
   },
   coreCrystal: {
     id: 'coreCrystal',
@@ -177,11 +177,11 @@ export const ITEM_META: Record<ItemIconId, ItemMeta> = {
   },
   relic: {
     id: 'relic',
-    label: 'Relic Gear',
-    shortLabel: 'Relic',
+    label: 'Rider Gear',
+    shortLabel: 'Gear',
     iconSrc: '/assets/items/relic_crate.png',
     textClass: 'text-indigo-300',
-    descTh: 'กล่องอุปกรณ์ Relic ระดับ R–UR',
+    descTh: 'กล่องอุปกรณ์ไรเดอร์ระดับ R–UR',
   },
 };
 

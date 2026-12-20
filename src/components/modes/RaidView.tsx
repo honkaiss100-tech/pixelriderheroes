@@ -278,7 +278,7 @@ export const RaidView: React.FC<RaidViewProps> = ({
       <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
           <div className="text-[11px] font-mono text-rose-300/90">
-            07 · ศึกบอส Evolto และ World Boss ออนไลน์
+            04 · ศึกบอส Evolto และ World Boss ออนไลน์
           </div>
           <h2
             className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"

@@ -72,9 +72,9 @@ type HsrHeroTab = 'DETAILS' | 'TRACES' | 'RELICS' | 'EIDOLONS' | 'SPRITE_LAB';
 
 const HSR_TABS: Array<{ id: HsrHeroTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'DETAILS', label: 'Details', icon: Sparkles },
-  { id: 'TRACES', label: 'Traces', icon: Zap },
-  { id: 'RELICS', label: 'Relics', icon: Shield },
-  { id: 'EIDOLONS', label: 'Eidolon', icon: Star },
+  { id: 'TRACES', label: 'Driver Tech', icon: Zap },
+  { id: 'RELICS', label: 'Gear', icon: Shield },
+  { id: 'EIDOLONS', label: 'Crest', icon: Star },
   { id: 'SPRITE_LAB', label: 'Anim Lab', icon: Film },
 ];
 
@@ -495,7 +495,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 <span className="text-slate-300">
                   {progress.unlocked ? `Lv.${progress.level}/100` : 'LOCKED'}
                 </span>
-                <span className="text-violet-300">Eidolon E{progress.awakening}</span>
+                <span className="text-violet-300">Crest C{progress.awakening}</span>
               </div>
             </div>
           </div>
@@ -877,7 +877,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between border-b border-[#252D46] pb-2">
                 <h3 className="text-sm font-bold text-[#FDE68A] tracking-wider uppercase" style={{ fontFamily: 'var(--font-display)' }}>
-                  Traces &amp; Skills
+                  Driver Tech &amp; Skills
                 </h3>
                 {progress.unlocked && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -889,7 +889,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       }}
                       className="min-h-[34px] px-3 py-1 bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-45 text-[#090B14] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <span>Trace Lv.{progress.skillLevel}/10</span>
+                      <span>Tech Lv.{progress.skillLevel}/10</span>
                       <ItemIcon id="gold" size={14} />
                       <span className="tabular-nums">{skillCostGold}</span>
                     </button>
@@ -1362,7 +1362,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
 
                   {slotCandidates.length === 0 ? (
                     <div className="text-xs text-slate-400">
-                      ยังไม่มี Relic ในช่องนี้ (รับเพิ่มจาก Dimension, Crisis, Raid, Tower หรือสร้างที่ Bag → Omni-Synthesizer)
+                      ยังไม่มีอุปกรณ์ในช่องนี้ (รับเพิ่มจาก Story, Dimension, Crisis, Raid, Tower หรือหลอมที่ Bag → Belt Forge)
                     </div>
                   ) : (
                     <div className="space-y-1.5 max-h-52 overflow-y-auto">
@@ -1431,7 +1431,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-[#252D46] pb-2">
                 <h3 className="text-sm font-bold text-[#FDE68A] tracking-wider uppercase" style={{ fontFamily: 'var(--font-display)' }}>
-                  Eidolon Resonance (Awakening)
+                  Rider Crest (Awakening)
                 </h3>
                 <span className="text-xs font-mono text-violet-300">
                   Shards: {progress.shards}/{awakenShardCost}
@@ -1451,7 +1451,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       }`}
                     >
                       <Star className={`w-5 h-5 mx-auto ${active ? 'fill-violet-300 text-violet-200' : ''}`} />
-                      <div className="text-xs font-mono font-bold mt-1">E{tier}</div>
+                      <div className="text-xs font-mono font-bold mt-1">C{tier}</div>
                       <div className="text-[9px] mt-0.5">+8% ALL</div>
                     </div>
                   );
@@ -1480,8 +1480,8 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 className="min-h-[46px] w-full px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white font-bold text-xs cursor-pointer"
               >
                 {progress.awakening >= 5
-                  ? 'MAX EIDOLON REACHED'
-                  : `Activate Eidolon E${progress.awakening + 1} (${progress.shards}/${awakenShardCost} Shards)`}
+                  ? 'MAX RIDER CREST REACHED'
+                  : `Activate Crest C${progress.awakening + 1} (${progress.shards}/${awakenShardCost} Shards)`}
               </button>
             </div>
           )}

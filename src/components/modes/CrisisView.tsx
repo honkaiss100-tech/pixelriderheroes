@@ -114,8 +114,8 @@ export const CrisisView: React.FC<CrisisViewProps> = ({
       ? ` [${RELIC_STAT_LABELS[dropped.mainStat.key].label} ${formatRelicStatValue(dropped.mainStat)}]`
       : '';
     setNotice(
-      `+${goldGain} Gold · +${expGain} Hero EXP · +${cmdExpGain} TB EXP · +${gemGain} Gems · วัสดุ (+${coreGain} Core / +${skillGain} Skill / +${alloyGain} Alloy)${
-        dropped ? ` · ได้รับ Relic: ${dropped.name} (${dropped.rarity})${statText}` : ''
+      `+${goldGain} Gold · +${expGain} Rider EXP · +${cmdExpGain} Rank EXP · +${gemGain} Gems · วัสดุ (+${coreGain} Core / +${skillGain} Skill / +${alloyGain} Alloy)${
+        dropped ? ` · ได้รับอุปกรณ์: ${dropped.name} (${dropped.rarity})${statText}` : ''
       }`
     );
     window.setTimeout(() => setNotice(null), 3600);

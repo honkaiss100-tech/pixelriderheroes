@@ -346,7 +346,7 @@ export const DimensionView: React.FC<DimensionViewProps> = ({
       <section className="flex flex-wrap items-center justify-between gap-3 px-0.5 pb-2 border-b border-white/10">
         <div>
           <div className="text-[11px] font-mono text-violet-300/90">
-            05 · สำรวจมิติและเลือกเส้นทาง
+            08 · สำรวจมิติและเลือกเส้นทาง
           </div>
           <h2
             className="text-lg sm:text-xl font-bold text-[#F1EDE4] inline-flex items-center gap-2"
