@@ -1,6 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FastForward, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
+  RYUKI_ANIM_SPRITES,
+  RyukiAnimPose,
+} from '../data/ryukiAnimSprites';
+import {
+  DRAGREDER_PARTS,
+  DragrederPartKey,
+  getDragrederImage,
+  preloadDragrederAssets,
+} from '../data/dragrederAssets';
+import {
   RYUKI_FINISHER_SPRITES,
   RyukiFinisherPose,
 } from '../data/ryukiFinisherSprites';
@@ -15,35 +25,60 @@ import { PixelSprite } from './PixelSprite';
 import { UltimateCutsceneProps } from './UltimateCutscene';
 
 type CutscenePhase = 'CHARGE' | 'CUTIN' | 'ACTION';
-type RyukiStage = RyukiFinisherPose;
+type RyukiActionStage =
+  | 'ENTRANCE'
+  | 'ORBIT'
+  | 'SPIRAL'
+  | 'FLAME_CHARGE'
+  | 'DRAGON_KICK'
+  | 'IMPACT'
+  | 'VICTORY';
+
+type RyukiSpriteSource =
+  | { kind: 'finisher'; pose: RyukiFinisherPose }
+  | { kind: 'anim'; pose: RyukiAnimPose };
 
 const RYUKI_CREST_EMBLEM = '/assets/emblems/03_ryuki.png';
 
-// Total cutscene duration (ms) at 1x speed: ~7.0s (within 6-8s spec)
-// CHARGE (0-820ms) + CUTIN (820-1900ms) + ACTION (1900-7000ms)
+// Preserved Phase 1 & Phase 2 timings (ms)
+// CHARGE (0–820ms) + CUTIN (820–1900ms) + ACTION (1900–8100ms, 6.20s Dragon Rider Kick)
 const PHASE_CUTIN_MS = 820;
 const PHASE_ACTION_MS = 1900;
-const ACTION_DURATION_MS = 5100;
-export const RYUKI_ULTIMATE_DURATION_MS = PHASE_ACTION_MS + ACTION_DURATION_MS; // 7000ms
+const ACTION_DURATION_MS = 6200;
+export const RYUKI_ULTIMATE_DURATION_MS = PHASE_ACTION_MS + ACTION_DURATION_MS; // 8100ms
 
-interface StageKeyframe {
-  stage: RyukiStage;
-  startMs: number;
-  endMs: number;
-  label: string;
-}
+// Action timeline markers (seconds relative to ACTION start, immediately after CUTIN)
+const T_ENTRANCE_END = 0.8; // 0.00–0.80s: Phase 1 — Dragon Entrance (foreground flyby)
+const T_ORBIT_END = 1.7; // 0.80–1.70s: Phase 2 — Dragon Orbit (3D elliptical coil)
+const T_SPIRAL_END = 2.7; // 1.70–2.70s: Phase 3 — Spiral Ascension (high-angle -> low-angle)
+const T_CHARGE_CLOSEUP_END = 3.28; // 2.70–3.28s: Dragreder head close-up & jaw fire build
+const T_CHARGE_END = 3.6; // 3.28–3.60s: Pull-back combined Rider + Dragon shot
+const T_KICK_END = 4.3; // 3.60–4.30s: Phase 5 — Fire-propelled Dragon Rider Kick
+const T_HIT_STOP_END = 4.435; // 4.30–4.435s: ~135ms white-hot contact hit-stop
+const T_IMPACT_END = 4.9; // 4.435–4.90s: Phase 6 — Fire explosion & shockwave follow-through
+const T_EXPLODE_AT = 5.18; // Defeated enemy delayed explosion behind/across from Ryuki
+const T_ENEMY_GONE_AT = 5.62;
+const T_ACTION_END = 6.2; // 4.90–6.20s: Phase 7 — Dragon Victory & background flyby exit
 
-const STAGE_TIMELINE: StageKeyframe[] = [
-  { stage: 'CARD_VENT', startMs: 0, endMs: 480, label: 'CARD VENT' },
-  { stage: 'DRAGON_CALL', startMs: 480, endMs: 1020, label: 'DRAGON CALL' },
-  { stage: 'JUMP_PREP', startMs: 1020, endMs: 1450, label: 'JUMP PREP' },
-  { stage: 'TAKEOFF', startMs: 1450, endMs: 1920, label: 'TAKEOFF' },
-  { stage: 'MIDAIR_SPIN', startMs: 1920, endMs: 2480, label: 'MID-AIR SPIN' },
-  { stage: 'FLYING_KICK', startMs: 2480, endMs: 2980, label: 'FLYING KICK' },
-  { stage: 'DRAGON_BOOST', startMs: 2980, endMs: 3460, label: 'DRAGON BOOST' },
-  { stage: 'IMPACT', startMs: 3460, endMs: 4060, label: 'IMPACT' },
-  { stage: 'LANDING', startMs: 4060, endMs: 4540, label: 'LANDING' },
-  { stage: 'FINISH', startMs: 4540, endMs: ACTION_DURATION_MS, label: 'FINISH POSE' },
+// Fixed world coordinates (% of stage viewport)
+const RYUKI_HOME_X = 24;
+const ENEMY_WORLD_X = 72;
+const ENEMY_WORLD_BOTTOM = 18;
+const GROUND_Y_BOTTOM = 16;
+
+// Virtual pixel resolution for articulated Dragreder & fire FX canvases (strict nearest-neighbor)
+const DX_W = 400;
+const DX_H = 225;
+
+// Ordered progress steps for top letterbox indicator
+const ACTION_PROGRESS_STEPS: Array<{ stage: RyukiActionStage; label: string }> = [
+  { stage: 'ENTRANCE', label: 'DRAGREDER IN' },
+  { stage: 'ORBIT', label: 'DRAGON ORBIT' },
+  { stage: 'SPIRAL', label: 'SPIRAL ASCENT' },
+  { stage: 'FLAME_CHARGE', label: 'FLAME CHARGE' },
+  { stage: 'DRAGON_KICK', label: 'DRAGON KICK' },
+  { stage: 'IMPACT', label: 'IMPACT' },
+  { stage: 'VICTORY', label: 'VICTORY' },
 ];
 
 export function getRyukiUltimateDurationMs(speedMultiplier = 1): number {
@@ -55,8 +90,8 @@ const HIT_POPUPS_RYUKI = [
   {
     id: 'r-hit-1',
     text: 'HIT!',
-    top: '22%',
-    left: '56%',
+    top: '20%',
+    left: '55%',
     delay: 0,
     bg: 'from-red-600 to-orange-500',
     border: '#FDE047',
@@ -74,19 +109,57 @@ const HIT_POPUPS_RYUKI = [
     id: 'r-hit-3',
     text: 'FINAL VENT!',
     top: '56%',
-    left: '58%',
+    left: '56%',
     delay: 165,
     bg: 'from-zinc-900 via-red-700 to-amber-500',
     border: '#FEF08A',
   },
 ];
 
-// Deterministic pixel coordinate helper & easing functions
+const DIVE_SPEED_LINES = Array.from({ length: 16 }, (_, idx) => ({
+  id: idx,
+  topPct: 6 + idx * 5.8,
+  leftOffsetPct: ((idx * 17) % 36) - 18,
+  widthPct: 26 + ((idx * 19) % 44),
+  opacity: 0.42 + ((idx * 7) % 5) * 0.1,
+  color:
+    idx % 3 === 0
+      ? 'rgba(254,240,138,0.86)'
+      : idx % 2 === 0
+        ? 'rgba(251,146,60,0.82)'
+        : 'rgba(239,68,68,0.75)',
+}));
+
+const EMBER_SEEDS = Array.from({ length: 28 }, (_, idx) => ({
+  id: idx,
+  leftPct: ((idx * 29 + 5) % 94) + 3,
+  speedY: 16 + ((idx * 13) % 28),
+  phase: (idx * 71) % 1000,
+  sizePx: idx % 3 === 0 ? 5 : 3,
+  color: idx % 4 === 0 ? '#FEF08A' : idx % 2 === 0 ? '#FB923C' : '#EF4444',
+}));
+
+const LANDING_DUST = [
+  { id: 0, dx: -38, dy: 4, size: 12 },
+  { id: 1, dx: -20, dy: -4, size: 11 },
+  { id: 2, dx: 18, dy: 3, size: 12 },
+  { id: 3, dx: 36, dy: -3, size: 14 },
+];
+
+// Deterministic math & easing helpers
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+function easeInQuad(t: number): number {
+  const u = clamp01(t);
+  return u * u;
+}
+function easeOutQuad(t: number): number {
+  const u = clamp01(t);
+  return 1 - (1 - u) * (1 - u);
 }
 function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
@@ -96,237 +169,774 @@ function easeInCubic(t: number): number {
   const u = clamp01(t);
   return u * u * u;
 }
-function easeInOutQuad(t: number): number {
+function easeInOutCubic(t: number): number {
   const u = clamp01(t);
-  return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-}
-function easeOutBack(t: number): number {
-  const u = clamp01(t);
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 }
 
-// Offscreen nearest-neighbor sprite cache for zero-flicker 60 FPS playback
-const ryukiPoseCanvasCache = new Map<RyukiStage, HTMLCanvasElement>();
+// =========================================================================
+// Offscreen pixel sprite caches (clean RYUKI_ANIM_SPRITES + RYUKI_FINISHER_SPRITES)
+// =========================================================================
+const ryukiFinisherCache = new Map<RyukiFinisherPose, HTMLCanvasElement>();
+const ryukiAnimCache = new Map<RyukiAnimPose, HTMLCanvasElement>();
 
-function getRyukiPoseCanvas(pose: RyukiStage): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  const cached = ryukiPoseCanvasCache.get(pose);
-  if (cached) return cached;
-  const frame = RYUKI_FINISHER_SPRITES[pose];
-  if (!frame) return null;
+function buildSpriteCanvas(
+  width: number,
+  height: number,
+  matrix: string[][]
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = frame.width;
-  canvas.height = frame.height;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.imageSmoothingEnabled = false;
-  for (let y = 0; y < frame.height; y++) {
-    const row = frame.matrix[y];
-    if (!row) continue;
-    for (let x = 0; x < frame.width; x++) {
-      const hex = row[x];
-      if (!hex) continue;
-      ctx.fillStyle = hex;
-      ctx.fillRect(x, y, 1, 1);
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false;
+    for (let y = 0; y < height; y++) {
+      const row = matrix[y];
+      if (!row) continue;
+      for (let x = 0; x < width; x++) {
+        const hex = row[x];
+        if (!hex) continue;
+        ctx.fillStyle = hex;
+        ctx.fillRect(x, y, 1, 1);
+      }
     }
   }
-  ryukiPoseCanvasCache.set(pose, canvas);
   return canvas;
 }
 
-function getStageAtTime(actionMs: number): StageKeyframe {
-  for (let i = STAGE_TIMELINE.length - 1; i >= 0; i--) {
-    if (actionMs >= STAGE_TIMELINE[i].startMs) return STAGE_TIMELINE[i];
-  }
-  return STAGE_TIMELINE[0];
+function getRyukiFinisherCanvas(pose: RyukiFinisherPose): HTMLCanvasElement {
+  const cached = ryukiFinisherCache.get(pose);
+  if (cached) return cached;
+  const s = RYUKI_FINISHER_SPRITES[pose];
+  const c = buildSpriteCanvas(s.width, s.height, s.matrix);
+  ryukiFinisherCache.set(pose, c);
+  return c;
 }
 
-// Smooth, continuous 10-stage motion path (in normalized stage % coordinates)
-// Guarantees NO teleporting between stages, genuine anticipation & follow-through
-function sampleRyukiKinematics(actionMs: number): {
-  xPct: number;
-  yPct: number; // bottom offset % (16 = standing on arena floor)
-  scaleX: number;
-  scaleY: number;
-  tiltDeg: number;
-  pose: RyukiStage;
-  isHitStop: boolean;
-} {
-  const t = clamp01(actionMs / ACTION_DURATION_MS);
-  void t;
+function getRyukiAnimCanvas(pose: RyukiAnimPose): HTMLCanvasElement {
+  const cached = ryukiAnimCache.get(pose);
+  if (cached) return cached;
+  const s = RYUKI_ANIM_SPRITES[pose];
+  const c = buildSpriteCanvas(s.width, s.height, s.matrix);
+  ryukiAnimCache.set(pose, c);
+  return c;
+}
 
-  // 01. CARD_VENT (0-480ms): Grounded, subtle ready pulse
-  if (actionMs < 480) {
-    const p = actionMs / 480;
-    const pulse = Math.sin(p * Math.PI);
+// =========================================================================
+// Independent Articulated Dragreder Path (world % coords: x 0..100, y 0..100 top-down)
+// z > 0 = FRONT layer (in front of Ryuki), z < 0 = BACK layer (behind Ryuki)
+// =========================================================================
+interface DragonSample {
+  xPct: number;
+  yTopPct: number;
+  z: number; // -1 (deep back) .. +1.4 (close camera foreground)
+  scale: number;
+  jawOpen: number; // 0..1 articulated mouth opening
+  fireCharge: number; // 0..1 internal throat fire buildup
+  fireBlast: number; // 0..1 active roaring flame jet
+  visible: boolean;
+}
+
+function sampleDragrederHead(tRaw: number): DragonSample {
+  const t = Math.max(-0.4, Math.min(T_ACTION_END + 0.5, tRaw));
+
+  // Pre-entrance offscreen left for clean smooth spline tail lag
+  if (t <= 0) {
     return {
-      xPct: 21,
-      yPct: 16,
-      scaleX: 1 + pulse * 0.03,
-      scaleY: 1 - pulse * 0.02,
-      tiltDeg: 0,
-      pose: 'CARD_VENT',
-      isHitStop: false,
+      xPct: lerp(-46, -12, clamp01((t + 0.4) / 0.4)),
+      yTopPct: 58 + Math.sin(t * 9) * 3,
+      z: 1.25,
+      scale: 1.68,
+      jawOpen: 0.25,
+      fireCharge: 0,
+      fireBlast: 0,
+      visible: t > -0.38,
     };
   }
-  // 02. DRAGON_CALL (480-1020ms): Shifts slightly forward as portal opens
-  if (actionMs < 1020) {
-    const p = easeOutCubic((actionMs - 480) / 540);
+
+  // Phase 1: DRAGON ENTRANCE (0.00–0.80s)
+  // Sweeps massively across foreground from left to right close to camera,
+  // then curves around Ryuki's right side to enter the orbit seamlessly!
+  if (t < T_ENTRANCE_END) {
+    const p = clamp01(t / T_ENTRANCE_END);
+    if (p < 0.62) {
+      const q = easeOutQuad(p / 0.62);
+      return {
+        xPct: lerp(-12, 48, q),
+        yTopPct: lerp(58, 66, q) + Math.sin(p * Math.PI * 2.1) * 4,
+        z: lerp(1.25, 1.32, Math.sin(q * Math.PI)) - q * 0.25,
+        scale: lerp(1.62, 1.72, Math.sin(q * Math.PI)),
+        jawOpen: 0.35 + Math.sin(p * Math.PI) * 0.2,
+        fireCharge: 0,
+        fireBlast: 0,
+        visible: true,
+      };
+    }
+    const q = easeInOutCubic((p - 0.62) / 0.38);
+    // Curve right->back to enter elliptical orbit angle = 0 smoothly at (x=40, y=56, z=0)
     return {
-      xPct: lerp(21, 25, p),
-      yPct: 16,
-      scaleX: 1.02,
-      scaleY: 1.02,
-      tiltDeg: 0,
-      pose: 'DRAGON_CALL',
-      isHitStop: false,
+      xPct: lerp(48, RYUKI_HOME_X + 16, q),
+      yTopPct: lerp(66, 56, q),
+      z: lerp(1.0, 0.05, q),
+      scale: lerp(1.48, 1.0, q),
+      jawOpen: lerp(0.35, 0.15, q),
+      fireCharge: 0,
+      fireBlast: 0,
+      visible: true,
     };
   }
-  // 03. JUMP_PREP (1020-1450ms): Anticipation squash crouching down before takeoff
-  if (actionMs < 1450) {
-    const p = easeInOutQuad((actionMs - 1020) / 430);
-    const squash = Math.sin(p * Math.PI * 0.85);
+
+  // Phase 2: DRAGON ORBIT (0.80–1.70s)
+  // Iconic continuous elliptical 3D orbit around Ryuki (alternating BACK and FRONT!)
+  if (t < T_ORBIT_END) {
+    const p = clamp01((t - T_ENTRANCE_END) / (T_ORBIT_END - T_ENTRANCE_END));
+    const angle = p * Math.PI * 3.15; // ~1.6 full dramatic loops
+    const rx = 17;
+    const ry = 8.5;
+    const z = Math.sin(angle); // >0 front (occludes Ryuki), <0 behind (occluded by Ryuki)
     return {
-      xPct: lerp(25, 29, p),
-      yPct: 16 - squash * 1.6,
-      scaleX: 1.02 + squash * 0.08,
-      scaleY: 1.02 - squash * 0.09,
-      tiltDeg: lerp(0, 3, p),
-      pose: 'JUMP_PREP',
-      isHitStop: false,
+      xPct: RYUKI_HOME_X + Math.cos(angle) * rx,
+      yTopPct: 60 + Math.sin(angle) * ry - p * 4,
+      z,
+      scale: lerp(0.84, 1.24, (z + 1) / 2),
+      jawOpen: 0.18 + Math.max(0, z) * 0.18,
+      fireCharge: p * 0.2,
+      fireBlast: 0,
+      visible: true,
     };
   }
-  // 04. TAKEOFF (1450-1920ms): Explosive parabolic upward leap!
-  if (actionMs < 1920) {
-    const p = (actionMs - 1450) / 470;
-    const ex = easeOutCubic(p);
-    const ey = easeOutCubic(p);
-    const stretch = Math.sin(p * Math.PI);
+
+  // Phase 3: SPIRAL ASCENSION (1.70–2.70s)
+  // Independent ascending helical spiral circling Ryuki as both climb into the sky!
+  if (t < T_SPIRAL_END) {
+    const p = clamp01((t - T_ORBIT_END) / (T_SPIRAL_END - T_ORBIT_END));
+    const ryukiBottom = lerp(GROUND_Y_BOTTOM, 54, 1 - Math.pow(1 - p, 2.2));
+    const ryukiCenterYTop = 100 - ryukiBottom - 16;
+    const ryukiX = lerp(RYUKI_HOME_X, 34, easeOutQuad(p));
+
+    const startAngle = Math.PI * 3.15;
+    const angle = startAngle + p * Math.PI * 2.85;
+    const rx = lerp(17, 13.5, p);
+    const z = Math.sin(angle);
     return {
-      xPct: lerp(29, 43, ex),
-      yPct: lerp(15.5, 48, ey),
-      scaleX: 1.02 - stretch * 0.05,
-      scaleY: 1.04 + stretch * 0.08,
-      tiltDeg: lerp(3, -6, ex),
-      pose: 'TAKEOFF',
-      isHitStop: false,
+      xPct: ryukiX + Math.cos(angle) * rx,
+      yTopPct: ryukiCenterYTop + Math.sin(angle) * 6.5 - 3,
+      z,
+      scale: lerp(0.86, 1.22, (z + 1) / 2),
+      jawOpen: 0.22 + p * 0.15,
+      fireCharge: lerp(0.2, 0.35, p),
+      fireBlast: 0,
+      visible: true,
     };
   }
-  // 05. MIDAIR_SPIN (1920-2480ms): Coiling apex hover with subtle stepped spin tilt
-  if (actionMs < 2480) {
-    const p = (actionMs - 1920) / 560;
-    // Crisp stepped spin-kick feel without blurring sprite
-    const arcY = Math.sin(p * Math.PI) * 5.5;
-    const tilt = Math.sin(p * Math.PI * 2) * 11;
+
+  // Phase 4: DRAGON FLAME CHARGE (2.70–3.60s)
+  // Dragreder sweeps cleanly behind Ryuki (upper-left) facing RIGHT toward Ryuki's back,
+  // opens its mechanical jaw wide and charges incandescent orange-yellow fire inside its mouth!
+  if (t < T_CHARGE_END) {
+    const p = clamp01((t - T_SPIRAL_END) / (T_CHARGE_END - T_SPIRAL_END));
+    const moveP = easeOutCubic(Math.min(1, p / 0.34));
+    const startAngle = Math.PI * 6.0;
+    const sx = 34 + Math.cos(startAngle) * 13.5;
+    const sy = 100 - 54 - 19;
+
+    const chargeIn = clamp01((p - 0.16) / 0.62);
+    const tremble = chargeIn * Math.sin(t * 72) * 0.28;
+
     return {
-      xPct: lerp(43, 52, easeInOutQuad(p)),
-      yPct: 48 + arcY,
-      scaleX: 1.06,
-      scaleY: 1.06,
-      tiltDeg: tilt,
-      pose: 'MIDAIR_SPIN',
-      isHitStop: false,
+      xPct: lerp(sx, 25.5, moveP) + tremble,
+      yTopPct: lerp(sy, 26.5, moveP) + Math.sin(t * 6) * 0.45,
+      z: lerp(0, -0.35, moveP),
+      scale: lerp(1.05, 1.18, moveP),
+      jawOpen: easeOutCubic(chargeIn), // Dramatic jaw opening!
+      fireCharge: easeInQuad(chargeIn), // Furnace glow intensifies inside throat
+      fireBlast: 0,
+      visible: true,
     };
   }
-  // 06. FLYING_KICK (2480-2980ms): Aimed dive toward target
-  if (actionMs < 2980) {
-    const p = easeInCubic((actionMs - 2480) / 500);
+
+  // Phase 5: DRAGON RIDER KICK (3.60–4.30s)
+  // Dragreder stays BEHIND upper-left unleashing a massive roaring fire stream directly
+  // into Ryuki's back to rocket-propel him diagonally downward!
+  if (t < T_KICK_END) {
+    const p = clamp01((t - T_CHARGE_END) / (T_KICK_END - T_CHARGE_END));
+    const recoil = Math.sin(Math.min(1, p * 4) * Math.PI) * 1.4;
     return {
-      xPct: lerp(52, 62, p),
-      yPct: lerp(48, 37, p),
-      scaleX: 1.08 + p * 0.05,
-      scaleY: 1.08 + p * 0.04,
-      tiltDeg: lerp(2, 6, p),
-      pose: 'FLYING_KICK',
-      isHitStop: false,
+      xPct: 25.5 - recoil - p * 1.5,
+      yTopPct: 26.5 - p * 1.0 + Math.sin(t * 48) * 0.4,
+      z: -0.35,
+      scale: 1.18,
+      jawOpen: 1.0,
+      fireCharge: 1.0,
+      fireBlast: p < 0.08 ? p / 0.08 : 1.0,
+      visible: true,
     };
   }
-  // 07. DRAGON_BOOST (2980-3460ms): Supercharged rocket acceleration straight into enemy!
-  if (actionMs < 3460) {
-    const p = easeInCubic((actionMs - 2980) / 480);
+
+  // Phase 6: DRAGON IMPACT (4.30–4.90s)
+  // Fire stream cuts down sharply as Dragon recoil-coils smoothly above left
+  if (t < T_IMPACT_END) {
+    const p = clamp01((t - T_KICK_END) / (T_IMPACT_END - T_KICK_END));
     return {
-      xPct: lerp(62, 74, p),
-      yPct: lerp(37, 25, p),
-      scaleX: 1.13 + p * 0.06,
-      scaleY: 1.11,
-      tiltDeg: lerp(6, 3, p),
-      pose: 'DRAGON_BOOST',
-      isHitStop: false,
+      xPct: lerp(24, 16, easeOutCubic(p)),
+      yTopPct: lerp(25.5, 29, easeOutCubic(p)),
+      z: -0.42,
+      scale: lerp(1.16, 0.96, p),
+      jawOpen: lerp(0.9, 0.25, easeOutQuad(p)),
+      fireCharge: Math.max(0, 1 - p * 1.8),
+      fireBlast: Math.max(0, 1 - p * 2.8),
+      visible: true,
     };
   }
-  // 08. IMPACT (3460-4060ms): Brief hit-stop freeze (120ms) then recoil hold
-  if (actionMs < 4060) {
-    const elapsed = actionMs - 3460;
-    const isHitStop = elapsed < 120;
-    const recoil = isHitStop ? 0 : easeOutCubic((elapsed - 120) / 480);
-    return {
-      xPct: lerp(74, 70, recoil),
-      yPct: lerp(25, 29, recoil),
-      scaleX: isHitStop ? 1.2 : lerp(1.19, 1.1, recoil),
-      scaleY: isHitStop ? 1.15 : lerp(1.14, 1.08, recoil),
-      tiltDeg: isHitStop ? 0 : lerp(0, -3, recoil),
-      pose: 'IMPACT',
-      isHitStop,
-    };
-  }
-  // 09. LANDING (4060-4540ms): Smooth arc back to ground + superhero landing crouch
-  if (actionMs < 4540) {
-    const p = (actionMs - 4060) / 480;
-    const drop = easeOutCubic(Math.min(1, p * 1.35));
-    const impactBounce = p > 0.65 ? Math.sin(((p - 0.65) / 0.35) * Math.PI) : 0;
-    return {
-      xPct: lerp(70, 38, easeInOutQuad(p)),
-      yPct: lerp(29, 16, drop) - impactBounce * 1.2,
-      scaleX: 1.05 + impactBounce * 0.09,
-      scaleY: 1.04 - impactBounce * 0.1,
-      tiltDeg: 0,
-      pose: 'LANDING',
-      isHitStop: false,
-    };
-  }
-  // 10. FINISH (4540-5100ms): Heroic rise into iconic standing finish pose
-  const p = easeOutBack(Math.min(1, (actionMs - 4540) / 260));
+
+  // Phase 7: DRAGON VICTORY (4.90–6.20s)
+  // Sweeping triumphant fly-by across the BACKGROUND behind Ryuki, exiting cleanly off right!
+  const p = clamp01((t - T_IMPACT_END) / (T_ACTION_END - T_IMPACT_END));
+  const sweepP = easeInOutCubic(p);
   return {
-    xPct: lerp(38, 36, Math.min(1, p)),
-    yPct: 16,
-    scaleX: lerp(1.04, 1.08, Math.min(1, p)),
-    scaleY: lerp(1.02, 1.08, Math.min(1, p)),
-    tiltDeg: 0,
-    pose: 'FINISH',
-    isHitStop: false,
+    xPct: lerp(16, 128, sweepP),
+    yTopPct: lerp(29, 25, sweepP) + Math.sin(p * Math.PI * 2.5) * 6.5,
+    z: lerp(-0.42, -0.68, p),
+    scale: lerp(0.96, 0.88, p),
+    jawOpen: 0.14,
+    fireCharge: 0,
+    fireBlast: 0,
+    visible: true,
   };
 }
 
 // =========================================================================
-// Low-res virtual pixel grid helper (zero blur, crisp square pixels!)
-// We draw Layers 2, 3, and 4 on crisp low-res logical pixel canvases
-// (e.g. 320x180 — exact 16:9 arcade SNES/GBA resolution scaled nearest-neighbor)
+// World-space camera + Ryuki state timeline
 // =========================================================================
-const PX_W = 320;
-const PX_H = 180;
+interface ActionFrameState {
+  stage: RyukiActionStage;
+  tSec: number;
+  ryukiSource: RyukiSpriteSource;
+  heroX: number;
+  heroBottom: number;
+  heroScale: number;
+  heroTiltDeg: number;
+  camFocusX: number;
+  camFocusY: number;
+  camZoom: number;
+  camTiltDeg: number;
+  shakeX: number;
+  shakeY: number;
+  isHitStop: boolean;
+  floorParallaxOffsetPct: number; // Shifts floor down during aerial spiral to communicate altitude!
+  skyShiftPct: number;
+  enemyHit: boolean;
+  enemyPushPx: number;
+  enemyExploded: boolean;
+  enemyGone: boolean;
+  impactFlashAlpha: number;
+  landingDustAlpha: number;
+  emberFade: number;
+  showDiveSpeedLines: boolean;
+  dragonMouthCloseupGlow: number;
+}
 
-function drawPixelCircleRing(
+function computeActionFrame(tRaw: number): ActionFrameState {
+  const t = Math.max(0, Math.min(T_ACTION_END, tRaw));
+
+  let stage: RyukiActionStage = 'ENTRANCE';
+  let ryukiSource: RyukiSpriteSource = { kind: 'finisher', pose: 'CARD_VENT' };
+  let heroX = RYUKI_HOME_X;
+  let heroBottom = GROUND_Y_BOTTOM;
+  let heroScale = 1.06;
+  let heroTiltDeg = 0;
+
+  let camFocusX = 46;
+  let camFocusY = 60;
+  let camZoom = 1.0;
+  let camTiltDeg = 0;
+  let shakeX = 0;
+  let shakeY = 0;
+
+  let isHitStop = false;
+  let floorParallaxOffsetPct = 0;
+  let skyShiftPct = 0;
+  let enemyHit = false;
+  let enemyPushPx = 0;
+  let enemyExploded = false;
+  let enemyGone = false;
+  let impactFlashAlpha = 0;
+  let landingDustAlpha = 0;
+  let emberFade = 1;
+  let showDiveSpeedLines = false;
+  let dragonMouthCloseupGlow = 0;
+
+  if (t < T_ENTRANCE_END) {
+    // Phase 1: DRAGON ENTRANCE (0.00–0.80s)
+    // Wide entrance shot -> subtle tracking following Dragreder's foreground flyby
+    stage = 'ENTRANCE';
+    ryukiSource = { kind: 'finisher', pose: 'CARD_VENT' };
+    const p = clamp01(t / T_ENTRANCE_END);
+    heroX = RYUKI_HOME_X;
+    heroBottom = GROUND_Y_BOTTOM;
+    heroScale = 1.06;
+
+    const head = sampleDragrederHead(t);
+    const followX = Math.max(26, Math.min(48, lerp(42, head.xPct * 0.55 + 22, Math.sin(p * Math.PI))));
+    camFocusX = followX;
+    camFocusY = lerp(61, 63, Math.sin(p * Math.PI));
+    camZoom = lerp(1.0, 1.08, easeOutQuad(p));
+    camTiltDeg = Math.sin(p * Math.PI) * -1.1;
+  } else if (t < T_ORBIT_END) {
+    // Phase 2: DRAGON ORBIT (0.80–1.70s)
+    // Slow zoom toward center of Dragreder's continuous elliptical 3D orbit
+    stage = 'ORBIT';
+    ryukiSource = { kind: 'anim', pose: 'SKILL' };
+    const p = clamp01((t - T_ENTRANCE_END) / (T_ORBIT_END - T_ENTRANCE_END));
+    heroX = RYUKI_HOME_X;
+    heroBottom = GROUND_Y_BOTTOM;
+    heroScale = lerp(1.06, 1.08, p);
+
+    camFocusX = lerp(38, RYUKI_HOME_X + 2.5, easeOutCubic(p));
+    camFocusY = lerp(62, 60, easeOutCubic(p));
+    camZoom = lerp(1.08, 1.24, easeOutCubic(p));
+    camTiltDeg = 0;
+  } else if (t < T_SPIRAL_END) {
+    // Phase 3: SPIRAL ASCENSION (1.70–2.70s)
+    // High-angle composition shifting smoothly into dramatic low-angle aerial space!
+    stage = 'SPIRAL';
+    ryukiSource = { kind: 'finisher', pose: 'TAKEOFF' };
+    const p = clamp01((t - T_ORBIT_END) / (T_SPIRAL_END - T_ORBIT_END));
+    const leapArc = 1 - Math.pow(1 - p, 2.2);
+    heroX = lerp(RYUKI_HOME_X, 34, easeOutQuad(p));
+    heroBottom = lerp(GROUND_Y_BOTTOM, 54, leapArc);
+    heroScale = lerp(1.08, 1.06, p);
+
+    // First half simulates high-angle looking down (-3.2deg); second half tilts into low-angle aerial (+2.6deg)
+    const angleShift = p < 0.45 ? lerp(-3.0, 0, easeOutQuad(p / 0.45)) : lerp(0, 2.6, easeInOutCubic((p - 0.45) / 0.55));
+    camFocusX = lerp(RYUKI_HOME_X + 2.5, 34, easeOutQuad(p));
+    camFocusY = lerp(60, 32, easeOutCubic(p));
+    camZoom = lerp(1.24, 1.18, p);
+    camTiltDeg = angleShift;
+
+    // Parallax drops ground far below to convey soaring altitude
+    floorParallaxOffsetPct = easeInQuad(p) * 34;
+    skyShiftPct = easeOutQuad(p) * 18;
+
+    if (p < 0.2) {
+      const mag = (1 - p / 0.2) * 4.5;
+      shakeX = Math.sin(t * 95) * mag * 0.4;
+      shakeY = Math.cos(t * 115) * mag;
+    }
+  } else if (t < T_CHARGE_END) {
+    // Phase 4: DRAGON FLAME CHARGE (2.70–3.60s)
+    // Dramatic CLOSE-UP on Dragreder's opening jaw charging fire -> pull back to combined shot!
+    stage = 'FLAME_CHARGE';
+    ryukiSource = { kind: 'finisher', pose: 'TAKEOFF' };
+    const p = clamp01((t - T_SPIRAL_END) / (T_CHARGE_END - T_SPIRAL_END));
+    heroX = lerp(34, 37.5, easeOutCubic(p));
+    heroBottom = lerp(54, 57, easeOutCubic(p));
+    heroScale = lerp(1.06, 1.09, p);
+    heroTiltDeg = lerp(0, 6, easeOutCubic(p));
+    floorParallaxOffsetPct = 34;
+    skyShiftPct = 18;
+
+    const head = sampleDragrederHead(t);
+    if (t < T_CHARGE_CLOSEUP_END) {
+      // Tight close-up centered on Dragreder's head & opening fiery mouth
+      const cp = clamp01((t - T_SPIRAL_END) / (T_CHARGE_CLOSEUP_END - T_SPIRAL_END));
+      const zoomIn = easeOutCubic(Math.min(1, cp / 0.35));
+      camFocusX = lerp(34, head.xPct + 2.8, zoomIn);
+      camFocusY = lerp(32, head.yTopPct + 0.5, zoomIn);
+      camZoom = lerp(1.18, 2.38, zoomIn);
+      camTiltDeg = lerp(2.6, -1.6, zoomIn);
+      dragonMouthCloseupGlow = clamp01((cp - 0.15) / 0.65);
+    } else {
+      // Pull back crisply to show BOTH Dragreder poised upper-left AND Ryuki ahead!
+      const bp = clamp01((t - T_CHARGE_CLOSEUP_END) / (T_CHARGE_END - T_CHARGE_CLOSEUP_END));
+      camFocusX = lerp(head.xPct + 2.8, 37, easeOutCubic(bp));
+      camFocusY = lerp(head.yTopPct + 0.5, 38, easeOutCubic(bp));
+      camZoom = lerp(2.38, 1.16, easeOutCubic(bp));
+      camTiltDeg = lerp(-1.6, 2.2, easeOutCubic(bp));
+      dragonMouthCloseupGlow = 1.0;
+    }
+  } else if (t < T_KICK_END) {
+    // Phase 5: DRAGON RIDER KICK (3.60–4.30s)
+    // Exact instant Dragreder blasts fire, Ryuki skyrockets diagonally downward into the enemy!
+    stage = 'DRAGON_KICK';
+    const p = clamp01((t - T_CHARGE_END) / (T_KICK_END - T_CHARGE_END));
+    ryukiSource = {
+      kind: 'finisher',
+      pose: p < 0.28 ? 'FLYING_KICK' : 'DRAGON_BOOST',
+    };
+    const blastAccel = easeInQuad(p);
+    heroX = lerp(37.5, 62.5, blastAccel);
+    heroBottom = lerp(57, 21.5, blastAccel);
+    heroScale = lerp(1.09, 1.17, p);
+    heroTiltDeg = lerp(4, 1, p);
+    floorParallaxOffsetPct = lerp(34, 0, easeInQuad(p));
+    skyShiftPct = lerp(18, 0, p);
+
+    // Rapid push-in then dynamic high-speed diagonal dive tracking
+    camFocusX = lerp(45, 58, easeOutQuad(p));
+    camFocusY = lerp(44, 62, easeOutQuad(p));
+    camZoom = lerp(1.16, 1.28, easeInQuad(p));
+    camTiltDeg = lerp(4.6, 2.5, p);
+
+    if (p < 0.16) {
+      const mag = (1 - p / 0.16) * 5.5;
+      shakeX = Math.sin(t * 140) * mag;
+      shakeY = Math.cos(t * 130) * mag * 0.6;
+    }
+    showDiveSpeedLines = true;
+    dragonMouthCloseupGlow = 0.85;
+  } else if (t < T_HIT_STOP_END) {
+    // Phase 6a: DRAGON IMPACT — ~135ms white-hot Hit-Stop at exact contact!
+    stage = 'IMPACT';
+    ryukiSource = { kind: 'finisher', pose: 'IMPACT' };
+    isHitStop = true;
+    const p = clamp01((t - T_KICK_END) / (T_HIT_STOP_END - T_KICK_END));
+    heroX = 62.5;
+    heroBottom = 21.5;
+    heroScale = 1.2;
+
+    camFocusX = 67.5;
+    camFocusY = 66;
+    camZoom = lerp(1.62, 1.56, p);
+    camTiltDeg = 1.8;
+
+    const mag = 12 * (1 - p * 0.2);
+    shakeX = Math.sin(t * 220) * mag;
+    shakeY = Math.cos(t * 185) * mag * 0.65;
+
+    enemyHit = true;
+    enemyPushPx = lerp(8, 22, easeOutQuad(p));
+    impactFlashAlpha = p < 0.35 ? 0.92 : lerp(0.92, 0.32, (p - 0.35) / 0.65);
+  } else if (t < T_IMPACT_END) {
+    // Phase 6b: Impact explosion shockwave & short recoil before landing
+    stage = 'IMPACT';
+    ryukiSource = { kind: 'finisher', pose: 'IMPACT' };
+    const p = clamp01((t - T_HIT_STOP_END) / (T_IMPACT_END - T_HIT_STOP_END));
+    heroX = lerp(62.5, 42, easeInOutCubic(p));
+    heroBottom = lerp(21.5, 32, Math.sin(p * Math.PI) * 0.7) - p * 3.5;
+    heroScale = lerp(1.18, 1.07, p);
+
+    camFocusX = lerp(67.5, 50, easeOutCubic(p));
+    camFocusY = lerp(66, 61, easeOutCubic(p));
+    camZoom = lerp(1.56, 1.18, easeOutCubic(p));
+    camTiltDeg = lerp(1.8, 0, easeOutCubic(p));
+
+    if (p < 0.55) {
+      const mag = (1 - p / 0.55) * 7.5;
+      shakeX = Math.sin(t * 155) * mag;
+      shakeY = Math.cos(t * 140) * mag * 0.55;
+    }
+
+    enemyHit = true;
+    enemyPushPx = lerp(22, 16, easeOutQuad(p));
+    impactFlashAlpha = Math.max(0, 0.32 * (1 - p * 3.0));
+  } else {
+    // Phase 7: DRAGON VICTORY (4.90–6.20s)
+    // Natural landing -> clean heroic standing pose (NO thumbs-up!) -> enemy explodes
+    // behind/across from Ryuki -> Dragreder sweeps majestically across background exiting right!
+    stage = 'VICTORY';
+    const p = clamp01((t - T_IMPACT_END) / (T_ACTION_END - T_IMPACT_END));
+    const landed = p >= 0.24;
+    ryukiSource = landed
+      ? { kind: 'anim', pose: 'IDLE' }
+      : { kind: 'finisher', pose: 'LANDING' };
+
+    const settleP = easeOutCubic(Math.min(1, p / 0.24));
+    heroX = lerp(42, RYUKI_HOME_X, settleP);
+    heroBottom = landed ? GROUND_Y_BOTTOM : lerp(22, GROUND_Y_BOTTOM, settleP);
+    heroScale = landed ? lerp(1.05, 1.08, easeOutCubic(Math.min(1, (p - 0.24) * 3))) : 1.06;
+
+    landingDustAlpha =
+      p < 0.08 ? 0 : p < 0.24 ? (p - 0.08) / 0.16 : Math.max(0, 1 - (p - 0.24) * 3.5);
+
+    // Wide victory pull-back
+    camFocusX = lerp(50, 48, easeOutCubic(p));
+    camFocusY = lerp(61, 58.5, easeOutCubic(p));
+    camZoom = lerp(1.18, 0.98, easeInOutCubic(p));
+    camTiltDeg = 0;
+
+    // Delayed enemy explosion across on the right
+    enemyExploded = t >= T_EXPLODE_AT;
+    enemyGone = t >= T_ENEMY_GONE_AT;
+    enemyPushPx = 16;
+    if (enemyExploded) {
+      const exSec = t - T_EXPLODE_AT;
+      if (exSec < 0.36) {
+        const mag = (1 - exSec / 0.36) * 9;
+        shakeX = Math.sin(t * 165) * mag;
+        shakeY = Math.cos(t * 145) * mag * 0.7;
+      }
+      if (exSec < 0.12) {
+        impactFlashAlpha = (1 - exSec / 0.12) * 0.55;
+      }
+    }
+
+    emberFade = p < 0.45 ? 1 : lerp(1, 0.14, (p - 0.45) / 0.55);
+  }
+
+  return {
+    stage,
+    tSec: t,
+    ryukiSource,
+    heroX,
+    heroBottom,
+    heroScale,
+    heroTiltDeg,
+    camFocusX,
+    camFocusY,
+    camZoom,
+    camTiltDeg,
+    shakeX,
+    shakeY,
+    isHitStop,
+    floorParallaxOffsetPct,
+    skyShiftPct,
+    enemyHit,
+    enemyPushPx,
+    enemyExploded,
+    enemyGone,
+    impactFlashAlpha,
+    landingDustAlpha,
+    emberFade,
+    showDiveSpeedLines,
+    dragonMouthCloseupGlow,
+  };
+}
+
+// =========================================================================
+// Pixelized Modular Dragreder Renderer (extracted from IMG_3245 sprite sheet)
+// Draws tightly jointed parts into separate BACK (z < 0) and FRONT (z >= 0) canvases
+// with strict nearest-neighbor rendering matching Ryuki's 64px pixel grid.
+// =========================================================================
+const DRAGREDER_BODY_CHAIN: DragrederPartKey[] = [
+  'neck',
+  'seg_front',
+  'seg_mid',
+  'seg_b',
+  'seg_mid',
+  'seg_b',
+  'seg_rear',
+  'seg_b',
+  'tail',
+  'tail_blade',
+];
+
+function drawDragrederPartSprite(
   ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  thickness: number,
-  colorA: string,
-  colorB: string,
-  phase: number,
-  segments = 28
+  partKey: DragrederPartKey,
+  x: number,
+  y: number,
+  angleRad: number,
+  scale: number
 ) {
-  for (let i = 0; i < segments; i++) {
-    const a = (i / segments) * Math.PI * 2 + phase;
-    const x = Math.round(cx + Math.cos(a) * rx);
-    const y = Math.round(cy + Math.sin(a) * ry);
-    ctx.fillStyle = (i + Math.floor(phase * 4)) % 2 === 0 ? colorA : colorB;
-    ctx.fillRect(x - Math.floor(thickness / 2), y - Math.floor(thickness / 2), thickness, thickness);
+  const meta = DRAGREDER_PARTS[partKey];
+  const img = getDragrederImage(partKey);
+  if (!img) return;
+
+  const isLeg = partKey === 'seg_front' || partKey === 'seg_rear';
+  const isTail = partKey === 'tail' || partKey === 'tail_blade';
+  const sizeMul = partKey === 'tail_blade' ? 0.72 : isLeg || isTail ? 0.68 : 0.64;
+
+  const drawW = Math.max(4, Math.round(meta.w * sizeMul * scale));
+  const drawH = Math.max(4, Math.round(meta.h * sizeMul * scale));
+  const ox = -Math.round(drawW * meta.pivotX);
+  const oy = -Math.round(drawH * meta.pivotY);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angleRad);
+  // Keep Dragreder upright (horns/dorsal fins UP, claws DOWN) when orbiting right-to-left
+  if (Math.cos(angleRad) < 0) {
+    ctx.scale(1, -1);
+  }
+  if (meta.rotOffsetRad) {
+    ctx.rotate(meta.rotOffsetRad);
+  }
+  ctx.drawImage(img, ox, oy, drawW, drawH);
+  ctx.restore();
+}
+
+function drawDragrederHead(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angleRad: number,
+  scale: number,
+  jawOpen: number,
+  fireCharge: number,
+  tSec: number,
+  useCloseup: boolean
+): { mouthX: number; mouthY: number } {
+  const partKey: DragrederPartKey = useCloseup
+    ? jawOpen > 0.28
+      ? 'closeup_roar'
+      : 'closeup_head'
+    : jawOpen > 0.34
+      ? 'head_roar'
+      : 'head_normal';
+
+  const meta = DRAGREDER_PARTS[partKey];
+  const img = getDragrederImage(partKey);
+  const sizeMul = useCloseup ? 0.52 : 0.68;
+  const drawW = Math.max(8, Math.round(meta.w * sizeMul * scale));
+  const drawH = Math.max(8, Math.round(meta.h * sizeMul * scale));
+  const ox = -Math.round(drawW * meta.pivotX);
+  const oy = -Math.round(drawH * meta.pivotY);
+
+  const flipY = Math.cos(angleRad) < 0 ? -1 : 1;
+
+  // Compute exact roaring mouth nozzle in world space
+  const mouthNormX = useCloseup ? 0.78 : partKey === 'head_roar' ? 0.72 : 0.78;
+  const mouthNormY = useCloseup ? 0.58 : partKey === 'head_roar' ? 0.62 : 0.64;
+  const mouthLocalX = (mouthNormX - meta.pivotX) * drawW;
+  const mouthLocalY = (mouthNormY - meta.pivotY) * drawH * flipY;
+  const cosA = Math.cos(angleRad);
+  const sinA = Math.sin(angleRad);
+  const mouthX = x + mouthLocalX * cosA - mouthLocalY * sinA;
+  const mouthY = y + mouthLocalX * sinA + mouthLocalY * cosA;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angleRad);
+  ctx.scale(1, flipY);
+
+  if (img) {
+    ctx.drawImage(img, ox, oy, drawW, drawH);
+  }
+
+  // Incandescent orange-yellow furnace glow blazing inside Dragreder's open jaw!
+  if (jawOpen > 0.14 && fireCharge > 0.05) {
+    const pulse = 0.86 + Math.sin(tSec * 58) * 0.18;
+    const gx = Math.round((mouthNormX - meta.pivotX) * drawW);
+    const gy = Math.round((mouthNormY - meta.pivotY) * drawH);
+    const r = Math.max(2, Math.round((2.6 + fireCharge * 5.2) * scale * pulse));
+
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(gx - Math.round(r * 0.5), gy - Math.round(r * 0.85), Math.round(r * 1.4), Math.round(r * 1.7));
+    ctx.fillStyle = '#FB923C';
+    ctx.fillRect(gx - Math.round(r * 0.3), gy - Math.round(r * 0.6), Math.round(r * 1.1), Math.round(r * 1.2));
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(gx - Math.round(r * 0.15), gy - Math.round(r * 0.35), Math.round(r * 0.72), Math.round(r * 0.7));
+    if (fireCharge > 0.45) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(gx, gy - Math.round(r * 0.18), Math.round(r * 0.42), Math.round(r * 0.36));
+    }
+  }
+
+  ctx.restore();
+  return { mouthX, mouthY };
+}
+
+function drawDragonFireStream(
+  ctx: CanvasRenderingContext2D,
+  mouthX: number,
+  mouthY: number,
+  targetX: number,
+  targetY: number,
+  intensity: number,
+  tSec: number
+) {
+  if (intensity <= 0.02) return;
+  const dx = targetX - mouthX;
+  const dy = targetY - mouthY;
+  const len = Math.max(10, Math.hypot(dx, dy));
+  const nx = dx / len;
+  const ny = dy / len;
+  const px = -ny;
+  const py = nx;
+
+  const steps = Math.max(10, Math.floor(len / 3));
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const jitter = Math.sin(tSec * 62 + i * 0.9) * (1.8 + f * 3.8);
+    const cx = mouthX + dx * f + px * jitter;
+    const cy = mouthY + dy * f + py * jitter;
+    const halfW = (3.5 + f * 15) * intensity;
+
+    // Outer crimson fire envelope
+    ctx.fillStyle = f > 0.85 ? 'rgba(220,38,38,0.5)' : '#DC2626';
+    ctx.fillRect(Math.round(cx - px * halfW), Math.round(cy - py * halfW), 5, Math.round(halfW * 2));
+
+    // Mid bright orange roaring core
+    const orangeW = halfW * 0.68;
+    ctx.fillStyle = '#FB923C';
+    ctx.fillRect(Math.round(cx - px * orangeW), Math.round(cy - py * orangeW), 4, Math.round(orangeW * 2));
+
+    // Inner white-yellow incandescent plasma jet
+    const yellowW = halfW * 0.36;
+    ctx.fillStyle = f < 0.32 ? '#FFFFFF' : '#FEF08A';
+    ctx.fillRect(Math.round(cx - px * yellowW), Math.round(cy - py * yellowW), 3, Math.round(yellowW * 2));
+  }
+
+  // Crisp flying pixel flame sparks radiating off the roaring stream
+  for (let k = 0; k < 14; k++) {
+    const prog = ((tSec * 3.4 + k * 0.19) % 1);
+    const side = k % 2 === 0 ? 1 : -1;
+    const spread = (prog * 18 + (k % 3) * 4) * side;
+    const sx = mouthX + dx * prog + px * spread;
+    const sy = mouthY + dy * prog + py * spread;
+    ctx.fillStyle = k % 3 === 0 ? '#FFFFFF' : k % 2 === 0 ? '#FDE047' : '#FB923C';
+    const sz = k % 3 === 0 ? 3 : 2;
+    ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
   }
 }
+
+/**
+ * Crisp nearest-neighbor Ryuki sprite canvas supporting clean ANIM or FINISHER pose sources.
+ */
+const RyukiSpriteCanvas: React.FC<{
+  source: RyukiSpriteSource;
+  className?: string;
+}> = ({ source, className = '' }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawSize = 180;
+  const unitScale = (drawSize * 0.86) / 64;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const src =
+      source.kind === 'finisher'
+        ? getRyukiFinisherCanvas(source.pose)
+        : getRyukiAnimCanvas(source.pose);
+    const meta =
+      source.kind === 'finisher'
+        ? RYUKI_FINISHER_SPRITES[source.pose]
+        : RYUKI_ANIM_SPRITES[source.pose];
+
+    ctx.clearRect(0, 0, drawSize, drawSize);
+    ctx.imageSmoothingEnabled = false;
+
+    let drawW = Math.round(meta.width * unitScale);
+    let drawH = Math.round(meta.height * unitScale);
+    if (drawW > drawSize * 0.96) {
+      const shrink = (drawSize * 0.96) / drawW;
+      drawW = Math.round(drawW * shrink);
+      drawH = Math.round(drawH * shrink);
+    }
+    const groundY = Math.round(drawSize * 0.95);
+    const gapOffset = Math.round(meta.bottomGapPx * unitScale);
+    const drawX = Math.round((drawSize - drawW) / 2);
+    const drawY = Math.max(2, groundY - drawH - gapOffset);
+
+    ctx.drawImage(src, 0, 0, meta.width, meta.height, drawX, drawY, drawW, drawH);
+  }, [source.kind, source.pose, unitScale]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={drawSize}
+      height={drawSize}
+      className={`pixelated select-none ${className}`}
+    />
+  );
+};
 
 export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
   character,
@@ -339,19 +949,14 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
   onComplete,
 }) => {
   const [phase, setPhase] = useState<CutscenePhase>('CHARGE');
-  const [stage, setStage] = useState<RyukiStage>('CARD_VENT');
-  const [stageIdx, setStageIdx] = useState(0);
-  const [hitFlash, setHitFlash] = useState(false);
-  const [shaking, setShaking] = useState(false);
-  const [enemyStruck, setEnemyStruck] = useState(false);
-  const [enemyDefeated, setEnemyDefeated] = useState(false);
-  const [audioMuted, setAudioMuted] = useState(false);
+  const [frame, setFrame] = useState<ActionFrameState>(() => computeActionFrame(0));
+  const [audioMuted, setAudioMuted] = useState(
+    () => !allowAudio || soundFx.getEffectiveVolume('ultimate') <= 0.001
+  );
 
-  // Separate Canvas refs for true 4-Layer Architecture
-  const ryukiLayerRef = useRef<HTMLCanvasElement | null>(null);    // Layer 1: Ryuki Character (~12 FPS pose + 60 FPS motion)
-  const dragonLayerRef = useRef<HTMLCanvasElement | null>(null);   // Layer 2: Dragreder Dragon coil/fire-breath (~12 FPS)
-  const fireLayerRef = useRef<HTMLCanvasElement | null>(null);     // Layer 3: Fire & Energy Effects (~16 FPS)
-  const impactLayerRef = useRef<HTMLCanvasElement | null>(null);   // Layer 4: Impact, Shockwaves & Debris (~18 FPS)
+  // Separate world-space pixel canvases for depth-sorted Dragreder (occluded behind & occluding in front!)
+  const dragonBackCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dragonFrontCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -391,23 +996,22 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
     onCompleteRef.current();
   };
 
-  // Pre-warm all 10 pose canvases immediately on mount
+  // Pre-warm all needed pose canvases & Dragreder modular sprites on mount for zero-flicker transitions
   useEffect(() => {
-    STAGE_TIMELINE.forEach(({ stage: pose }) => {
-      getRyukiPoseCanvas(pose);
-    });
-  }, []);
+    preloadDragrederAssets();
+    if (!isFinal) {
+      (['CARD_VENT', 'TAKEOFF', 'FLYING_KICK', 'DRAGON_BOOST', 'IMPACT', 'LANDING'] as RyukiFinisherPose[]).forEach(
+        (p) => getRyukiFinisherCanvas(p)
+      );
+      (['SKILL', 'IDLE'] as RyukiAnimPose[]).forEach((p) => getRyukiAnimCanvas(p));
+    }
+  }, [isFinal]);
 
-  // Main Cutscene Phase Controller (CHARGE -> CUTIN -> ACTION)
+  // Phase 1 & 2 scheduling (CHARGE -> CUTIN -> ACTION)
   useEffect(() => {
     completedRef.current = false;
     setPhase('CHARGE');
-    setStage('CARD_VENT');
-    setStageIdx(0);
-    setHitFlash(false);
-    setShaking(false);
-    setEnemyStruck(false);
-    setEnemyDefeated(false);
+    setFrame(computeActionFrame(0));
 
     const timers: number[] = [];
     const playCue = (fn: () => void) => {
@@ -419,510 +1023,394 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
         fn();
       }
     };
-    const schedule = (ms: number, fn: () => void) => {
-      timers.push(window.setTimeout(fn, Math.round(ms * scale)));
-    };
 
-    // Phase 1: CHARGE
     playCue(() => soundFx.buff('ultimate'));
 
-    // Phase 2: CUTIN (Ex-Aid signature Tokusatsu diagonal split)
-    schedule(PHASE_CUTIN_MS, () => {
-      setPhase('CUTIN');
-      playCue(() => soundFx.cutsceneCue('sparkle'));
-    });
+    timers.push(
+      window.setTimeout(() => {
+        setPhase('CUTIN');
+        playCue(() => soundFx.cutsceneCue('sparkle'));
+      }, Math.round(PHASE_CUTIN_MS * scale))
+    );
 
-    // Phase 3: ACTION (10-stage smooth Final Vent sequence)
-    schedule(PHASE_ACTION_MS, () => {
-      setPhase('ACTION');
-      playCue(() => soundFx.skill());
-    });
-
-    // Synchronized Audio & Hit-Stop Cues across the 10 stages
-    schedule(PHASE_ACTION_MS + 480, () => playCue(() => soundFx.buff('ultimate'))); // DRAGON_CALL
-    schedule(PHASE_ACTION_MS + 1450, () => {
-      setShaking(true);
-      playCue(() => soundFx.hit());
-      schedule(140, () => setShaking(false));
-    }); // TAKEOFF
-    schedule(PHASE_ACTION_MS + 1920, () => playCue(() => soundFx.tap())); // MIDAIR_SPIN
-    schedule(PHASE_ACTION_MS + 2480, () => playCue(() => soundFx.ultimate())); // FLYING_KICK
-    schedule(PHASE_ACTION_MS + 2980, () => playCue(() => soundFx.buff('ultimate'))); // DRAGON_BOOST
-    schedule(PHASE_ACTION_MS + 3460, () => {
-      // IMPACT: Hit-stop flash + screen shake + monster hit!
-      setHitFlash(true);
-      setShaking(true);
-      setEnemyStruck(true);
-      playCue(() => soundFx.explosion());
-      timers.push(window.setTimeout(() => setHitFlash(false), 120));
-      timers.push(window.setTimeout(() => setShaking(false), 380));
-    });
-    schedule(PHASE_ACTION_MS + 4060, () => {
-      setEnemyDefeated(true);
-      setEnemyStruck(false);
-      playCue(() => soundFx.tap());
-    }); // LANDING
-    schedule(PHASE_ACTION_MS + 4540, () => playCue(() => soundFx.buff('ultimate'))); // FINISH
-
-    schedule(RYUKI_ULTIMATE_DURATION_MS, () => {
-      finishOnce();
-    });
+    timers.push(
+      window.setTimeout(() => {
+        setPhase('ACTION');
+      }, Math.round(PHASE_ACTION_MS * scale))
+    );
 
     return () => {
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, [allowAudio, scale]);
 
-  // =========================================================================
-  // 4-LAYER INDEPENDENT RENDER ENGINE (Single rAF driver at 60 FPS)
-  //   - Layer 1 (Ryuki Character): Stepped crisp sprite + 60 FPS eased kinematics
-  //   - Layer 2 (Dragreder Dragon): Independent ~12 FPS serpentine fire-tail & breath
-  //   - Layer 3 (Fire & Energy FX): Independent ~16 FPS pixel portal, card ring, boost jet
-  //   - Layer 4 (Impact & Explosion): Independent ~18 FPS shockwaves, rays, debris & dust
-  // =========================================================================
+  // Smooth elapsed-time rAF driver for Phase 3 (camera + Ryuki + depth-sorted Dragreder)
   useEffect(() => {
     if (phase !== 'ACTION') return;
 
-    const ryukiCanvas = ryukiLayerRef.current;
-    const dragonCanvas = dragonLayerRef.current;
-    const fireCanvas = fireLayerRef.current;
-    const impactCanvas = impactLayerRef.current;
-    if (!ryukiCanvas || !dragonCanvas || !fireCanvas || !impactCanvas) return;
-
-    const rCtx = ryukiCanvas.getContext('2d');
-    const dCtx = dragonCanvas.getContext('2d');
-    const fCtx = fireCanvas.getContext('2d');
-    const iCtx = impactCanvas.getContext('2d');
-    if (!rCtx || !dCtx || !fCtx || !iCtx) return;
-
-    // Strict nearest-neighbor rendering across all 4 layers
-    [rCtx, dCtx, fCtx, iCtx].forEach((c) => {
-      c.imageSmoothingEnabled = false;
-    });
-
-    let rafId = 0;
-    const startTs = performance.now();
-    let lastStageIdx = -1;
-    let lastDragonTick = -1;
-    let lastFireTick = -1;
-    let lastImpactTick = -1;
-
-    // Fixed debris & ember seeds (deterministic pixel art, no flicker)
-    const debrisSeeds = Array.from({ length: 22 }, (_, k) => ({
-      angle: (k / 22) * Math.PI * 2 + (k % 3) * 0.14,
-      speed: 26 + ((k * 17) % 44),
-      size: k % 4 === 0 ? 4 : k % 2 === 0 ? 3 : 2,
-      color: k % 3 === 0 ? '#FEF08A' : k % 2 === 0 ? '#FB923C' : '#DC2626',
-    }));
-
-    const emberSeeds = Array.from({ length: 26 }, (_, k) => ({
-      x: (k * 37 + 11) % PX_W,
-      speedY: 18 + ((k * 13) % 28),
-      phase: (k * 71) % 1000,
-      size: k % 3 === 0 ? 3 : 2,
-      color: k % 4 === 0 ? '#FEF08A' : k % 2 === 0 ? '#F97316' : '#EF4444',
-    }));
-
-    const drawFrame = (now: number) => {
-      const elapsedReal = now - startTs;
-      const actionMs = Math.min(ACTION_DURATION_MS, elapsedReal / scale);
-      const kf = getStageAtTime(actionMs);
-      const kfIdx = STAGE_TIMELINE.indexOf(kf);
-      if (kfIdx !== lastStageIdx) {
-        lastStageIdx = kfIdx;
-        setStage(kf.stage);
-        setStageIdx(kfIdx);
-      }
-
-      const kin = sampleRyukiKinematics(actionMs);
-      const cxPx = Math.round((kin.xPct / 100) * PX_W);
-      const feetYPx = Math.round(((100 - kin.yPct) / 100) * PX_H);
-      const bodyCenterYPx = feetYPx - 28;
-
-      // -----------------------------------------------------------------
-      // LAYER 1: RYUKI CHARACTER (60 FPS smooth kinematics + crisp sprite)
-      // -----------------------------------------------------------------
-      rCtx.clearRect(0, 0, PX_W, PX_H);
-      const sprite = getRyukiPoseCanvas(kin.pose);
-      if (sprite) {
-        // Uniform pixel unit scale matching 64px Ex-Aid/Kuuga grid inside 320x180 virtual frame
-        const pxScale = 0.92;
-        const dw = Math.round(sprite.width * pxScale);
-        const dh = Math.round(sprite.height * pxScale);
-
-        // Ground contact shadow on floor when near floor
-        if (kin.yPct < 24) {
-          const shadowW = Math.round(dw * 0.56);
-          rCtx.fillStyle = 'rgba(0,0,0,0.58)';
-          rCtx.fillRect(Math.round(cxPx - shadowW / 2), Math.round(PX_H * 0.84) - 2, shadowW, 4);
-        }
-
-        // Crisp pixelated afterimage trail during TAKEOFF / FLYING_KICK / DRAGON_BOOST
-        if (kin.pose === 'TAKEOFF' || kin.pose === 'FLYING_KICK' || kin.pose === 'DRAGON_BOOST') {
-          const trailOffsets = kin.pose === 'DRAGON_BOOST' ? [1, 2] : [1];
-          trailOffsets.forEach((step) => {
-            const ghost = sampleRyukiKinematics(Math.max(0, actionMs - step * 62));
-            const gSprite = getRyukiPoseCanvas(ghost.pose);
-            if (!gSprite) return;
-            const gx = Math.round((ghost.xPct / 100) * PX_W);
-            const gy = Math.round(((100 - ghost.yPct) / 100) * PX_H);
-            rCtx.save();
-            rCtx.globalAlpha = step === 1 ? 0.34 : 0.16;
-            rCtx.drawImage(
-              gSprite,
-              Math.round(gx - (gSprite.width * pxScale) / 2),
-              Math.round(gy - gSprite.height * pxScale),
-              Math.round(gSprite.width * pxScale),
-              Math.round(gSprite.height * pxScale)
-            );
-            rCtx.restore();
-          });
-        }
-
-        rCtx.save();
-        rCtx.translate(cxPx, feetYPx);
-        if (kin.tiltDeg !== 0) {
-          rCtx.rotate((kin.tiltDeg * Math.PI) / 180);
-        }
-        rCtx.scale(kin.scaleX, kin.scaleY);
-        rCtx.drawImage(sprite, Math.round(-dw / 2), Math.round(-dh), dw, dh);
-        rCtx.restore();
-      }
-
-      // -----------------------------------------------------------------
-      // LAYER 2: DRAGREDER DRAGON (Independent ~12 FPS serpentine ribbon & fire breath)
-      // -----------------------------------------------------------------
-      const dragonTick = Math.floor(actionMs / 83); // ~12 FPS
-      if (dragonTick !== lastDragonTick) {
-        lastDragonTick = dragonTick;
-        dCtx.clearRect(0, 0, PX_W, PX_H);
-
-        // Serpentine fiery tail wake trailing behind Ryuki / Dragreder from DRAGON_CALL onward
-        if (actionMs >= 480 && actionMs < 4950) {
-          const dPhase = dragonTick * 0.55;
-          const tailFade =
-            actionMs < 760
-              ? clamp01((actionMs - 480) / 280)
-              : actionMs > 4450
-                ? clamp01((4950 - actionMs) / 500)
-                : 1;
-          const segCount = kin.pose === 'DRAGON_BOOST' || kin.pose === 'FLYING_KICK' ? 16 : 11;
-
-          for (let s = segCount; s >= 1; s--) {
-            const lagMs = Math.max(480, actionMs - s * 46);
-            const lagKin = sampleRyukiKinematics(lagMs);
-            const baseX = (lagKin.xPct / 100) * PX_W - s * (kin.pose === 'DRAGON_BOOST' ? 6 : 4);
-            const baseY = ((100 - lagKin.yPct) / 100) * PX_H - 34 + Math.sin(dPhase - s * 0.65) * 6;
-            const size = Math.max(2, Math.round((8 - s * 0.35) * tailFade));
-            if (size <= 0) continue;
-            // Alternate Dragreder crimson scales & molten gold dorsal crest
-            dCtx.fillStyle = s % 3 === 0 ? '#FDE047' : s % 2 === 0 ? '#DC2626' : '#F97316';
-            dCtx.fillRect(Math.round(baseX - size / 2), Math.round(baseY - size / 2), size, size);
-            if (s % 2 === 1) {
-              dCtx.fillStyle = '#7F1D1D';
-              dCtx.fillRect(Math.round(baseX - size / 2), Math.round(baseY + size / 2 - 1), size, 1);
-            }
-          }
-
-          // Dragon Call Fire-Stream Sweep bursting straight from portal right edge
-          if (kin.pose === 'DRAGON_CALL') {
-            const p = clamp01((actionMs - 480) / 540);
-            const streamLen = Math.round(p * 64);
-            for (let x = 0; x < streamLen; x += 3) {
-              const wy = Math.round(Math.sin(dPhase * 1.4 + x * 0.22) * 3);
-              dCtx.fillStyle = x % 6 === 0 ? '#FEF08A' : '#FB923C';
-              dCtx.fillRect(cxPx - 42 + x, bodyCenterYPx - 16 + wy, 3, x % 9 === 0 ? 4 : 2);
-            }
-          }
-
-          // Continuous Dragreder Fire Breath beam during Flying Kick / Dragon Boost
-          if (kin.pose === 'FLYING_KICK' || kin.pose === 'DRAGON_BOOST') {
-            const breathX = cxPx + 20;
-            const breathY = bodyCenterYPx - 10;
-            const targetX = Math.round(PX_W * 0.84);
-            const steps = 12;
-            for (let b = 0; b < steps; b++) {
-              const f = b / steps;
-              const bx = Math.round(lerp(breathX, targetX, f));
-              const by = Math.round(lerp(breathY, PX_H * 0.68, f) + Math.sin(dPhase * 2 + b) * 2);
-              const sz = b % 2 === 0 ? 4 : 3;
-              dCtx.fillStyle = b < 4 ? '#FEF08A' : b < 8 ? '#FB923C' : '#EF4444';
-              dCtx.fillRect(bx, by, sz, sz);
-            }
-          }
-        }
-      }
-
-      // -----------------------------------------------------------------
-      // LAYER 3: FIRE & ENERGY EFFECTS (Independent ~16 FPS crisp square pixels)
-      // -----------------------------------------------------------------
-      const fireTick = Math.floor(actionMs / 62); // ~16 FPS
-      if (fireTick !== lastFireTick) {
-        lastFireTick = fireTick;
-        fCtx.clearRect(0, 0, PX_W, PX_H);
-        const fPhase = fireTick * 0.42;
-
-        // Rising ambient pixel embers across Mirror World stage
-        emberSeeds.forEach((em) => {
-          const yOff = ((actionMs * em.speedY) / 1000 + em.phase) % 145;
-          const ey = Math.round(PX_H * 0.84 - yOff);
-          const ex = Math.round(em.x + Math.sin(fPhase + em.phase) * 3);
-          fCtx.fillStyle = em.color;
-          fCtx.fillRect(ex, ey, em.size, em.size);
-        });
-
-        // Stage 01: CARD_VENT — Advent Card crisp pixel scan brackets & energy ring
-        if (kin.pose === 'CARD_VENT') {
-          const pulse = (fireTick % 4) * 1.5;
-          const cardX = cxPx + 22;
-          const cardY = bodyCenterYPx - 6;
-          fCtx.fillStyle = '#FEF08A';
-          fCtx.fillRect(cardX - 7 - pulse, cardY - 10 - pulse, 4, 1);
-          fCtx.fillRect(cardX - 7 - pulse, cardY - 10 - pulse, 1, 4);
-          fCtx.fillRect(cardX + 4 + pulse, cardY - 10 - pulse, 4, 1);
-          fCtx.fillRect(cardX + 7 + pulse, cardY - 10 - pulse, 1, 4);
-          fCtx.fillRect(cardX - 7 - pulse, cardY + 9 + pulse, 4, 1);
-          fCtx.fillRect(cardX - 7 - pulse, cardY + 6 + pulse, 1, 4);
-          fCtx.fillRect(cardX + 4 + pulse, cardY + 9 + pulse, 4, 1);
-          fCtx.fillRect(cardX + 7 + pulse, cardY + 6 + pulse, 1, 4);
-          drawPixelCircleRing(fCtx, cxPx, feetYPx - 2, 24, 6, 2, '#FDE047', '#EF4444', fPhase, 20);
-        }
-
-        // Stage 02: DRAGON_CALL — Rotating vertical pixel fire portal ring
-        if (kin.pose === 'DRAGON_CALL') {
-          const openP = easeOutCubic(clamp01((actionMs - 480) / 360));
-          drawPixelCircleRing(
-            fCtx,
-            cxPx - 24,
-            bodyCenterYPx,
-            13 * openP,
-            28 * openP,
-            3,
-            '#FEF08A',
-            '#EF4444',
-            fPhase * 1.6,
-            26
-          );
-          drawPixelCircleRing(
-            fCtx,
-            cxPx - 24,
-            bodyCenterYPx,
-            9 * openP,
-            20 * openP,
-            2,
-            '#FB923C',
-            '#FACC15',
-            -fPhase * 2,
-            18
-          );
-        }
-
-        // Stage 03: JUMP_PREP — Coiling floor flame aura
-        if (kin.pose === 'JUMP_PREP') {
-          drawPixelCircleRing(fCtx, cxPx, feetYPx - 2, 28, 7, 3, '#FEF08A', '#F97316', fPhase * 2.2, 24);
-          for (let j = 0; j < 8; j++) {
-            const jx = cxPx - 22 + j * 6;
-            const jh = 5 + ((fireTick + j * 3) % 9);
-            fCtx.fillStyle = j % 2 === 0 ? '#FB923C' : '#FDE047';
-            fCtx.fillRect(jx, feetYPx - jh, 3, jh);
-          }
-        }
-
-        // Stage 04-07: Horizontal Arcade Pixel Speed Lines
-        if (
-          kin.pose === 'TAKEOFF' ||
-          kin.pose === 'MIDAIR_SPIN' ||
-          kin.pose === 'FLYING_KICK' ||
-          kin.pose === 'DRAGON_BOOST'
-        ) {
-          const count = kin.pose === 'DRAGON_BOOST' ? 16 : 10;
-          for (let l = 0; l < count; l++) {
-            const ly = 14 + ((l * 11) % (PX_H - 42));
-            const lw = 18 + ((l * 17) % 36);
-            const lx = PX_W - (((actionMs * 0.55 + l * 43) % (PX_W + lw)) | 0);
-            fCtx.fillStyle = l % 3 === 0 ? '#FEF08A' : l % 2 === 0 ? '#FB923C' : '#DC2626';
-            fCtx.fillRect(lx, ly, lw, l % 4 === 0 ? 2 : 1);
-          }
-        }
-
-        // Stage 05: MIDAIR_SPIN — Concentric spinning flame vortex pixels
-        if (kin.pose === 'MIDAIR_SPIN') {
-          drawPixelCircleRing(fCtx, cxPx, bodyCenterYPx, 34, 34, 3, '#FEF08A', '#F97316', fPhase * 3.1, 24);
-          drawPixelCircleRing(fCtx, cxPx, bodyCenterYPx, 22, 22, 2, '#DC2626', '#FACC15', -fPhase * 3.5, 16);
-        }
-
-        // Stage 06-07: Dragon Boost Pixel Flame Rocket Stream trailing behind kick
-        if (kin.pose === 'FLYING_KICK' || kin.pose === 'DRAGON_BOOST') {
-          const jetLen = kin.pose === 'DRAGON_BOOST' ? 76 : 46;
-          for (let s = 0; s < jetLen; s += 3) {
-            const f = s / jetLen;
-            const width = Math.max(2, Math.round((1 - f) * (kin.pose === 'DRAGON_BOOST' ? 16 : 10)));
-            const jx = cxPx - 14 - s;
-            const jy = bodyCenterYPx + 8 - Math.round(f * 26) + ((fireTick + s) % 3) - 1;
-            fCtx.fillStyle = f < 0.25 ? '#FFFFFF' : f < 0.55 ? '#FEF08A' : f < 0.8 ? '#FB923C' : '#DC2626';
-            fCtx.fillRect(jx, jy - Math.floor(width / 2), 3, width);
-          }
-        }
-
-      }
-
-      // -----------------------------------------------------------------
-      // LAYER 4: IMPACT & EXPLOSION EFFECTS (Independent ~18 FPS shockwaves & debris)
-      // -----------------------------------------------------------------
-      const impactTick = Math.floor(actionMs / 55); // ~18 FPS
-      if (impactTick !== lastImpactTick) {
-        lastImpactTick = impactTick;
-        iCtx.clearRect(0, 0, PX_W, PX_H);
-
-        // Takeoff ground shockwave + pixel dust squares
-        if (actionMs >= 1450 && actionMs < 1850) {
-          const p = (actionMs - 1450) / 400;
-          const r = 10 + p * 36;
-          drawPixelCircleRing(iCtx, 92, Math.round(PX_H * 0.84) - 2, r, r * 0.22, 2, '#FEF08A', '#FDE68A', p * 2, 22);
-          for (let d = 0; d < 6; d++) {
-            const dir = d % 2 === 0 ? -1 : 1;
-            const dx = 92 + dir * (12 + p * 26 + (d % 3) * 6);
-            const dy = Math.round(PX_H * 0.84) - 4 - p * (6 + (d % 3) * 5);
-            const sz = Math.max(2, Math.round(6 * (1 - p)));
-            iCtx.fillStyle = '#E5DEC9';
-            iCtx.fillRect(Math.round(dx), Math.round(dy), sz, sz);
-          }
-        }
-
-        // IMPACT (3460-4150ms): Crisp pixel starburst rays + diamond shockwaves + flying debris!
-        if (actionMs >= 3460 && actionMs < 4150) {
-          const ip = clamp01((actionMs - 3460) / 690);
-          const ix = Math.round(PX_W * 0.78);
-          const iy = Math.round(PX_H * 0.64);
-
-          // Starburst pixel spikes during initial burst
-          if (ip < 0.65) {
-            const spikeLen = (1 - ip / 0.65) * 68;
-            for (let r = 0; r < 12; r++) {
-              const a = (r / 12) * Math.PI * 2 + (ip > 0.15 ? 0.15 : 0);
-              const steps = 10;
-              for (let s = 1; s <= steps; s++) {
-                const dist = (s / steps) * spikeLen;
-                const sx = Math.round(ix + Math.cos(a) * dist);
-                const sy = Math.round(iy + Math.sin(a) * dist);
-                iCtx.fillStyle = s < 4 ? '#FFFFFF' : s < 7 ? '#FEF08A' : '#EF4444';
-                const sz = s < 4 ? 4 : 3;
-                iCtx.fillRect(sx, sy, sz, sz);
-              }
-            }
-          }
-
-          // Expanding crisp square shockwave rings
-          const ringR = 14 + easeOutCubic(ip) * 78;
-          drawPixelCircleRing(iCtx, ix, iy, ringR, ringR, 4, '#FEF08A', '#DC2626', ip * 3, 28);
-          if (ip > 0.12) {
-            const ringR2 = 8 + easeOutCubic(ip - 0.12) * 58;
-            drawPixelCircleRing(iCtx, ix, iy, ringR2, ringR2, 3, '#FFFFFF', '#FB923C', -ip * 4, 22);
-          }
-
-          // Flying pixel debris chunks with gravity
-          debrisSeeds.forEach((db) => {
-            const dx = Math.cos(db.angle) * db.speed * ip;
-            const dy = Math.sin(db.angle) * db.speed * ip + 22 * ip * ip;
-            iCtx.fillStyle = db.color;
-            iCtx.fillRect(Math.round(ix + dx), Math.round(iy + dy), db.size, db.size);
-          });
-        }
-
-        // LANDING dust puffs (4060-4540ms)
-        if (actionMs >= 4060 && actionMs < 4560) {
-          const lp = (actionMs - 4060) / 500;
-          const lx = Math.round(PX_W * 0.37);
-          const ly = Math.round(PX_H * 0.84) - 4;
-          drawPixelCircleRing(iCtx, lx, ly + 2, 10 + lp * 34, 4 + lp * 4, 2, '#FEF3C7', '#A8A29E', lp, 20);
-          for (let d = 0; d < 8; d++) {
-            const side = d % 2 === 0 ? -1 : 1;
-            const px = lx + side * (10 + lp * (20 + (d % 4) * 9));
-            const py = ly - lp * (4 + (d % 3) * 6);
-            const sz = Math.max(2, Math.round(7 * (1 - lp)));
-            iCtx.fillStyle = d % 2 === 0 ? '#E7E5E4' : '#D6D3D1';
-            iCtx.fillRect(Math.round(px), Math.round(py), sz, sz);
-          }
-        }
-      }
-
-      if (actionMs < ACTION_DURATION_MS) {
-        rafId = requestAnimationFrame(drawFrame);
+    const playCue = (fn: () => void) => {
+      if (
+        allowAudio &&
+        !audioMutedRef.current &&
+        soundFx.getEffectiveVolume('ultimate') > 0.001
+      ) {
+        fn();
       }
     };
 
-    rafId = requestAnimationFrame(drawFrame);
-    return () => cancelAnimationFrame(rafId);
-  }, [phase, scale]);
+    const fired = {
+      entrance: false,
+      orbit: false,
+      spiral: false,
+      charge: false,
+      kick: false,
+      impact: false,
+      landing: false,
+      explode: false,
+    };
+
+    const actionDurationRealMs = ACTION_DURATION_MS * scale;
+    const startMs =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let rafId = 0;
+
+    const renderDragrederLayers = (tSec: number, nextFrame: ActionFrameState) => {
+      const backCanvas = dragonBackCanvasRef.current;
+      const frontCanvas = dragonFrontCanvasRef.current;
+      if (!backCanvas || !frontCanvas) return;
+      const bCtx = backCanvas.getContext('2d');
+      const fCtx = frontCanvas.getContext('2d');
+      if (!bCtx || !fCtx) return;
+
+      // Match canvas buffer aspect ratio to displayed element so pixels stay 1:1 square
+      // on both 16:9 desktop and 4:3 iPad / ultrawide screens.
+      const rect = backCanvas.getBoundingClientRect();
+      const aspect =
+        rect.width > 10 && rect.height > 10
+          ? Math.max(1.05, Math.min(2.4, rect.width / rect.height))
+          : DX_W / DX_H;
+      const bufW = DX_W;
+      const bufH = Math.round(DX_W / aspect);
+      if (backCanvas.width !== bufW || backCanvas.height !== bufH) {
+        backCanvas.width = bufW;
+        backCanvas.height = bufH;
+        frontCanvas.width = bufW;
+        frontCanvas.height = bufH;
+      }
+
+      bCtx.imageSmoothingEnabled = false;
+      fCtx.imageSmoothingEnabled = false;
+      bCtx.clearRect(0, 0, bufW, bufH);
+      fCtx.clearRect(0, 0, bufW, bufH);
+
+      // Build dense arc-length table backward from tSec so every modular joint stays
+      // tightly locked together regardless of flight speed (no gaps on fast flybys!).
+      const dt = 0.008;
+      const maxBack = 1.65;
+      const curvePts: Array<{
+        sample: DragonSample;
+        px: number;
+        py: number;
+        dist: number;
+      }> = [];
+      let totalDist = 0;
+      for (let back = 0; back <= maxBack; back += dt) {
+        const s = sampleDragrederHead(tSec - back);
+        const px = (s.xPct / 100) * bufW;
+        const py = (s.yTopPct / 100) * bufH;
+        if (curvePts.length > 0) {
+          const prev = curvePts[curvePts.length - 1];
+          totalDist += Math.hypot(px - prev.px, py - prev.py);
+        }
+        curvePts.push({ sample: s, px, py, dist: totalDist });
+      }
+
+      const sampleAtDist = (targetDist: number) => {
+        for (let i = 1; i < curvePts.length; i++) {
+          if (curvePts[i].dist >= targetDist) {
+            const a = curvePts[i - 1];
+            const b = curvePts[i];
+            const span = Math.max(0.0001, b.dist - a.dist);
+            const f = (targetDist - a.dist) / span;
+            return {
+              sample: {
+                xPct: lerp(a.sample.xPct, b.sample.xPct, f),
+                yTopPct: lerp(a.sample.yTopPct, b.sample.yTopPct, f),
+                z: lerp(a.sample.z, b.sample.z, f),
+                scale: lerp(a.sample.scale, b.sample.scale, f),
+                jawOpen: lerp(a.sample.jawOpen, b.sample.jawOpen, f),
+                fireCharge: lerp(a.sample.fireCharge, b.sample.fireCharge, f),
+                fireBlast: lerp(a.sample.fireBlast, b.sample.fireBlast, f),
+                visible: a.sample.visible || b.sample.visible,
+              },
+              px: lerp(a.px, b.px, f),
+              py: lerp(a.py, b.py, f),
+            };
+          }
+        }
+        const last = curvePts[curvePts.length - 1];
+        return { sample: last.sample, px: last.px, py: last.py };
+      };
+
+      const useCloseup = tSec >= T_SPIRAL_END && tSec < T_CHARGE_CLOSEUP_END;
+
+      // Head node + arc-length spaced modular body chain
+      const headNode = curvePts[0];
+      const nodes: Array<{
+        partKey: DragrederPartKey | 'HEAD';
+        orderIdx: number;
+        sample: DragonSample;
+        px: number;
+        py: number;
+        angleRad: number;
+      }> = [
+        {
+          partKey: 'HEAD',
+          orderIdx: 0,
+          sample: headNode.sample,
+          px: headNode.px,
+          py: headNode.py,
+          angleRad: 0,
+        },
+      ];
+
+      // Start stepping from head center backward along spine
+      let cursorDist = 11 * headNode.sample.scale;
+      for (let i = 0; i < DRAGREDER_BODY_CHAIN.length; i++) {
+        const key = DRAGREDER_BODY_CHAIN[i];
+        const meta = DRAGREDER_PARTS[key];
+        const pt = sampleAtDist(cursorDist);
+        nodes.push({
+          partKey: key,
+          orderIdx: i + 1,
+          sample: pt.sample,
+          px: pt.px,
+          py: pt.py,
+          angleRad: 0,
+        });
+        cursorDist += meta.spanPx * pt.sample.scale;
+      }
+
+      // Compute authentic facing angle along the curved flight tangent
+      for (let idx = 0; idx < nodes.length; idx++) {
+        if (idx === 0) {
+          const next = nodes[1];
+          // During Flame Charge & Dragon Kick, lock head aiming straight at Ryuki's back/kick trajectory!
+          if (tSec >= T_SPIRAL_END + 0.16 && tSec < T_IMPACT_END) {
+            const aimX = (nextFrame.heroX / 100) * bufW;
+            const aimY = ((100 - nextFrame.heroBottom - 11) / 100) * bufH;
+            const rawAim = Math.atan2(aimY - nodes[0].py, aimX - nodes[0].px);
+            nodes[0].angleRad = Math.max(0.14, Math.min(0.68, rawAim));
+          } else {
+            nodes[0].angleRad = Math.atan2(
+              nodes[0].py - next.py,
+              nodes[0].px - next.px
+            );
+          }
+        } else {
+          const prev = nodes[idx - 1];
+          nodes[idx].angleRad = Math.atan2(
+            prev.py - nodes[idx].py,
+            prev.px - nodes[idx].px
+          );
+        }
+      }
+
+      // Draw body segments back-to-front by z (and tail-to-neck on ties) so overlaps stay natural
+      const orderedBody = nodes
+        .slice(1)
+        .filter((s) => s.sample.visible)
+        .sort((a, b) => {
+          const zDiff = a.sample.z - b.sample.z;
+          if (Math.abs(zDiff) > 0.04) return zDiff;
+          return b.orderIdx - a.orderIdx;
+        });
+
+      for (const seg of orderedBody) {
+        if (seg.partKey === 'HEAD') continue;
+        const ctx = seg.sample.z >= 0 ? fCtx : bCtx;
+        drawDragrederPartSprite(
+          ctx,
+          seg.partKey,
+          seg.px,
+          seg.py,
+          seg.angleRad,
+          seg.sample.scale
+        );
+      }
+
+      // Draw articulated Dragreder head last on its proper depth canvas (BACK vs FRONT)
+      const head = nodes[0];
+      if (head.sample.visible) {
+        const headCtx = head.sample.z >= 0 ? fCtx : bCtx;
+        const { mouthX, mouthY } = drawDragrederHead(
+          headCtx,
+          head.px,
+          head.py,
+          head.angleRad,
+          head.sample.scale,
+          head.sample.jawOpen,
+          head.sample.fireCharge,
+          tSec,
+          useCloseup
+        );
+
+        // Phase 5: Roaring Fire Breath Jet from Dragreder's OPEN MOUTH directly into Ryuki's back!
+        if (head.sample.fireBlast > 0.02) {
+          const targetX = (nextFrame.heroX / 100) * bufW + 4;
+          const targetY = ((100 - nextFrame.heroBottom - 11) / 100) * bufH;
+          // Draw on back layer behind Ryuki so Ryuki silhouette rides in front of the fire blast!
+          drawDragonFireStream(
+            bCtx,
+            mouthX,
+            mouthY,
+            targetX,
+            targetY,
+            head.sample.fireBlast,
+            tSec
+          );
+        }
+      }
+    };
+
+    const tick = () => {
+      if (completedRef.current) return;
+      const now =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsedRealMs = now - startMs;
+      const tSec = Math.min(
+        T_ACTION_END,
+        (elapsedRealMs / actionDurationRealMs) * T_ACTION_END
+      );
+
+      // Synchronized audio cues
+      if (!fired.entrance && tSec >= 0) {
+        fired.entrance = true;
+        playCue(() => soundFx.buff('ultimate'));
+      }
+      if (!fired.orbit && tSec >= T_ENTRANCE_END) {
+        fired.orbit = true;
+        playCue(() => soundFx.skill());
+      }
+      if (!fired.spiral && tSec >= T_ORBIT_END) {
+        fired.spiral = true;
+        playCue(() => soundFx.hit());
+      }
+      if (!fired.charge && tSec >= T_SPIRAL_END) {
+        fired.charge = true;
+        playCue(() => soundFx.buff('ultimate'));
+      }
+      if (!fired.kick && tSec >= T_CHARGE_END) {
+        fired.kick = true;
+        playCue(() => soundFx.ultimate());
+      }
+      if (!fired.impact && tSec >= T_KICK_END) {
+        fired.impact = true;
+        playCue(() => soundFx.explosion());
+      }
+      if (!fired.landing && tSec >= T_IMPACT_END) {
+        fired.landing = true;
+        playCue(() => soundFx.tap());
+      }
+      if (!fired.explode && tSec >= T_EXPLODE_AT) {
+        fired.explode = true;
+        playCue(() => soundFx.explosion());
+      }
+
+      const nextFrame = computeActionFrame(tSec);
+      setFrame(nextFrame);
+      renderDragrederLayers(tSec, nextFrame);
+
+      if (tSec >= T_ACTION_END) {
+        finishOnce();
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    tick();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [phase, allowAudio, scale]);
+
+  const stageIdx = ACTION_PROGRESS_STEPS.findIndex(
+    (s) => s.stage === frame.stage
+  );
+
+  const worldCameraTransform = `translate(${frame.shakeX}px, ${frame.shakeY}px) scale(${frame.camZoom}) rotate(${frame.camTiltDeg}deg) translate(${50 - frame.camFocusX}%, ${50 - frame.camFocusY}%)`;
+
+  const finalFormAnim =
+    frame.stage === 'ENTRANCE' || frame.stage === 'ORBIT'
+      ? 'SKILL'
+      : frame.stage === 'SPIRAL' ||
+          frame.stage === 'FLAME_CHARGE' ||
+          frame.stage === 'DRAGON_KICK' ||
+          frame.stage === 'IMPACT'
+        ? 'FINISHER'
+        : 'IDLE';
 
   return (
     <div
       role="dialog"
       aria-label={`${character.title} Ultimate Finisher`}
-      className={`fixed inset-0 z-[80] flex flex-col justify-between overflow-hidden bg-[#0A0306] select-none ${
-        shaking ? 'animate-arena-shake' : ''
-      }`}
+      className="fixed inset-0 z-[80] flex flex-col justify-between overflow-hidden bg-[#0A0306] select-none"
     >
-      {/* Mirror World Crimson / Metallic Backdrop (Zero blur filters on sprites!) */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse at 52% 60%, rgba(220,38,38,0.4) 0%, rgba(127,29,29,0.42) 38%, rgba(8,4,8,0.98) 82%)',
-        }}
-      />
-
-      {/* Crisp Diagonal Mirror-Shard Pixel Stripes */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-15"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(-45deg, rgba(226,232,240,0.18) 0px, rgba(226,232,240,0.18) 2px, transparent 2px, transparent 28px)',
-        }}
-      />
+      {/* Mirror World Crimson / Metallic Backdrop for CHARGE & CUTIN (Preserved Verbatim) */}
+      {phase !== 'ACTION' && (
+        <>
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(ellipse at 52% 60%, rgba(220,38,38,0.4) 0%, rgba(127,29,29,0.42) 38%, rgba(8,4,8,0.98) 82%)',
+            }}
+          />
+          <div
+            className="absolute inset-0 pointer-events-none opacity-15"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(-45deg, rgba(226,232,240,0.18) 0px, rgba(226,232,240,0.18) 2px, transparent 2px, transparent 28px)',
+            }}
+          />
+        </>
+      )}
 
       {/* Scanline CRT Arcade Overlay */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-25"
+        className="absolute inset-0 pointer-events-none opacity-25 z-40"
         style={{
           backgroundImage:
             'repeating-linear-gradient(0deg, rgba(251,146,60,0.08) 0px, rgba(251,146,60,0.08) 2px, transparent 2px, transparent 6px)',
         }}
       />
 
-      {/* Giant Ryuki Crest Watermark */}
-      {phase !== 'CUTIN' && (
-        <img
-          src={RYUKI_CREST_EMBLEM}
-          alt=""
-          aria-hidden="true"
-          className={`pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[clamp(140px,28vw,310px)] h-auto pixelated transition-transform duration-300 ${
-            stage === 'FINISH'
-              ? 'opacity-35 scale-125'
-              : phase === 'CHARGE' || stage === 'CARD_VENT'
-                ? 'opacity-25 scale-105'
-                : 'opacity-15 scale-95'
-          }`}
-        />
-      )}
-
-      {/* Horizon Mirror Grid Floor */}
-      {phase !== 'CUTIN' && (
-        <div
-          className="absolute left-0 right-0 bottom-0 h-[16%] pointer-events-none border-t-2 border-red-400/65"
-          style={{
-            background: 'linear-gradient(180deg, rgba(52,14,18,0.96) 0%, rgba(18,6,10,0.99) 100%)',
-          }}
-        >
-          <div
-            className="absolute inset-0 opacity-30"
-            style={{
-              backgroundImage:
-                'linear-gradient(90deg, rgba(226,232,240,0.28) 1px, transparent 1px), linear-gradient(0deg, rgba(248,113,113,0.22) 1px, transparent 1px)',
-              backgroundSize: '36px 20px',
-            }}
+      {/* Preserved Crest Watermark & Floor for CHARGE */}
+      {phase === 'CHARGE' && (
+        <>
+          <img
+            src={RYUKI_CREST_EMBLEM}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[clamp(140px,28vw,310px)] h-auto pixelated opacity-25 scale-105"
           />
-        </div>
+          <div
+            className="absolute left-0 right-0 bottom-0 h-[16%] pointer-events-none border-t-2 border-red-400/65"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(52,14,18,0.96) 0%, rgba(18,6,10,0.99) 100%)',
+            }}
+          >
+            <div
+              className="absolute inset-0 opacity-30"
+              style={{
+                backgroundImage:
+                  'linear-gradient(90deg, rgba(226,232,240,0.28) 1px, transparent 1px), linear-gradient(0deg, rgba(248,113,113,0.22) 1px, transparent 1px)',
+                backgroundSize: '36px 20px',
+              }}
+            />
+          </div>
+        </>
       )}
 
       {/* Top Audio & SKIP Controls */}
@@ -937,7 +1425,11 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
             aria-label={audioMuted ? 'เปิดเสียงท่าไม้ตาย' : 'ปิดเสียงท่าไม้ตาย'}
             className="inline-flex items-center justify-center p-1.5 bg-[#0B0C14]/90 hover:bg-[#191D30] border border-red-400/70 text-amber-200 cursor-pointer transition-colors"
           >
-            {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {audioMuted ? (
+              <VolumeX className="w-4 h-4" />
+            ) : (
+              <Volume2 className="w-4 h-4" />
+            )}
           </button>
         )}
         <button
@@ -951,13 +1443,15 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
       </div>
 
       {/* =================================================================
-          PHASE 1: CHARGE (Ex-Aid Signature Arcade Ring Charge — Crisp Pixel Border)
+          PHASE 1: CHARGE (Preserved Verbatim)
          ================================================================= */}
       {phase === 'CHARGE' && (
         <>
           <div className="relative z-20 mx-3 sm:mx-8 mt-2.5 sm:mt-4 border border-red-400/80 bg-[#1B090C]/92 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
             <span className="text-amber-300">ADVENT · FINAL VENT</span>
-            <span className="text-slate-100 hidden sm:inline">MIRROR WORLD · HEISEI #03</span>
+            <span className="text-slate-100 hidden sm:inline">
+              MIRROR WORLD · HEISEI #03
+            </span>
             <span className="text-rose-300 pr-24">DRAGREDER READY</span>
           </div>
 
@@ -1003,14 +1497,16 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
 
           <div className="relative z-20 mx-3 sm:mx-8 mb-2.5 sm:mb-4 border border-red-400/80 bg-[#1B090C]/92 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
             <span className="text-amber-300">{character.name.toUpperCase()}</span>
-            <span className="text-white hidden sm:inline">V-BUCKLE SYSTEM : ONLINE</span>
+            <span className="text-white hidden sm:inline">
+              V-BUCKLE SYSTEM : ONLINE
+            </span>
             <span className="text-rose-300">DRAGON CONTRACT</span>
           </div>
         </>
       )}
 
       {/* =================================================================
-          PHASE 2: CUTIN (Ex-Aid Diagonal Tokusatsu Split Identity)
+          PHASE 2: CUTIN (Preserved Verbatim — Diagonal Tokusatsu Split)
          ================================================================= */}
       {phase === 'CUTIN' && (
         <div className="relative z-20 flex-1 min-h-0 flex flex-col justify-between bg-[#080306]">
@@ -1026,7 +1522,7 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
           </div>
 
           <div className="relative flex-1 min-h-0 overflow-hidden bg-[#080306]">
-            {/* UPPER-LEFT PANEL: Zoomed Pixel Ryuki Helmet & Visor */}
+            {/* Upper-Left Panel: Helmet & Visor */}
             <div
               className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#5C0E14] via-[#2A0A10] to-[#0D0609]"
               style={{ clipPath: 'polygon(0 0, 100% 0, 100% 24%, 0 74%)' }}
@@ -1043,7 +1539,7 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
               </div>
             </div>
 
-            {/* LOWER-RIGHT PANEL: Zoomed Pixel V-Buckle Belt */}
+            {/* Lower-Right Panel: V-Buckle Belt */}
             <div
               className="absolute inset-0 overflow-hidden bg-gradient-to-tl from-[#7C2D12] via-[#2A0E08] to-[#1A050A]"
               style={{ clipPath: 'polygon(0 74%, 100% 24%, 100% 100%, 0 100%)' }}
@@ -1060,7 +1556,7 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
               </div>
             </div>
 
-            {/* DIAGONAL CRIMSON-SILVER-GOLD SLASH RIBBON */}
+            {/* Diagonal Crimson-Silver-Gold Slash Ribbon */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[144%] z-30 pointer-events-none -rotate-[15deg]">
               <div className="animate-ult-banner-slam w-full">
                 <div
@@ -1109,12 +1605,12 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
       )}
 
       {/* =================================================================
-          PHASE 3: ACTION (4-Layer Independent 10-Stage Final Vent Stage)
+          PHASE 3: ACTION (Independent Depth-Sorted Dragreder + Camera System)
          ================================================================= */}
       {phase === 'ACTION' && (
         <>
-          {/* Slim Top Bar with 10-Stage Progress Pips */}
-          <div className="relative z-20 h-9 sm:h-12 px-3 sm:px-6 pr-24 sm:pr-28 bg-black/88 border-b border-red-500/60 flex items-center justify-between shrink-0">
+          {/* Fixed Top Letterbox Bar */}
+          <div className="relative z-30 h-9 sm:h-12 px-3 sm:px-6 pr-24 sm:pr-28 bg-black/90 border-b border-red-500/60 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <img
                 src={RYUKI_CREST_EMBLEM}
@@ -1125,16 +1621,16 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
                 className="text-[11px] sm:text-sm font-bold tracking-[0.14em] text-amber-300 truncate"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                {`RYUKI · ${STAGE_TIMELINE[stageIdx]?.label || 'FINAL VENT'}`}
+                {`RYUKI · ${ACTION_PROGRESS_STEPS[stageIdx]?.label || 'FINAL VENT'}`}
               </span>
             </div>
             <div className="hidden sm:flex items-center gap-1">
-              {STAGE_TIMELINE.map((item, idx) => (
+              {ACTION_PROGRESS_STEPS.map((item, idx) => (
                 <span
                   key={item.stage}
-                  className={`h-1.5 w-3 transition-colors ${
+                  className={`h-1.5 w-3.5 transition-all ${
                     idx <= stageIdx
-                      ? 'bg-gradient-to-r from-red-500 to-amber-300'
+                      ? 'bg-gradient-to-r from-red-500 to-amber-300 shadow-[0_0_6px_rgba(251,146,60,0.75)]'
                       : 'bg-white/15'
                   }`}
                 />
@@ -1142,25 +1638,151 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
             </div>
           </div>
 
-          {/* 4-Layer Responsive 16:9-Anchored Battle Stage */}
-          <div className="relative z-20 flex-1 min-h-0 overflow-hidden flex items-center justify-center">
-            <div className="relative w-full h-full max-w-[1440px]">
-              {/* Real Pixelated Target Enemy(ies) */}
+          {/* Viewport Mask for Transformed World Layer */}
+          <div className="relative z-20 flex-1 min-h-0 overflow-hidden bg-[#0A0306]">
+            {/* INDEPENDENT CINEMATIC WORLD LAYER (Zoom, Pan, Tilt, Shake) */}
+            <div
+              className="absolute inset-0 will-change-transform"
+              style={{
+                transformOrigin: '50% 50%',
+                transform: worldCameraTransform,
+              }}
+            >
+              {/* Extended Mirror World Crimson Backdrop (no exposed edges on pan/zoom/tilt) */}
               <div
-                className="absolute z-[15] flex items-end justify-center gap-2 sm:gap-4 transition-transform duration-100"
+                className="absolute -inset-[68%] pointer-events-none"
                 style={{
-                  right: enemyStruck ? '7%' : '11%',
-                  bottom: '16%',
-                  opacity: enemyDefeated ? 0 : 1,
-                  transform: enemyStruck ? 'translateX(14px)' : 'translateX(0)',
+                  background: `radial-gradient(ellipse at 52% ${58 + frame.skyShiftPct * 0.4}%, rgba(220,38,38,0.44) 0%, rgba(127,29,29,0.42) 38%, rgba(8,4,8,0.98) 80%)`,
+                }}
+              />
+
+              {/* Subtle Parallax Diagonal Mirror-Shard Stripes */}
+              <div
+                className="absolute -inset-[68%] pointer-events-none opacity-15"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(-45deg, rgba(226,232,240,0.18) 0px, rgba(226,232,240,0.18) 2px, transparent 2px, transparent 28px)',
+                  transform: `translateY(${frame.skyShiftPct * 0.7}%)`,
+                }}
+              />
+
+              {/* Subtle Ryuki Crest Watermark in World Space */}
+              <img
+                src={RYUKI_CREST_EMBLEM}
+                alt=""
+                aria-hidden="true"
+                className={`pointer-events-none absolute left-[50%] top-[44%] -translate-x-1/2 -translate-y-1/2 w-[clamp(150px,28vw,320px)] h-auto pixelated transition-opacity duration-300 ${
+                  frame.stage === 'VICTORY'
+                    ? 'opacity-30'
+                    : frame.stage === 'IMPACT'
+                      ? 'opacity-20'
+                      : 'opacity-12'
+                }`}
+              />
+
+              {/* Extended Mirror Grid Floor with Altitude Parallax during Spiral Ascension */}
+              <div
+                className="absolute -left-[85%] -right-[85%] -bottom-[62%] h-[78%] pointer-events-none border-t-2 border-red-400/65"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(52,14,18,0.96) 0%, rgba(18,6,10,0.99) 34%, rgba(6,2,5,1) 100%)',
+                  transform: `translateY(${frame.floorParallaxOffsetPct}%)`,
+                }}
+              >
+                <div
+                  className="absolute inset-0 opacity-30"
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(90deg, rgba(226,232,240,0.28) 1px, transparent 1px), linear-gradient(0deg, rgba(248,113,113,0.22) 1px, transparent 1px)',
+                    backgroundSize: '36px 20px',
+                  }}
+                />
+              </div>
+
+              {/* Ambient World Fire Embers (fade cleanly on Victory) */}
+              <div
+                className="absolute inset-0 pointer-events-none overflow-visible"
+                style={{ opacity: frame.emberFade }}
+              >
+                {EMBER_SEEDS.map((em) => {
+                  const yOff = ((frame.tSec * em.speedY * 2.1 + em.phase) % 108);
+                  return (
+                    <span
+                      key={em.id}
+                      className="absolute"
+                      style={{
+                        left: `${em.leftPct}%`,
+                        bottom: `${16 + yOff * 0.72}%`,
+                        width: `${em.sizePx}px`,
+                        height: `${em.sizePx}px`,
+                        backgroundColor: em.color,
+                        opacity: 0.78,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+
+              {/* Directional Dive Speed Lines during Dragon Rider Kick (+28deg clockwise) */}
+              {frame.showDiveSpeedLines && (
+                <div className="absolute inset-0 pointer-events-none overflow-visible z-10">
+                  {DIVE_SPEED_LINES.map((line) => (
+                    <div
+                      key={line.id}
+                      className="absolute h-[2px] sm:h-[3px]"
+                      style={{
+                        top: `${line.topPct}%`,
+                        left: `${line.leftOffsetPct}%`,
+                        width: `${line.widthPct}%`,
+                        background: `linear-gradient(90deg, transparent 0%, ${line.color} 68%, transparent 100%)`,
+                        opacity: line.opacity,
+                        transform: 'rotate(28deg)',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Subtle furnace aura halo during close-up jaw charge */}
+              {frame.dragonMouthCloseupGlow > 0.05 && (
+                <div
+                  className="pointer-events-none absolute -inset-[55%] z-10"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 28% 28%, rgba(251,146,60,0.4) 0%, rgba(220,38,38,0.18) 28%, transparent 56%)',
+                    opacity: frame.dragonMouthCloseupGlow,
+                  }}
+                />
+              )}
+
+              {/* ===============================================================
+                  DEPTH LAYER A: DRAGREDER BACK (z < 0 — occluded behind Ryuki!)
+                  Also renders Dragreder's roaring fire stream behind Ryuki's back
+                 =============================================================== */}
+              <canvas
+                ref={dragonBackCanvasRef}
+                width={DX_W}
+                height={DX_H}
+                className="pointer-events-none absolute inset-0 w-full h-full pixelated z-10"
+                style={{ imageRendering: 'pixelated' }}
+              />
+
+              {/* Fixed World-Space Target Enemy(ies) on Right */}
+              <div
+                className="absolute z-20 flex items-end justify-center gap-2 sm:gap-4"
+                style={{
+                  left: `${ENEMY_WORLD_X}%`,
+                  bottom: `${ENEMY_WORLD_BOTTOM}%`,
+                  opacity: frame.enemyGone ? 0 : 1,
+                  transform: `translate(calc(-50% + ${frame.enemyPushPx}px), 0)`,
                 }}
               >
                 {resolvedTargets.map((target, idx) => {
                   const isPrimary = idx === 0;
                   const monsterSize = isPrimary
                     ? target.enemyDef?.isBoss
-                      ? 156
-                      : 132
+                      ? 158
+                      : 134
                     : 100;
                   return (
                     <div
@@ -1169,22 +1791,30 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
                         !isPrimary ? 'hidden sm:flex opacity-90' : ''
                       }`}
                     >
-                      {!enemyStruck && isPrimary && stageIdx >= 1 && stageIdx <= 6 && (
-                        <div
-                          className="absolute -inset-2 rounded-full border-2 border-dashed animate-spin pointer-events-none opacity-80"
-                          style={{ borderColor: '#FACC15', animationDuration: '1.8s' }}
-                        />
-                      )}
+                      {!frame.enemyHit &&
+                        !frame.enemyExploded &&
+                        isPrimary &&
+                        frame.stage !== 'ENTRANCE' &&
+                        frame.stage !== 'VICTORY' && (
+                          <div
+                            className="absolute -inset-2 rounded-full border-2 border-dashed animate-spin pointer-events-none opacity-75"
+                            style={{
+                              borderColor: '#FACC15',
+                              animationDuration: '1.9s',
+                            }}
+                          />
+                        )}
                       <div
                         className={`relative landscape-cutscene-monster ${
-                          enemyStruck ? 'animate-ult-monster-hit' : ''
+                          frame.enemyHit ? 'animate-ult-monster-hit' : ''
                         }`}
+                        style={{ opacity: frame.enemyExploded ? 0.2 : 1 }}
                       >
                         {target.isRivalRider && target.charDef ? (
                           <PixelSprite
                             character={target.charDef}
                             mode="BATTLE"
-                            anim={enemyStruck ? 'DAMAGE' : 'IDLE'}
+                            anim={frame.enemyHit ? 'DAMAGE' : 'IDLE'}
                             size={monsterSize}
                             formMode={target.formMode || 'BASE'}
                             flipX
@@ -1192,64 +1822,32 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
                         ) : (
                           <PixelSprite
                             enemy={target.enemyDef}
-                            anim={enemyStruck ? 'DAMAGE' : 'IDLE'}
+                            anim={frame.enemyHit ? 'DAMAGE' : 'IDLE'}
                             size={monsterSize}
                           />
                         )}
                       </div>
-                      <div className="mt-1 px-2 py-0.5 bg-black/85 border border-red-500/60 text-[9px] sm:text-[10px] font-mono font-bold text-rose-200 whitespace-nowrap max-w-[140px] truncate">
-                        {target.name}
-                      </div>
+                      {!frame.enemyExploded && (
+                        <div className="mt-1 px-2 py-0.5 bg-black/85 border border-red-500/60 text-[9px] sm:text-[10px] font-mono font-bold text-rose-200 whitespace-nowrap max-w-[140px] truncate">
+                          {target.name}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
 
-              {/* LAYER 2: Dragreder Dragon (Independent ~12 FPS Pixel Canvas) */}
-              <canvas
-                ref={dragonLayerRef}
-                width={PX_W}
-                height={PX_H}
-                className="pointer-events-none absolute inset-0 w-full h-full pixelated z-20"
-                style={{ imageRendering: 'pixelated' }}
-              />
-
-              {/* LAYER 3: Fire and Energy Effects (Independent ~16 FPS Pixel Canvas) */}
-              <canvas
-                ref={fireLayerRef}
-                width={PX_W}
-                height={PX_H}
-                className="pointer-events-none absolute inset-0 w-full h-full pixelated z-[25]"
-                style={{ imageRendering: 'pixelated' }}
-              />
-
-              {/* LAYER 1: Ryuki Character (60 FPS smooth kinematics + 10-stage crisp sprite) */}
-              <canvas
-                ref={ryukiLayerRef}
-                width={PX_W}
-                height={PX_H}
-                className="pointer-events-none absolute inset-0 w-full h-full pixelated z-30"
-                style={{ imageRendering: 'pixelated' }}
-              />
-
-              {/* LAYER 4: Impact and Explosion Effects (Independent ~18 FPS Pixel Canvas) */}
-              <canvas
-                ref={impactLayerRef}
-                width={PX_W}
-                height={PX_H}
-                className="pointer-events-none absolute inset-0 w-full h-full pixelated z-[35]"
-                style={{ imageRendering: 'pixelated' }}
-              />
-
-              {/* Crisp Pixel Explosion on IMPACT only (no explosion overlay on FINISH stage) */}
-              {stage === 'IMPACT' && (
+              {/* Delayed Fire Explosion on Defeated Enemy during Victory */}
+              {frame.enemyExploded && (
                 <div
-                  className="pointer-events-none absolute z-[35] -translate-x-1/2 translate-y-1/2 flex items-center justify-center"
+                  className="pointer-events-none absolute z-30 flex items-center justify-center"
                   style={{
-                    left: '78%',
-                    bottom: '34%',
+                    left: `${ENEMY_WORLD_X + 1.5}%`,
+                    bottom: `${ENEMY_WORLD_BOTTOM + 14}%`,
+                    transform: 'translate(-50%, 50%)',
                   }}
                 >
+                  <div className="absolute w-[clamp(140px,26vw,290px)] h-[clamp(140px,26vw,290px)] border-4 rotate-45 border-orange-400 animate-shockwave" />
                   <PixelExplosionEffect
                     accentPrimary="#FDE047"
                     accentSecondary="#DC2626"
@@ -1258,52 +1856,154 @@ export const RyukiUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
                 </div>
               )}
 
-              {/* Retro Comic Hit Popups on Impact */}
-              {stage === 'IMPACT' &&
-                HIT_POPUPS_RYUKI.map((pop) => (
+              {/* Landing Dust Puffs */}
+              {frame.landingDustAlpha > 0.01 && (
+                <div
+                  className="pointer-events-none absolute z-20"
+                  style={{
+                    left: `${RYUKI_HOME_X}%`,
+                    bottom: `${GROUND_Y_BOTTOM + 1}%`,
+                    transform: 'translateX(-50%)',
+                    opacity: frame.landingDustAlpha,
+                  }}
+                >
+                  {LANDING_DUST.map((puff) => (
+                    <span
+                      key={puff.id}
+                      className="absolute bg-stone-200/80"
+                      style={{
+                        left: puff.dx,
+                        top: puff.dy,
+                        width: puff.size,
+                        height: puff.size,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Phase 6: Concentrated Red-Orange Fire Impact Explosion & Shockwave */}
+              {frame.stage === 'IMPACT' && (
+                <div
+                  className="pointer-events-none absolute z-30 flex items-center justify-center"
+                  style={{
+                    left: `${ENEMY_WORLD_X - 2.5}%`,
+                    bottom: `${ENEMY_WORLD_BOTTOM + 12}%`,
+                    transform: 'translate(-50%, 50%)',
+                  }}
+                >
+                  <div className="absolute w-[clamp(130px,25vw,280px)] h-[clamp(130px,25vw,280px)] border-4 rotate-45 border-amber-300 animate-shockwave" />
                   <div
-                    key={pop.id}
-                    className="pointer-events-none absolute z-40 animate-ult-hit-pop"
+                    className="absolute w-[clamp(96px,18vw,200px)] h-[clamp(96px,18vw,200px)] border-4 rounded-full border-orange-400 animate-shockwave"
+                    style={{ animationDelay: '45ms' }}
+                  />
+                  <PixelExplosionEffect
+                    accentPrimary="#FDE047"
+                    accentSecondary="#DC2626"
+                    hideLabel
+                  />
+                </div>
+              )}
+
+              {/* ===============================================================
+                  MIDDLE LAYER: KAMEN RIDER RYUKI (z-20..30 — between back & front dragon!)
+                 =============================================================== */}
+              <div
+                className="absolute z-20 flex flex-col items-center pointer-events-none"
+                style={{
+                  left: `${frame.heroX}%`,
+                  bottom: `${frame.heroBottom}%`,
+                  transform: `translate(-50%, 0) scale(${frame.heroScale}) rotate(${frame.heroTiltDeg}deg)`,
+                }}
+              >
+                {isFinal ? (
+                  <div className="landscape-cutscene-sprite">
+                    <PixelSprite
+                      character={character}
+                      mode="BATTLE"
+                      anim={finalFormAnim}
+                      size={168}
+                      formMode="FINAL"
+                      customImageUrl={customImageUrl}
+                    />
+                  </div>
+                ) : (
+                  <RyukiSpriteCanvas
+                    source={frame.ryukiSource}
+                    className="w-[clamp(118px,32dvh,228px)] h-[clamp(118px,32dvh,228px)]"
+                  />
+                )}
+
+                {/* Ground contact shadow when planted */}
+                {(frame.stage === 'ENTRANCE' ||
+                  frame.stage === 'ORBIT' ||
+                  frame.stage === 'VICTORY') && (
+                  <div className="w-[50%] h-2 -mt-2 bg-black/65" />
+                )}
+              </div>
+
+              {/* ===============================================================
+                  DEPTH LAYER B: DRAGREDER FRONT (z >= 0 — sweeps IN FRONT of Ryuki!)
+                 =============================================================== */}
+              <canvas
+                ref={dragonFrontCanvasRef}
+                width={DX_W}
+                height={DX_H}
+                className="pointer-events-none absolute inset-0 w-full h-full pixelated z-30"
+                style={{ imageRendering: 'pixelated' }}
+              />
+            </div>
+
+            {/* Screen-Space Impact Comic Popups (unscaled by camera zoom) */}
+            {frame.stage === 'IMPACT' &&
+              HIT_POPUPS_RYUKI.map((pop) => (
+                <div
+                  key={pop.id}
+                  className="pointer-events-none absolute z-40 animate-ult-hit-pop"
+                  style={{
+                    top: pop.top,
+                    left: pop.left,
+                    animationDelay: `${pop.delay}ms`,
+                  }}
+                >
+                  <div
+                    className={`px-2.5 sm:px-5 py-1 sm:py-1.5 bg-gradient-to-r ${pop.bg} border-2 font-black italic text-base sm:text-3xl text-white tracking-wider shadow-[4px_4px_0_#090A0F] landscape-cutscene-pop`}
                     style={{
-                      top: pop.top,
-                      left: pop.left,
-                      animationDelay: `${pop.delay}ms`,
+                      fontFamily: 'var(--font-display)',
+                      borderColor: pop.border,
+                      textShadow: '2px 2px 0 #090A0F',
                     }}
                   >
-                    <div
-                      className={`px-2.5 sm:px-5 py-1 sm:py-1.5 bg-gradient-to-r ${pop.bg} border-2 font-black italic text-base sm:text-3xl text-white tracking-wider shadow-[4px_4px_0_#090A0F] landscape-cutscene-pop`}
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        borderColor: pop.border,
-                        textShadow: '2px 2px 0 #090A0F',
-                      }}
-                    >
-                      {pop.text}
-                    </div>
+                    {pop.text}
                   </div>
-                ))}
-            </div>
+                </div>
+              ))}
           </div>
 
-          {/* Slim Retro Arcade Bottom Footer */}
-          <div className="relative z-20 h-9 sm:h-12 px-3 sm:px-6 bg-black/92 border-t border-red-500/60 flex items-center justify-center shrink-0">
+          {/* Fixed Bottom Letterbox Banner */}
+          <div className="relative z-30 h-9 sm:h-12 px-3 sm:px-6 bg-black/92 border-t border-red-500/60 flex items-center justify-center shrink-0">
             <span
               className="text-xs sm:text-lg md:text-xl font-black tracking-[0.2em] text-white"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {stage === 'FINISH'
+              {frame.stage === 'VICTORY'
                 ? 'ADVENT! · DRAGON RIDER KICK!'
-                : stage === 'IMPACT'
+                : frame.stage === 'IMPACT'
                   ? 'FINAL VENT IMPACT!'
-                  : `KAMEN RIDER ${character.name.toUpperCase()}`}
+                  : frame.stage === 'FLAME_CHARGE'
+                    ? 'DRAGREDER · FLAME BREATH CHARGE!'
+                    : `KAMEN RIDER ${character.name.toUpperCase()}`}
             </span>
           </div>
         </>
       )}
 
-      {/* Brief Hit-Stop Impact Flash (Solid crisp flash, zero blur) */}
-      {hitFlash && (
-        <div className="pointer-events-none fixed inset-0 z-[85] bg-amber-100/80" />
+      {/* Brief White-Hot Hit-Stop Flash */}
+      {frame.impactFlashAlpha > 0.01 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-[85] bg-amber-100"
+          style={{ opacity: frame.impactFlashAlpha }}
+        />
       )}
     </div>
   );

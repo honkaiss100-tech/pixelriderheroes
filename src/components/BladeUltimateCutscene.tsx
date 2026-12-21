@@ -1,354 +1,267 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { FastForward, Volume2, VolumeX } from 'lucide-react';
 import {
-  BLADE_FINISHER_SPRITES,
-  BladeFinisherPose,
-} from '../data/bladeFinisherSprites';
+  BLADE_CLOSEUP_ASSETS,
+  BLADE_FINISHER_ASSETS,
+  BladeFinisherPoseKey,
+  preloadBladeFinisherAssets,
+} from '../data/bladeHdAssets';
 import { soundFx } from '../utils/soundFx';
-import {
-  FALLBACK_CUTSCENE_ENEMY,
-  RiderCinemaPanelCanvas,
-  UltimateTargetEnemy,
-} from './CutsceneEffects';
+import { FALLBACK_CUTSCENE_ENEMY, UltimateTargetEnemy } from './CutsceneEffects';
 import { PixelSprite } from './PixelSprite';
 import { UltimateCutsceneProps } from './UltimateCutscene';
 
-type CutscenePhase = 'CHARGE' | 'CUTIN' | 'ACTION';
-
 const BLADE_CREST_EMBLEM = '/assets/emblems/05_blade.png';
 
-// Total duration: 7000ms (strictly inside 6–8s spec)
-// CHARGE (0–700) + CUTIN (700–1700) + ACTION (1700–7000 = 5300ms)
-const PHASE_CUTIN_MS = 700;
-const PHASE_ACTION_MS = 1700;
-export const BLADE_ULTIMATE_DURATION_MS = 7000;
+// Total cinematic target duration: 8.50 seconds (8500ms)
+export const BLADE_ULTIMATE_DURATION_MS = 8500;
+const T_TOTAL = 8.5;
 
-// 9-stage series-accurate Lightning Sonic sequence (offsets relative to ACTION start)
-const STAGE_TIMELINE: Array<{
-  stage: BladeFinisherPose;
-  label: string;
-  offsetMs: number;
-}> = [
-  { stage: 'COMBO_ROUSE', label: '01 · ROUZE COMBO', offsetMs: 0 },
-  { stage: 'CHARGE', label: '02 · THUNDER CHARGE', offsetMs: 1150 },
-  { stage: 'MACH_DASH', label: '03 · MACH ACCELERATION', offsetMs: 1760 },
-  { stage: 'JUMP', label: '04 · JUMP LAUNCH', offsetMs: 2300 },
-  { stage: 'KICK_PREP', label: '05 · LIGHTNING SONIC PREP', offsetMs: 2800 },
-  { stage: 'LIGHTNING_KICK', label: '06 · LIGHTNING SONIC', offsetMs: 3300 },
-  { stage: 'IMPACT', label: '07 · LIGHTNING IMPACT', offsetMs: 3820 },
-  { stage: 'LANDING', label: '08 · LANDING', offsetMs: 4460 },
-  { stage: 'FINISH_POSE', label: '09 · FINISH POSE', offsetMs: 4880 },
+// Exact 8-scene timeline markers (seconds)
+const T_S1_END = 0.8; // Scene 01 (0.0–0.8s): Battle Preparation
+const T_CARD_KICK = 0.8; // Scene 02 (0.8–2.3s): Triple Rouse Card Scan
+const T_CARD_THUNDER = 1.3;
+const T_CARD_MACH = 1.8;
+const T_S2_END = 2.3;
+const T_S3_END = 3.0; // Scene 03 (2.3–3.0s): Lightning Sonic Activation (Helmet + Brief Cut-in)
+const T_S4_END = 4.0; // Scene 04 (3.0–4.0s): Triple Card Manifestation
+const T_S5_END = 5.0; // Scene 05 (4.0–5.0s): Mach Acceleration
+const T_PASS_KICK = 5.28; // Scene 06 (5.0–6.3s): Sequential Aerial Card Pass
+const T_PASS_THUNDER = 5.62;
+const T_PASS_MACH = 5.96;
+const T_S6_END = 6.3;
+const T_IMPACT_AT = 6.56; // Scene 07 (6.3–7.0s): Lightning Sonic Impact + 130ms freeze
+const T_FREEZE_END = 6.69;
+const T_S7_END = 7.0;
+const T_STAND_AT = 7.72; // Scene 08 (7.0–8.5s): Hero Landing -> Standing Pose -> Reset
+
+type BladeSceneId =
+  | 'PREP'
+  | 'ROUSE_SCAN'
+  | 'ACTIVATION'
+  | 'MANIFEST'
+  | 'MACH_DASH'
+  | 'AERIAL_PASS'
+  | 'IMPACT'
+  | 'LANDING';
+
+const SCENE_META: Array<{ id: BladeSceneId; label: string }> = [
+  { id: 'PREP', label: '01 · BATTLE PREPARATION' },
+  { id: 'ROUSE_SCAN', label: '02 · ROUSE CARD SCAN' },
+  { id: 'ACTIVATION', label: '03 · LIGHTNING SONIC' },
+  { id: 'MANIFEST', label: '04 · CARD MANIFESTATION' },
+  { id: 'MACH_DASH', label: '05 · MACH ACCELERATION' },
+  { id: 'AERIAL_PASS', label: '06 · AERIAL CARD PASS' },
+  { id: 'IMPACT', label: '07 · LIGHTNING IMPACT' },
+  { id: 'LANDING', label: '08 · HERO LANDING' },
 ];
 
-// Correct series-accurate Rouze Card combination for Lightning Sonic
-const LIGHTNING_SONIC_CARDS = [
-  { num: '5', name: 'KICK LOCUST', short: 'KICK', color: '#38BDF8', accent: '#E0F2FE' },
-  { num: '6', name: 'THUNDER DEER', short: 'THUNDER', color: '#FACC15', accent: '#FEF08A' },
-  { num: '9', name: 'MACH JAGUAR', short: 'MACH', color: '#22D3EE', accent: '#FFFFFF' },
+// Official Rouse Card combination for Kamen Rider Blade Lightning Sonic
+const ROUSE_CARDS = [
+  {
+    rank: '5',
+    short: 'KICK',
+    name: 'KICK LOCUST',
+    effectLabel: 'KICK POWER',
+    color: '#FACC15',
+    glow: 'rgba(250,204,21,0.85)',
+    bg: 'linear-gradient(155deg, rgba(66,44,8,0.88) 0%, rgba(16,24,48,0.92) 60%, rgba(10,16,34,0.95) 100%)',
+    worldX: 43,
+    worldBottom: 29,
+    passAt: T_PASS_KICK,
+  },
+  {
+    rank: '6',
+    short: 'THUNDER',
+    name: 'THUNDER DEER',
+    effectLabel: 'LIGHTNING ENERGY',
+    color: '#38BDF8',
+    glow: 'rgba(56,189,248,0.9)',
+    bg: 'linear-gradient(155deg, rgba(12,52,92,0.9) 0%, rgba(14,24,52,0.92) 55%, rgba(62,48,8,0.82) 100%)',
+    worldX: 55,
+    worldBottom: 39,
+    passAt: T_PASS_THUNDER,
+  },
+  {
+    rank: '9',
+    short: 'MACH',
+    name: 'MACH JAGUAR',
+    effectLabel: 'ACCELERATION',
+    color: '#22D3EE',
+    glow: 'rgba(34,211,238,0.95)',
+    bg: 'linear-gradient(155deg, rgba(8,68,84,0.9) 0%, rgba(10,24,50,0.92) 60%, rgba(14,116,144,0.78) 100%)',
+    worldX: 66,
+    worldBottom: 47,
+    passAt: T_PASS_MACH,
+  },
 ] as const;
 
+// Fixed world coordinates (% of stage viewport)
+const BLADE_START_X = 22;
+const ENEMY_WORLD_X = 76;
+const ENEMY_WORLD_BOTTOM = 17;
+const BLADE_LAND_X = 32;
+const BLADE_FINISH_X = 26;
+const GROUND_BOTTOM = 16;
+
+// Deterministic ambient particles, speed streaks & card dissolve shards
+const AMBIENT_SPARKS = Array.from({ length: 24 }, (_, idx) => ({
+  id: idx,
+  leftPct: ((idx * 19 + 11) % 90) + 5,
+  bottomPct: 16 + ((idx * 13) % 58),
+  size: idx % 4 === 0 ? 4 : 2.5,
+  phase: (idx * 0.43) % (Math.PI * 2),
+  color: idx % 5 === 0 ? '#FDE047' : idx % 3 === 0 ? '#FFFFFF' : '#38BDF8',
+}));
+
+const SPEED_STREAKS = Array.from({ length: 18 }, (_, idx) => ({
+  id: idx,
+  topPct: 8 + idx * 5.0,
+  widthPct: 26 + ((idx * 17) % 44),
+  speed: 1.6 + ((idx * 5) % 4) * 0.4,
+  offset: (idx * 0.21) % 1,
+  color: idx % 4 === 0 ? '#FFFFFF' : idx % 3 === 0 ? '#FDE047' : '#22D3EE',
+  opacity: 0.35 + ((idx * 7) % 5) * 0.13,
+}));
+
+const CARD_DISSOLVE_SHARDS = Array.from({ length: 16 }, (_, idx) => ({
+  id: idx,
+  angle: (idx / 16) * Math.PI * 2 + (idx % 2) * 0.18,
+  dist: 36 + ((idx * 17) % 48),
+  size: idx % 3 === 0 ? 6 : 4,
+}));
+
 export function getBladeUltimateDurationMs(speedMultiplier = 1): number {
-  const scale = speedMultiplier >= 2 ? 0.62 : 1;
+  const scale = speedMultiplier >= 2 ? 0.65 : 1;
   return Math.round(BLADE_ULTIMATE_DURATION_MS * scale);
 }
 
-// Deterministic pixel sparks, horizontal Mach trails & dust puffs
-const THUNDER_SPARKS = Array.from({ length: 22 }, (_, idx) => ({
-  id: idx,
-  leftPct: ((idx * 19 + 9) % 88) + 6,
-  delayMs: (idx * 75) % 850,
-  sizePx: idx % 4 === 0 ? 6 : 4,
-  color:
-    idx % 5 === 0
-      ? '#FDE047' // small gold highlight
-      : idx % 3 === 0
-        ? '#FFFFFF'
-        : idx % 2 === 0
-          ? '#38BDF8'
-          : '#22D3EE',
-}));
+// Easing helpers
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+function easeOutQuad(t: number): number {
+  const c = clamp01(t);
+  return 1 - (1 - c) * (1 - c);
+}
+function easeInQuad(t: number): number {
+  const c = clamp01(t);
+  return c * c;
+}
+function easeOutCubic(t: number): number {
+  const c = clamp01(t);
+  return 1 - Math.pow(1 - c, 3);
+}
+function easeInCubic(t: number): number {
+  const c = clamp01(t);
+  return c * c * c;
+}
+function easeInOutCubic(t: number): number {
+  const c = clamp01(t);
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
 
-const MACH_SPEED_LINES = Array.from({ length: 14 }, (_, idx) => ({
-  id: idx,
-  topPct: 14 + idx * 5.8,
-  widthPct: 24 + ((idx * 19) % 42),
-  color: idx % 4 === 0 ? '#FFFFFF' : idx % 2 === 0 ? '#38BDF8' : '#22D3EE',
-}));
-
-const DUST_PUFFS = [
-  { id: 0, dx: -38, dy: 2, size: 12 },
-  { id: 1, dx: -58, dy: -6, size: 14 },
-  { id: 2, dx: 26, dy: 4, size: 11 },
-  { id: 3, dx: 46, dy: -4, size: 13 },
-];
-
-const HIT_POPUPS_BLADE = [
-  {
-    id: 'b-hit-1',
-    text: 'KICK · THUNDER · MACH!',
-    top: '16%',
-    left: '36%',
-    delay: 0,
-    bg: 'from-blue-700 via-sky-500 to-cyan-400',
-    border: '#FFFFFF',
-  },
-  {
-    id: 'b-hit-2',
-    text: 'LIGHTNING SONIC!',
-    top: '39%',
-    left: '40%',
-    delay: 110,
-    bg: 'from-sky-600 via-cyan-400 to-white/95',
-    border: '#FDE047',
-  },
-  {
-    id: 'b-hit-3',
-    text: 'CRITICAL BREAK!',
-    top: '61%',
-    left: '50%',
-    delay: 200,
-    bg: 'from-slate-900 via-blue-700 to-cyan-500',
-    border: '#38BDF8',
-  },
-];
-
-// Position & scale per stage on the fixed side-scrolling battle plane (nearest-neighbor crisp, no rotation)
-function getHeroTransform(stage: BladeFinisherPose): {
-  leftPct: number;
-  bottomPct: number;
-  scale: number;
-} {
-  switch (stage) {
-    case 'COMBO_ROUSE':
-      return { leftPct: 22, bottomPct: 16, scale: 1.04 };
-    case 'CHARGE':
-      return { leftPct: 22, bottomPct: 16, scale: 1.08 };
-    case 'MACH_DASH':
-      return { leftPct: 34, bottomPct: 16, scale: 1.05 };
-    case 'JUMP':
-      return { leftPct: 45, bottomPct: 38, scale: 1.03 };
-    case 'KICK_PREP':
-      return { leftPct: 50, bottomPct: 35, scale: 1.06 };
-    case 'LIGHTNING_KICK':
-      return { leftPct: 60, bottomPct: 26, scale: 1.14 };
-    case 'IMPACT':
-      return { leftPct: 64, bottomPct: 22, scale: 1.16 };
-    case 'LANDING':
-      return { leftPct: 30, bottomPct: 16, scale: 1.05 };
-    case 'FINISH_POSE':
-      return { leftPct: 26, bottomPct: 16, scale: 1.07 };
+// Optional Web Speech announcement helper (cleanly cancelled on unmount/skip)
+function speakCue(phrase: string, enabled: boolean, rate = 1.15): void {
+  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(phrase);
+    utter.lang = 'en-US';
+    utter.rate = rate;
+    utter.pitch = 0.85;
+    utter.volume = Math.min(0.65, soundFx.getEffectiveVolume('ultimate') * 0.8);
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Graceful silent fallback when browser blocks synthesis
   }
 }
 
-// Offscreen nearest-neighbor canvas cache for Blade poses
-const bladePoseCanvasCache = new Map<BladeFinisherPose, HTMLCanvasElement>();
-
-function getBladePoseCanvas(pose: BladeFinisherPose): HTMLCanvasElement {
-  const cached = bladePoseCanvasCache.get(pose);
-  if (cached) return cached;
-  const sprite = BLADE_FINISHER_SPRITES[pose];
-  const canvas = document.createElement('canvas');
-  canvas.width = sprite.width;
-  canvas.height = sprite.height;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    for (let y = 0; y < sprite.height; y++) {
-      const row = sprite.matrix[y];
-      for (let x = 0; x < sprite.width; x++) {
-        const col = row[x];
-        if (col) {
-          ctx.fillStyle = col;
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
+function cancelSpeech(): void {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
     }
   }
-  bladePoseCanvasCache.set(pose, canvas);
-  return canvas;
 }
 
-/**
- * Layer 1: Kamen Rider Blade Character Layer (+ Layer 2 Blay Rouzer visual glow on Rouse Combo)
- */
-const BladePixelPoseCanvas: React.FC<{
-  pose: BladeFinisherPose;
-  className?: string;
-}> = ({ pose, className = '' }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sprite = BLADE_FINISHER_SPRITES[pose];
-  const drawSize = 186;
-  const unitScale = (drawSize * 0.84) / 64;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const src = getBladePoseCanvas(pose);
-    ctx.clearRect(0, 0, drawSize, drawSize);
-    ctx.imageSmoothingEnabled = false;
-
-    let drawW = Math.round(sprite.width * unitScale);
-    let drawH = Math.round(sprite.height * unitScale);
-    if (drawW > drawSize * 0.96) {
-      const shrink = (drawSize * 0.96) / drawW;
-      drawW = Math.round(drawW * shrink);
-      drawH = Math.round(drawH * shrink);
-    }
-    const drawX = Math.round((drawSize - drawW) / 2);
-    const groundY = Math.round(drawSize * 0.95);
-    const gapOffset = Math.round(sprite.bottomGapPx * unitScale);
-    const drawY = Math.max(2, groundY - drawH - gapOffset);
-
-    ctx.drawImage(src, 0, 0, sprite.width, sprite.height, drawX, drawY, drawW, drawH);
-  }, [pose, sprite.width, sprite.height, sprite.bottomGapPx, unitScale]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      width={drawSize}
-      height={drawSize}
-      className={`pixelated select-none ${className}`}
-    />
-  );
-};
-
-// Crisp stepped pixel line helper (zero Gaussian blur / anti-aliasing)
-function drawPixelBolt(
+// Smooth HD Lightning Arcs Canvas (NEVER pixelated!)
+function drawSmoothBolt(
   ctx: CanvasRenderingContext2D,
   x0: number,
   y0: number,
   x1: number,
   y1: number,
-  color: string,
-  size: number,
+  outerColor: string,
+  coreColor: string,
+  width: number,
   seed: number,
-  segments = 5
+  segments = 7,
+  spread = 18
 ) {
-  ctx.fillStyle = color;
-  let px = x0;
-  let py = y0;
-  for (let i = 1; i <= segments; i++) {
-    const t = i / segments;
-    const jitterX = i === segments ? 0 : (((seed * (i + 3) * 17) % 21) - 10) * 1.4;
-    const jitterY = i === segments ? 0 : (((seed * (i + 7) * 23) % 19) - 9) * 1.5;
-    const nx = x0 + (x1 - x0) * t + jitterX;
-    const ny = y0 + (y1 - y0) * t + jitterY;
-    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(nx - px), Math.abs(ny - py)) / size));
-    for (let s = 0; s <= steps; s++) {
-      const k = s / steps;
-      const sx = Math.round((px + (nx - px) * k) / size) * size;
-      const sy = Math.round((py + (ny - py) * k) / size) * size;
-      ctx.fillRect(sx, sy, size, size);
-    }
-    px = nx;
-    py = ny;
+  const pts: Array<[number, number]> = [[x0, y0]];
+  for (let i = 1; i < segments; i++) {
+    const f = i / segments;
+    const jx = Math.sin(seed * 3.7 + i * 7.3) * spread;
+    const jy = Math.cos(seed * 2.9 + i * 5.9) * spread;
+    pts.push([lerp(x0, x1, f) + jx, lerp(y0, y1, f) + jy]);
   }
+  pts.push([x1, y1]);
+
+  const trace = () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.stroke();
+  };
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Soft outer electric glow
+  ctx.strokeStyle = outerColor;
+  ctx.lineWidth = width * 2.8;
+  ctx.globalAlpha = 0.28;
+  trace();
+
+  // Vivid mid arc
+  ctx.lineWidth = width * 1.35;
+  ctx.globalAlpha = 0.85;
+  trace();
+
+  // Razor-sharp incandescent core
+  ctx.strokeStyle = coreColor;
+  ctx.lineWidth = Math.max(1, width * 0.65);
+  ctx.globalAlpha = 1;
+  trace();
+
+  ctx.restore();
 }
 
-/**
- * Layer 2 (Blay Rouzer Scanner Pulse) & Layer 3 (Rouze Card Visuals Layer):
- * Displays ONLY in Stage 01 (ROUZE COMBO) before the attack begins!
- * Renders authentic Spade 5 (Kick Locust), Spade 6 (Thunder Deer), Spade 9 (Mach Jaguar)
- * cards being read through the Blay Rouzer with crisp nearest-neighbor pixel styling.
- */
-const RouzeCardComboOverlay: React.FC<{ activeIndex: number; tick: number }> = ({
-  activeIndex,
-  tick,
+interface BladeLightningCanvasProps {
+  mode: 'PREP' | 'CHARGE' | 'DASH' | 'AERIAL' | 'KICK' | 'IMPACT_BG' | 'LAND_FADE';
+  timeSec: number;
+  intensity?: number;
+  className?: string;
+}
+
+const BladeSmoothLightningCanvas: React.FC<BladeLightningCanvasProps> = ({
+  mode,
+  timeSec,
+  intensity = 1,
+  className = '',
 }) => {
-  return (
-    <div className="pointer-events-none absolute left-[24%] sm:left-[26%] bottom-[38%] z-[32] flex flex-col gap-1.5">
-      {/* Compact Blay Rouzer Card Reader Header */}
-      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#091224]/95 border border-sky-400 text-[9px] sm:text-[10px] font-mono font-bold tracking-wider text-sky-200 w-fit">
-        <span className="inline-block w-2 h-2 bg-cyan-300" />
-        <span>BLAY ROUZER · SCAN</span>
-      </div>
-
-      {/* Exact 3 Spade Cards Activated Sequentially Through the Rouzer */}
-      <div className="flex items-end gap-1.5 sm:gap-2.5">
-        {LIGHTNING_SONIC_CARDS.map((card, idx) => {
-          const isRead = idx <= activeIndex;
-          const isCurrent = idx === activeIndex;
-          return (
-            <div
-              key={card.num}
-              className={`relative flex flex-col justify-between w-[62px] sm:w-[78px] h-[84px] sm:h-[104px] p-1 sm:p-1.5 border-2 transition-all duration-150 ${
-                isCurrent
-                  ? 'scale-110 -translate-y-2'
-                  : isRead
-                    ? 'scale-100 opacity-95'
-                    : 'scale-95 opacity-35'
-              }`}
-              style={{
-                background: isRead
-                  ? 'linear-gradient(180deg, #0E2346 0%, #091326 100%)'
-                  : '#090D18',
-                borderColor: isCurrent ? '#FFFFFF' : isRead ? card.color : '#334155',
-                boxShadow: isCurrent ? `0 0 12px ${card.color}` : 'none',
-              }}
-            >
-              {/* Top Spade Rank */}
-              <div className="flex items-center justify-between leading-none font-mono font-black text-[10px] sm:text-xs">
-                <span style={{ color: card.accent }}>♠{card.num}</span>
-                {isCurrent && (
-                  <span
-                    className="w-1.5 h-1.5"
-                    style={{ backgroundColor: tick % 2 === 0 ? '#FFFFFF' : card.color }}
-                  />
-                )}
-              </div>
-
-              {/* Crisp Pixel Spade Icon */}
-              <div className="flex-1 flex items-center justify-center">
-                <svg
-                  viewBox="0 0 12 12"
-                  className="w-7 h-7 sm:w-9 sm:h-9 pixelated"
-                  shapeRendering="crispEdges"
-                >
-                  <rect x="5" y="1" width="2" height="1" fill={card.color} />
-                  <rect x="4" y="2" width="4" height="1" fill={card.color} />
-                  <rect x="3" y="3" width="6" height="1" fill={card.color} />
-                  <rect x="2" y="4" width="8" height="2" fill={card.color} />
-                  <rect x="1" y="6" width="10" height="2" fill={card.accent} />
-                  <rect x="2" y="8" width="3" height="1" fill={card.color} />
-                  <rect x="7" y="8" width="3" height="1" fill={card.color} />
-                  <rect x="5" y="8" width="2" height="2" fill={card.color} />
-                  <rect x="4" y="10" width="4" height="1" fill={card.accent} />
-                </svg>
-              </div>
-
-              {/* Card Name */}
-              <div className="text-center leading-tight">
-                <div
-                  className="text-[8px] sm:text-[9px] font-mono font-black tracking-tight"
-                  style={{ color: isRead ? '#FFFFFF' : '#64748B' }}
-                >
-                  {card.short}
-                </div>
-                <div className="text-[6px] sm:text-[7px] font-mono text-sky-300/90 truncate">
-                  {card.name}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
-/**
- * Layer 4: Independent Lightning Effects Layer (15 FPS stepped pixel electric arcs)
- * Color palette: Electric Blue, Cyan, White, with small Gold highlights.
- */
-const BladeLightningLayerCanvas: React.FC<{
-  mode: 'CHARGE' | 'KICK_PREP' | 'LIGHTNING_KICK' | 'FINISH_FADE';
-  tick: number;
-}> = ({ mode, tick }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const w = 260;
-  const h = 240;
+  const w = 360;
+  const h = 320;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -357,142 +270,611 @@ const BladeLightningLayerCanvas: React.FC<{
     if (!ctx) return;
 
     ctx.clearRect(0, 0, w, h);
-    ctx.imageSmoothingEnabled = false;
+    if (intensity <= 0.02) return;
 
-    const palette = ['#38BDF8', '#22D3EE', '#FFFFFF', '#FDE047'];
+    const seed = Math.floor(timeSec * 18);
+    ctx.save();
+    ctx.globalAlpha = clamp01(intensity);
 
-    if (mode === 'FINISH_FADE') {
-      if (tick % 3 === 0) return;
-      drawPixelBolt(ctx, 88, 178, 118, 112, '#38BDF8', 3, tick + 2, 4);
-      drawPixelBolt(ctx, 168, 182, 146, 128, '#E0F2FE', 2, tick + 5, 3);
-      return;
-    }
-
-    if (mode === 'CHARGE') {
-      // Surrounding vertical electric arcs gathering around Blade
-      drawPixelBolt(ctx, 52, 206, 76, 48, '#38BDF8', 4, tick + 1, 6);
-      drawPixelBolt(ctx, 204, 208, 182, 46, '#22D3EE', 4, tick + 4, 6);
-      drawPixelBolt(ctx, 82, 214, 108, 122, '#FFFFFF', 3, tick + 7, 4);
-      drawPixelBolt(ctx, 174, 214, 152, 118, '#FDE047', 2, tick + 11, 4);
+    if (mode === 'PREP') {
+      // Subtle gathering electric filaments only (full lightning held back!)
+      drawSmoothBolt(ctx, 118, 224, 152, 134, '#38BDF8', '#E0F2FE', 1.8, seed, 5, 10);
+      drawSmoothBolt(ctx, 232, 236, 214, 166, '#22D3EE', '#FFFFFF', 1.5, seed + 4, 4, 8);
+    } else if (mode === 'CHARGE') {
+      drawSmoothBolt(ctx, 72, 258, 124, 58, '#38BDF8', '#FFFFFF', 2.8, seed + 1, 7, 16);
+      drawSmoothBolt(ctx, 286, 254, 232, 54, '#22D3EE', '#FFFFFF', 2.8, seed + 5, 7, 16);
+      drawSmoothBolt(ctx, 112, 268, 246, 178, '#FACC15', '#FEF08A', 2.1, seed + 9, 6, 14);
       // Ground electric ring
-      ctx.fillStyle = tick % 2 === 0 ? '#38BDF8' : '#22D3EE';
-      ctx.fillRect(46, 208, 168, 4);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(72, 212, 116, 3);
-      return;
-    }
-
-    if (mode === 'KICK_PREP') {
-      // Concentrate electricity tightly around the attacking leg!
-      const cx = 148;
-      const cy = 148;
-      for (let i = 0; i < 4; i++) {
-        const ang = ((tick * 1.1 + i * 1.57) % (Math.PI * 2));
-        const ox = cx + Math.cos(ang) * 58;
-        const oy = cy + Math.sin(ang) * 52;
-        drawPixelBolt(ctx, ox, oy, cx, cy, palette[i], i === 3 ? 2 : 3, tick + i * 3, 4);
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(180, 266, 98, 16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(180, 266, 76, 11, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (mode === 'DASH') {
+      drawSmoothBolt(ctx, 28, 218, 262, 186, '#22D3EE', '#FFFFFF', 2.6, seed + 2, 7, 14);
+      drawSmoothBolt(ctx, 52, 142, 220, 156, '#38BDF8', '#E0F2FE', 2.0, seed + 7, 6, 12);
+      drawSmoothBolt(ctx, 46, 256, 244, 244, '#FACC15', '#FFFFFF', 1.8, seed + 11, 5, 10);
+    } else if (mode === 'AERIAL') {
+      drawSmoothBolt(ctx, 78, 226, 252, 92, '#38BDF8', '#FFFFFF', 3.0, seed + 3, 7, 18);
+      drawSmoothBolt(ctx, 118, 258, 284, 154, '#FACC15', '#FEF08A', 2.4, seed + 8, 6, 15);
+      drawSmoothBolt(ctx, 96, 128, 246, 212, '#22D3EE', '#FFFFFF', 2.0, seed + 12, 6, 14);
+    } else if (mode === 'KICK') {
+      // Intense concentrated blue-white aura + golden arcs streaming past kicking boot!
+      drawSmoothBolt(ctx, 26, 112, 316, 198, '#38BDF8', '#FFFFFF', 4.2, seed + 2, 8, 16);
+      drawSmoothBolt(ctx, 44, 206, 326, 194, '#22D3EE', '#FFFFFF', 3.4, seed + 6, 7, 14);
+      drawSmoothBolt(ctx, 88, 142, 324, 182, '#FACC15', '#FEF08A', 2.8, seed + 10, 6, 13);
+      // Glowing electric boot flare (right edge)
+      const grad = ctx.createRadialGradient(294, 186, 4, 294, 186, 56);
+      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(0.28, 'rgba(56,189,248,0.82)');
+      grad.addColorStop(0.62, 'rgba(250,204,21,0.34)');
+      grad.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(294, 186, 56, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mode === 'IMPACT_BG') {
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + (seed % 3) * 0.14;
+        const len = 112 + ((i * 23 + seed * 9) % 44);
+        drawSmoothBolt(
+          ctx,
+          180,
+          160,
+          180 + Math.cos(ang) * len,
+          160 + Math.sin(ang) * len,
+          i % 3 === 0 ? '#FACC15' : '#38BDF8',
+          '#FFFFFF',
+          i % 2 === 0 ? 3.8 : 2.6,
+          seed + i * 5,
+          6,
+          18
+        );
       }
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(cx - 10, cy - 10, 20, 20);
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(cx - 14, cy - 14, 28, 28);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(cx - 7, cy - 7, 14, 14);
-      return;
+    } else if (mode === 'LAND_FADE') {
+      drawSmoothBolt(ctx, 118, 256, 152, 174, '#38BDF8', '#E0F2FE', 1.8, seed + 3, 5, 10);
+      drawSmoothBolt(ctx, 238, 258, 212, 198, '#FACC15', '#FFFFFF', 1.4, seed + 7, 4, 9);
     }
 
-    // mode === 'LIGHTNING_KICK': Intense electric blue-white arcs crackling off right leg
-    drawPixelBolt(ctx, 36, 98, 214, 134, '#38BDF8', 4, tick + 2, 6);
-    drawPixelBolt(ctx, 56, 158, 224, 136, '#FFFFFF', 3, tick + 6, 5);
-    drawPixelBolt(ctx, 22, 126, 208, 148, '#22D3EE', 3, tick + 9, 5);
-    drawPixelBolt(ctx, 90, 112, 198, 122, '#FDE047', 2, tick + 13, 4);
-  }, [mode, tick]);
+    ctx.restore();
+  }, [mode, timeSec, intensity]);
 
   return (
     <canvas
       ref={canvasRef}
       width={w}
       height={h}
-      className="pointer-events-none w-[clamp(180px,36dvh,290px)] h-auto pixelated"
+      className={`pointer-events-none select-none ${className}`}
     />
   );
 };
 
-/**
- * Layer 6: Independent Impact Effects Layer (NO giant unrelated Spade logo explosion!)
- * Renders stepped electric blue/cyan/white radial waves, lightning bolts, and impact sparks.
- */
-const BladeImpactLayerCanvas: React.FC<{ tick: number }> = ({ tick }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const size = 280;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, size, size);
-    ctx.imageSmoothingEnabled = false;
-
-    const cx = size / 2;
-    const cy = size / 2;
-    const pulse = (tick % 6) / 5;
-
-    // Stepped pixel core burst (white -> cyan -> electric blue)
-    const outerR = Math.round(52 + pulse * 64);
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const innerR = Math.round(28 + pulse * 44);
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 8 radial stepped lightning bolts (pure Blade electricity — zero Spade logo / zero fire)
-    const boltColors = ['#FFFFFF', '#38BDF8', '#22D3EE', '#FDE047'];
-    for (let i = 0; i < 8; i++) {
-      const ang = (i * Math.PI) / 4 + (tick % 2 === 0 ? 0.12 : -0.12);
-      const len = 84 + ((i * 19 + tick * 7) % 44);
-      const ex = cx + Math.cos(ang) * len;
-      const ey = cy + Math.sin(ang) * len;
-      drawPixelBolt(
-        ctx,
-        cx,
-        cy,
-        ex,
-        ey,
-        boltColors[i % boltColors.length],
-        i % 4 === 3 ? 3 : 4,
-        tick + i * 5,
-        5
-      );
-    }
-
-    // Bright stepped diamond impact center
-    const core = tick % 2 === 0 ? 28 : 22;
-    ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(cx - core, cy - core / 2, core * 2, core);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(cx - core / 2, cy - core, core, core * 2);
-    ctx.fillStyle = '#FDE047';
-    ctx.fillRect(cx - 6, cy - 6, 12, 12);
-  }, [tick]);
+// Large Glowing Spade (♠) Symbol Emergent from Lightning Energy at Impact!
+const SpadeLightningEmblem: React.FC<{ progress: number; timeSec: number }> = ({
+  progress,
+  timeSec,
+}) => {
+  const p = clamp01(progress);
+  const scale = lerp(0.55, 1.38, easeOutCubic(Math.min(1, p * 1.45)));
+  const opacity = p < 0.18 ? p / 0.18 : p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1;
+  const pulse = 0.88 + 0.12 * Math.sin(timeSec * 36);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={size}
-      height={size}
-      className="pointer-events-none w-[clamp(180px,36vw,340px)] h-auto pixelated"
-    />
+    <div
+      className="pointer-events-none flex items-center justify-center"
+      style={{
+        transform: `scale(${scale})`,
+        opacity,
+        filter: `drop-shadow(0 0 ${18 * pulse}px rgba(56,189,248,0.95)) drop-shadow(0 0 ${34 * pulse}px rgba(250,204,21,0.55))`,
+      }}
+    >
+      <svg
+        viewBox="0 0 120 132"
+        className="w-[clamp(140px,24vw,260px)] h-auto"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="bladeSpadeFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
+            <stop offset="38%" stopColor="#38BDF8" stopOpacity="0.72" />
+            <stop offset="78%" stopColor="#0284C7" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#FACC15" stopOpacity="0.85" />
+          </linearGradient>
+        </defs>
+        {/* Outer golden lightning rim */}
+        <path
+          d="M60 6 C50 28 10 52 10 78 C10 96 24 106 38 106 C46 106 52 102 55 96 L46 124 L74 124 L65 96 C68 102 74 106 82 106 C96 106 110 96 110 78 C110 52 70 28 60 6 Z"
+          fill="url(#bladeSpadeFill)"
+          stroke="#FFFFFF"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M60 16 C51 36 20 55 20 77 C20 90 30 96 39 96 C46 96 51 92 55 86 L60 80 L65 86 C69 92 74 96 81 96 C90 96 100 90 100 77 C100 55 69 36 60 16 Z"
+          fill="none"
+          stroke="#FACC15"
+          strokeWidth="2.4"
+          strokeDasharray="10 6"
+        />
+      </svg>
+    </div>
   );
 };
+
+// 3D Spatial Rouse Card Energy Projection (Scene 04 & Scene 06)
+const SpatialRouseCard: React.FC<{
+  card: (typeof ROUSE_CARDS)[number];
+  appear: number; // 0..1 pop-in
+  passProgress: number; // 0 = intact, >0 = triggered & dissolving!
+  timeSec: number;
+  index: number;
+}> = ({ card, appear, passProgress, timeSec, index }) => {
+  const isDissolving = passProgress > 0.01;
+  const visibleOpacity = isDissolving
+    ? Math.max(0, 1 - passProgress * 1.45)
+    : clamp01(appear) * 0.9;
+  if (visibleOpacity <= 0.01) return null;
+
+  const hoverY = Math.sin(timeSec * 3.8 + index * 1.3) * 5;
+  const scale = isDissolving
+    ? lerp(1.16, 1.55, easeOutCubic(passProgress))
+    : lerp(0.6, 1.0, easeOutCubic(appear));
+
+  return (
+    <div
+      className="pointer-events-none absolute z-20"
+      style={{
+        left: `${card.worldX}%`,
+        bottom: `${card.worldBottom}%`,
+        transform: `translate(-50%, ${hoverY}px) perspective(680px) rotateY(-20deg) rotateZ(-4deg) scale(${scale})`,
+        opacity: visibleOpacity,
+      }}
+    >
+      {/* Translucent Rouse Card Energy Body */}
+      <div
+        className="relative w-[clamp(66px,10.5vw,108px)] aspect-[2/3] rounded-[6px] border-2 flex flex-col justify-between p-1.5 sm:p-2 overflow-hidden"
+        style={{
+          background: card.bg,
+          borderColor: isDissolving ? '#FFFFFF' : card.color,
+          boxShadow: `0 0 ${isDissolving ? 34 : 20}px ${card.glow}, inset 0 0 18px ${card.glow}`,
+        }}
+      >
+        {/* Top corner rank */}
+        <div className="flex items-center justify-between leading-none font-mono font-black text-[10px] sm:text-xs">
+          <span style={{ color: card.color }}>♠{card.rank}</span>
+          <span className="text-[8px] sm:text-[9px] text-white/90">{card.short}</span>
+        </div>
+
+        {/* Luminous Center Spade Crest */}
+        <div className="flex-1 flex items-center justify-center relative">
+          <svg
+            viewBox="0 0 64 72"
+            className="w-[62%] h-auto"
+            style={{ filter: `drop-shadow(0 0 10px ${card.glow})` }}
+          >
+            <path
+              d="M32 4 C27 17 6 29 6 44 C6 54 14 59 21 59 C25 59 28 57 30 54 L25 68 L39 68 L34 54 C36 57 39 59 43 59 C50 59 58 54 58 44 C58 29 37 17 32 4 Z"
+              fill={isDissolving ? '#FFFFFF' : card.color}
+              opacity="0.92"
+            />
+          </svg>
+        </div>
+
+        {/* Bottom Card Identity */}
+        <div className="text-center border-t border-white/25 pt-1 leading-tight">
+          <div className="text-[7px] sm:text-[9px] font-mono font-bold text-white tracking-wider truncate">
+            {card.name}
+          </div>
+          <div
+            className="text-[6px] sm:text-[7px] font-mono font-bold tracking-widest"
+            style={{ color: card.color }}
+          >
+            {card.effectLabel}
+          </div>
+        </div>
+      </div>
+
+      {/* Activation Ring & Dissolve Shards when Blade passes through! */}
+      {isDissolving && (
+        <>
+          <div
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-4"
+            style={{
+              width: `${lerp(40, 175, easeOutCubic(passProgress))}px`,
+              height: `${lerp(40, 175, easeOutCubic(passProgress))}px`,
+              borderColor: passProgress < 0.35 ? '#FFFFFF' : card.color,
+              opacity: Math.max(0, 1 - passProgress),
+              boxShadow: `0 0 24px ${card.glow}`,
+            }}
+          />
+          {CARD_DISSOLVE_SHARDS.map((sh) => {
+            const d = sh.dist * easeOutCubic(passProgress);
+            return (
+              <span
+                key={sh.id}
+                className="absolute left-1/2 top-1/2 rounded-[1px]"
+                style={{
+                  width: sh.size,
+                  height: sh.size,
+                  backgroundColor: sh.id % 2 === 0 ? '#FFFFFF' : card.color,
+                  boxShadow: `0 0 8px ${card.glow}`,
+                  transform: `translate(${Math.cos(sh.angle) * d}px, ${Math.sin(sh.angle) * d}px) rotate(${sh.id * 28}deg)`,
+                  opacity: Math.max(0, 1 - passProgress * 1.25),
+                }}
+              />
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+};
+
+// Continuous Time-Based Frame State
+interface BladeFrameState {
+  tSec: number;
+  scene: BladeSceneId;
+  pose: BladeFinisherPoseKey;
+  useCloseupKick: boolean;
+  heroX: number;
+  heroBottom: number;
+  heroScale: number;
+  heroOpacity: number;
+  camFocusX: number;
+  camFocusY: number;
+  camZoom: number;
+  camTiltDeg: number;
+  shakeX: number;
+  shakeY: number;
+  backdropDarkness: number;
+  spotlightAlpha: number;
+  floorParallaxPct: number;
+  lightningMode: BladeLightningCanvasProps['mode'];
+  lightningIntensity: number;
+  speedLinesAlpha: number;
+  afterimageCount: number;
+  cardsVisible: boolean;
+  cardsAppear: number;
+  cardPassProgress: [number, number, number];
+  enemyHit: boolean;
+  enemyPushPx: number;
+  enemyDefeated: boolean;
+  spadeEmblemVisible: boolean;
+  spadeEmblemProgress: number;
+  impactFlashAlpha: number;
+  landingShockwaveProgress: number;
+  // Overlay modes for Scene 02 (Rouzer Close-Up) & Scene 03 (Helmet + Brief Cut-in)
+  activeCardScanIdx: number; // -1 none, 0 Kick, 1 Thunder, 2 Mach
+  cardScanLocalP: number;
+  activationProgress: number; // 0..1 inside Scene 03
+  cutinBannerProgress: number; // 0..1 brief diagonal banner entering & exiting
+}
+
+function computeBladeFrame(tRaw: number, allowEnemyDefeat: boolean): BladeFrameState {
+  const t = Math.max(0, Math.min(T_TOTAL, tRaw));
+
+  let scene: BladeSceneId = 'PREP';
+  let pose: BladeFinisherPoseKey = 'ready';
+  let useCloseupKick = false;
+  let heroX = BLADE_START_X;
+  let heroBottom = GROUND_BOTTOM;
+  let heroScale = 1.0;
+  let heroOpacity = 1;
+
+  let camFocusX = 50;
+  let camFocusY = 54;
+  let camZoom = 1.0;
+  let camTiltDeg = 0;
+  let shakeX = 0;
+  let shakeY = 0;
+
+  let backdropDarkness = 0;
+  let spotlightAlpha = 0;
+  let floorParallaxPct = 0;
+  let lightningMode: BladeLightningCanvasProps['mode'] = 'PREP';
+  let lightningIntensity = 0;
+  let speedLinesAlpha = 0;
+  let afterimageCount = 0;
+
+  let cardsVisible = false;
+  let cardsAppear = 0;
+  const cardPassProgress: [number, number, number] = [0, 0, 0];
+
+  let enemyHit = false;
+  let enemyPushPx = 0;
+  let enemyDefeated = false;
+  let spadeEmblemVisible = false;
+  let spadeEmblemProgress = 0;
+  let impactFlashAlpha = 0;
+  let landingShockwaveProgress = 0;
+
+  let activeCardScanIdx = -1;
+  let cardScanLocalP = 0;
+  let activationProgress = 0;
+  let cutinBannerProgress = 0;
+
+  if (t < T_S1_END) {
+    // SCENE 01 (0.00–0.80s): BATTLE PREPARATION
+    scene = 'PREP';
+    const p = clamp01(t / T_S1_END);
+    pose = p < 0.72 ? 'ready' : 'card_draw';
+    heroX = BLADE_START_X;
+    heroBottom = GROUND_BOTTOM;
+    heroScale = 1.0;
+
+    camFocusX = lerp(50, 32, easeInOutCubic(p));
+    camFocusY = lerp(52, 58, easeInOutCubic(p));
+    camZoom = lerp(1.0, 1.18, easeInOutCubic(p));
+    camTiltDeg = 0;
+
+    backdropDarkness = lerp(0.05, 0.52, easeOutQuad(p));
+    spotlightAlpha = easeOutQuad(p) * 0.85;
+    lightningMode = 'PREP';
+    lightningIntensity = lerp(0.1, 0.55, p);
+  } else if (t < T_S2_END) {
+    // SCENE 02 (0.80–2.30s): TRIPLE ROUSE CARD SCAN (HD closeup_rouzer.png)
+    scene = 'ROUSE_SCAN';
+    pose = 'card_scan';
+    if (t < T_CARD_THUNDER) {
+      activeCardScanIdx = 0; // SPADE 5 — KICK LOCUST
+      cardScanLocalP = clamp01((t - T_CARD_KICK) / 0.5);
+    } else if (t < T_CARD_MACH) {
+      activeCardScanIdx = 1; // SPADE 6 — THUNDER DEER
+      cardScanLocalP = clamp01((t - T_CARD_THUNDER) / 0.5);
+    } else {
+      activeCardScanIdx = 2; // SPADE 9 — MACH JAGUAR
+      cardScanLocalP = clamp01((t - T_CARD_MACH) / 0.5);
+    }
+    backdropDarkness = 0.65;
+  } else if (t < T_S3_END) {
+    // SCENE 03 (2.30–3.00s): LIGHTNING SONIC ACTIVATION (HD closeup_helmet.png + Brief Cut-in)
+    scene = 'ACTIVATION';
+    activationProgress = clamp01((t - T_S2_END) / (T_S3_END - T_S2_END));
+    cutinBannerProgress = activationProgress;
+    backdropDarkness = 0.72;
+  } else if (t < T_S4_END) {
+    // SCENE 04 (3.00–4.00s): TRIPLE CARD MANIFESTATION
+    scene = 'MANIFEST';
+    const p = clamp01((t - T_S3_END) / (T_S4_END - T_S3_END));
+    pose = p < 0.42 ? 'triple_cards' : p < 0.72 ? 'charge_a' : 'charge_b';
+    heroX = BLADE_START_X;
+    heroBottom = GROUND_BOTTOM;
+    heroScale = 1.02;
+
+    // Three-quarter perspective framing showing Blade AND all 3 spatial cards!
+    camFocusX = lerp(38, 46, easeOutCubic(p));
+    camFocusY = lerp(58, 53, easeOutCubic(p));
+    camZoom = lerp(1.16, 1.04, easeOutCubic(p));
+    camTiltDeg = lerp(-1.8, -0.8, p);
+
+    backdropDarkness = 0.48;
+    spotlightAlpha = 0.55;
+    lightningMode = 'CHARGE';
+    lightningIntensity = lerp(0.45, 0.9, p);
+    cardsVisible = true;
+    cardsAppear = easeOutCubic(Math.min(1, p * 1.45));
+  } else if (t < T_S5_END) {
+    // SCENE 05 (4.00–5.00s): MACH ACCELERATION
+    scene = 'MACH_DASH';
+    const p = clamp01((t - T_S4_END) / (T_S5_END - T_S4_END));
+    if (p < 0.28) {
+      pose = 'crouch';
+      heroX = BLADE_START_X;
+      heroBottom = GROUND_BOTTOM;
+      heroScale = 1.04;
+      lightningMode = 'CHARGE';
+      lightningIntensity = 0.95;
+      speedLinesAlpha = 0.18;
+    } else {
+      pose = 'dash';
+      const dp = clamp01((p - 0.28) / 0.72);
+      heroX = lerp(BLADE_START_X, 37, easeInQuad(dp));
+      heroBottom = GROUND_BOTTOM + Math.sin(dp * Math.PI) * 1.5;
+      heroScale = 1.04;
+      lightningMode = 'DASH';
+      lightningIntensity = 0.95;
+      speedLinesAlpha = lerp(0.25, 0.85, dp);
+      afterimageCount = 3;
+    }
+
+    camFocusX = lerp(34, 46, easeInOutCubic(p));
+    camFocusY = 56;
+    camZoom = lerp(1.12, 1.2, easeOutQuad(p));
+    camTiltDeg = lerp(-0.8, 1.4, p);
+    backdropDarkness = 0.52;
+    cardsVisible = true;
+    cardsAppear = 1;
+    floorParallaxPct = easeInQuad(p) * 18;
+  } else if (t < T_S6_END) {
+    // SCENE 06 (5.00–6.30s): AERIAL CARD PASS (Slow-Mo Curve Through 3 Rouse Cards!)
+    scene = 'AERIAL_PASS';
+    const p = clamp01((t - T_S5_END) / (T_S6_END - T_S5_END));
+
+    // Sequential card pass reactions
+    cardPassProgress[0] = clamp01((t - T_PASS_KICK) / 0.55);
+    cardPassProgress[1] = clamp01((t - T_PASS_THUNDER) / 0.55);
+    cardPassProgress[2] = clamp01((t - T_PASS_MACH) / 0.55);
+
+    // Smooth curved ascent passing through ♠5 (43,29) -> ♠6 (55,39) -> ♠9 (66,47)
+    if (p < 0.24) {
+      pose = 'jump';
+    } else if (p < 0.52) {
+      pose = 'air_tuck';
+    } else if (p < 0.76) {
+      pose = 'air_prep';
+    } else {
+      // Smooth transition into dedicated HD flying Rider Kick illustration!
+      pose = 'kick_start';
+      useCloseupKick = true;
+    }
+
+    // Subtle slow-motion feel near middle Thunder/Mach cards
+    const arcT = easeInOutCubic(p);
+    heroX = lerp(37, 65, arcT);
+    heroBottom = lerp(GROUND_BOTTOM + 2, 48, easeOutQuad(Math.min(1, p * 1.15)));
+    heroScale = lerp(1.04, 1.15, p);
+
+    // Dramatic low-angle ascent tracking!
+    camFocusX = lerp(46, 59, easeOutQuad(p));
+    camFocusY = lerp(56, 44, easeOutCubic(p));
+    camZoom = lerp(1.18, 1.24, p);
+    camTiltDeg = lerp(-2.2, 2.0, easeInOutCubic(p));
+
+    backdropDarkness = 0.56;
+    floorParallaxPct = lerp(18, 30, easeOutQuad(p));
+    lightningMode = p > 0.7 ? 'KICK' : 'AERIAL';
+    lightningIntensity = lerp(0.65, 1.0, p);
+    speedLinesAlpha = p > 0.7 ? 0.85 : 0.45;
+    afterimageCount = p > 0.72 ? 3 : 2;
+    cardsVisible = true;
+    cardsAppear = 1;
+  } else if (t < T_S7_END) {
+    // SCENE 07 (6.30–7.00s): LIGHTNING SONIC IMPACT (Freeze + Spade Lightning Emblem!)
+    scene = 'IMPACT';
+    const isBeforeImpact = t < T_IMPACT_AT;
+    const isFreeze = t >= T_IMPACT_AT && t < T_FREEZE_END;
+
+    if (isBeforeImpact) {
+      const p = clamp01((t - T_S6_END) / (T_IMPACT_AT - T_S6_END));
+      pose = 'kick_mid';
+      useCloseupKick = true;
+      heroX = lerp(65, ENEMY_WORLD_X - 9, easeInCubic(p));
+      heroBottom = lerp(48, 22, easeInCubic(p));
+      heroScale = lerp(1.15, 1.2, p);
+
+      camFocusX = lerp(59, ENEMY_WORLD_X - 6, easeOutQuad(p));
+      camFocusY = lerp(44, 62, easeOutQuad(p));
+      camZoom = lerp(1.24, 1.38, easeInQuad(p));
+      camTiltDeg = lerp(2.0, 3.2, p);
+
+      backdropDarkness = 0.6;
+      floorParallaxPct = lerp(30, 0, easeInQuad(p));
+      lightningMode = 'KICK';
+      lightningIntensity = 1.0;
+      speedLinesAlpha = 0.92;
+      afterimageCount = 3;
+      cardsVisible = true;
+      cardsAppear = 1;
+      cardPassProgress[0] = 1;
+      cardPassProgress[1] = 1;
+      cardPassProgress[2] = 1;
+    } else {
+      // Exact 130ms cinematic impact freeze -> crisp follow-through!
+      const ip = clamp01((t - T_IMPACT_AT) / (T_S7_END - T_IMPACT_AT));
+      pose = isFreeze ? 'kick_impact' : 'kick_impact';
+      useCloseupKick = isFreeze;
+      heroX = isFreeze ? ENEMY_WORLD_X - 8 : lerp(ENEMY_WORLD_X - 8, ENEMY_WORLD_X - 4, ip);
+      heroBottom = isFreeze ? 21 : lerp(21, 20, ip);
+      heroScale = isFreeze ? 1.24 : 1.18;
+
+      camFocusX = ENEMY_WORLD_X - 4;
+      camFocusY = 63;
+      camZoom = isFreeze ? 1.46 : lerp(1.46, 1.3, easeOutQuad(ip));
+      camTiltDeg = isFreeze ? 2.6 : lerp(2.6, 0.8, ip);
+
+      const shakeMag = isFreeze ? 9.5 : Math.max(0, (1 - ip) * 6.5);
+      shakeX = Math.sin(t * 210) * shakeMag;
+      shakeY = Math.cos(t * 190) * shakeMag * 0.65;
+
+      backdropDarkness = 0.62;
+      lightningMode = 'IMPACT_BG';
+      lightningIntensity = 1.0;
+      speedLinesAlpha = Math.max(0, (1 - ip) * 0.7);
+      enemyHit = true;
+      enemyPushPx = lerp(6, 22, easeOutCubic(ip));
+      spadeEmblemVisible = true;
+      spadeEmblemProgress = ip * 0.78;
+      impactFlashAlpha = ip < 0.24 ? lerp(0.92, 0.18, ip / 0.24) : 0;
+    }
+  } else {
+    // SCENE 08 (7.00–8.50s): HERO LANDING -> FINAL STANDING POSE -> CAMERA RESET
+    scene = 'LANDING';
+    const p = clamp01((t - T_S7_END) / (T_TOTAL - T_S7_END));
+    const standing = t >= T_STAND_AT;
+
+    if (!standing) {
+      const lp = clamp01((t - T_S7_END) / (T_STAND_AT - T_S7_END));
+      pose = 'landing';
+      heroX = lerp(ENEMY_WORLD_X - 18, BLADE_LAND_X, easeOutCubic(Math.min(1, lp * 1.35)));
+      heroBottom = GROUND_BOTTOM;
+      heroScale = 1.08;
+      landingShockwaveProgress = clamp01(lp * 1.4);
+      lightningMode = 'LAND_FADE';
+      lightningIntensity = lerp(0.85, 0.35, lp);
+      spadeEmblemVisible = lp < 0.38;
+      spadeEmblemProgress = 0.78 + lp * 0.55;
+      enemyHit = lp < 0.25;
+      enemyPushPx = 22;
+      enemyDefeated = allowEnemyDefeat && lp > 0.22;
+
+      camFocusX = lerp(ENEMY_WORLD_X - 12, 34, easeOutCubic(lp));
+      camFocusY = lerp(63, 61, lp);
+      camZoom = lerp(1.3, 1.18, easeOutCubic(lp));
+      camTiltDeg = lerp(-1.8, -0.6, lp);
+      backdropDarkness = lerp(0.54, 0.28, lp);
+    } else {
+      const sp = clamp01((t - T_STAND_AT) / (T_TOTAL - T_STAND_AT));
+      pose = 'finish';
+      heroX = lerp(BLADE_LAND_X, BLADE_FINISH_X, easeOutCubic(Math.min(1, sp * 1.4)));
+      heroBottom = GROUND_BOTTOM;
+      heroScale = lerp(1.06, 1.02, sp);
+      lightningMode = 'LAND_FADE';
+      lightningIntensity = Math.max(0, 0.35 * (1 - sp * 1.5));
+      enemyDefeated = allowEnemyDefeat;
+      enemyPushPx = 22;
+
+      // Smoothly restore original neutral battlefield camera!
+      camFocusX = lerp(34, 50, easeInOutCubic(sp));
+      camFocusY = lerp(61, 52, easeInOutCubic(sp));
+      camZoom = lerp(1.18, 1.0, easeInOutCubic(sp));
+      camTiltDeg = lerp(-0.6, 0, easeInOutCubic(sp));
+      backdropDarkness = lerp(0.28, 0.0, easeInOutCubic(sp));
+    }
+  }
+
+  return {
+    tSec: t,
+    scene,
+    pose,
+    useCloseupKick,
+    heroX,
+    heroBottom,
+    heroScale,
+    heroOpacity,
+    camFocusX,
+    camFocusY,
+    camZoom,
+    camTiltDeg,
+    shakeX,
+    shakeY,
+    backdropDarkness,
+    spotlightAlpha,
+    floorParallaxPct,
+    lightningMode,
+    lightningIntensity,
+    speedLinesAlpha,
+    afterimageCount,
+    cardsVisible,
+    cardsAppear,
+    cardPassProgress,
+    enemyHit,
+    enemyPushPx,
+    enemyDefeated,
+    spadeEmblemVisible,
+    spadeEmblemProgress,
+    impactFlashAlpha,
+    landingShockwaveProgress,
+    activeCardScanIdx,
+    cardScanLocalP,
+    activationProgress,
+    cutinBannerProgress,
+  };
+}
 
 export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
   character,
@@ -501,16 +883,17 @@ export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
   skillName,
   speedMultiplier = 1,
   targetEnemies,
+  showExplosionInCutscene = true,
   allowAudio = true,
   onComplete,
 }) => {
-  const [phase, setPhase] = useState<CutscenePhase>('CHARGE');
-  const [stage, setStage] = useState<BladeFinisherPose>('COMBO_ROUSE');
-  const [cardIndex, setCardIndex] = useState(0); // Independent Layer 3 card-scan index (0->1->2)
-  const [fxTick, setFxTick] = useState(0); // Independent 15 FPS FX layer clock
-  const [hitFlash, setHitFlash] = useState(false);
-  const [hitStop, setHitStop] = useState(false);
-  const [shaking, setShaking] = useState(false);
+  const isFinal = formMode === 'FINAL';
+  const scale = speedMultiplier >= 2 ? 0.65 : 1;
+
+  const [assetsReady, setAssetsReady] = useState(isFinal);
+  const [frame, setFrame] = useState<BladeFrameState>(() =>
+    computeBladeFrame(0, showExplosionInCutscene)
+  );
   const [audioMuted, setAudioMuted] = useState(
     () => !allowAudio || soundFx.getEffectiveVolume('ultimate') <= 0.001
   );
@@ -518,13 +901,9 @@ export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
   const audioMutedRef = useRef(audioMuted);
   audioMutedRef.current = audioMuted;
   const completedRef = useRef(false);
+  const impactTriggeredRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
-
-  const isFinal = formMode === 'FINAL';
-  const scale = speedMultiplier >= 2 ? 0.62 : 1;
-  const accentPrimary = isFinal ? '#FACC15' : '#38BDF8';
-  const accentSecondary = isFinal ? '#38BDF8' : '#E0F2FE';
 
   const resolvedTargets: UltimateTargetEnemy[] = useMemo(
     () =>
@@ -534,278 +913,187 @@ export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
     [targetEnemies]
   );
 
-  const slashTitle = useMemo(() => {
-    const raw = isFinal
-      ? (skillName || 'ROYAL STRAIGHT FLUSH').trim().toUpperCase()
-      : 'LIGHTNING SONIC!';
-    const withBang = raw.endsWith('!') ? raw : `${raw}!`;
-    const words = withBang.split(/\s+/);
-    if (words.length >= 2) {
-      return {
-        top: words.slice(0, -1).join(' '),
-        main: words[words.length - 1],
-      };
-    }
-    return { top: 'LIGHTNING', main: withBang };
-  }, [isFinal, skillName]);
-
   const finishOnce = () => {
     if (completedRef.current) return;
     completedRef.current = true;
+    cancelSpeech();
     onCompleteRef.current();
   };
 
-  // Pre-warm all 9 Blade pose canvases
+  // Preload all 20 HD finisher & close-up PNG assets before starting timeline
   useEffect(() => {
-    if (!isFinal) {
-      STAGE_TIMELINE.forEach(({ stage: pose }) => {
-        getBladePoseCanvas(pose);
-      });
+    if (isFinal) {
+      setAssetsReady(true);
+      return;
     }
+    let active = true;
+    const safetyTimer = window.setTimeout(() => {
+      if (active) setAssetsReady(true);
+    }, 1500);
+    preloadBladeFinisherAssets().then(() => {
+      if (!active) return;
+      window.clearTimeout(safetyTimer);
+      setAssetsReady(true);
+    });
+    return () => {
+      active = false;
+      window.clearTimeout(safetyTimer);
+    };
   }, [isFinal]);
 
-  // Independent 15 FPS Effects Layer clock (66ms interval)
+  // Continuous 60 FPS time-based animation timeline
   useEffect(() => {
-    if (phase !== 'ACTION') return;
-    const id = window.setInterval(() => {
-      setFxTick((t) => (t + 1) % 1000);
-    }, 66);
-    return () => window.clearInterval(id);
-  }, [phase]);
-
-  // Main 9-stage Lightning Sonic timeline (7.0s total)
-  useEffect(() => {
+    if (!assetsReady) return;
     completedRef.current = false;
-    setPhase('CHARGE');
-    setStage('COMBO_ROUSE');
-    setCardIndex(0);
-    setHitFlash(false);
-    setHitStop(false);
-    setShaking(false);
+    impactTriggeredRef.current = false;
 
-    const timers: number[] = [];
+    const audioEnabled = () =>
+      allowAudio &&
+      !audioMutedRef.current &&
+      soundFx.getEffectiveVolume('ultimate') > 0.001;
+
     const playCue = (fn: () => void) => {
-      if (
-        allowAudio &&
-        !audioMutedRef.current &&
-        soundFx.getEffectiveVolume('ultimate') > 0.001
-      ) {
-        fn();
+      if (audioEnabled()) fn();
+    };
+
+    const fired = {
+      prep: false,
+      kickCard: false,
+      thunderCard: false,
+      machCard: false,
+      activation: false,
+      manifest: false,
+      machDash: false,
+      passKick: false,
+      passThunder: false,
+      passMach: false,
+      impact: false,
+      landing: false,
+    };
+
+    const realDurationMs = BLADE_ULTIMATE_DURATION_MS * scale;
+    const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let rafId = 0;
+
+    const tick = () => {
+      if (completedRef.current) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsedMs = now - startMs;
+      const tSec = Math.min(T_TOTAL, (elapsedMs / realDurationMs) * T_TOTAL);
+
+      // Synchronized audio & Rouse Card voice announcements
+      if (!fired.prep && tSec >= 0) {
+        fired.prep = true;
+        playCue(() => soundFx.buff('ultimate'));
       }
+      if (!fired.kickCard && tSec >= T_CARD_KICK) {
+        fired.kickCard = true;
+        playCue(() => soundFx.tap());
+        speakCue('Kick!', audioEnabled(), 1.25);
+      }
+      if (!fired.thunderCard && tSec >= T_CARD_THUNDER) {
+        fired.thunderCard = true;
+        playCue(() => soundFx.skill());
+        speakCue('Thunder!', audioEnabled(), 1.22);
+      }
+      if (!fired.machCard && tSec >= T_CARD_MACH) {
+        fired.machCard = true;
+        playCue(() => soundFx.skill());
+        speakCue('Mach!', audioEnabled(), 1.32);
+      }
+      if (!fired.activation && tSec >= T_S2_END) {
+        fired.activation = true;
+        playCue(() => soundFx.cutsceneCue('sparkle'));
+        speakCue('Lightning Sonic!', audioEnabled(), 1.08);
+      }
+      if (!fired.manifest && tSec >= T_S3_END) {
+        fired.manifest = true;
+        playCue(() => soundFx.buff('ultimate'));
+      }
+      if (!fired.machDash && tSec >= T_S4_END + 0.28) {
+        fired.machDash = true;
+        playCue(() => soundFx.skill());
+      }
+      if (!fired.passKick && tSec >= T_PASS_KICK) {
+        fired.passKick = true;
+        playCue(() => soundFx.tap());
+      }
+      if (!fired.passThunder && tSec >= T_PASS_THUNDER) {
+        fired.passThunder = true;
+        playCue(() => soundFx.hit());
+      }
+      if (!fired.passMach && tSec >= T_PASS_MACH) {
+        fired.passMach = true;
+        playCue(() => soundFx.ultimate());
+      }
+      if (!fired.impact && tSec >= T_IMPACT_AT) {
+        fired.impact = true;
+        // Single impact damage trigger guard
+        if (!impactTriggeredRef.current) {
+          impactTriggeredRef.current = true;
+          playCue(() => soundFx.explosion());
+        }
+      }
+      if (!fired.landing && tSec >= T_S7_END) {
+        fired.landing = true;
+        playCue(() => soundFx.tap());
+      }
+
+      setFrame(computeBladeFrame(tSec, showExplosionInCutscene));
+
+      if (tSec >= T_TOTAL) {
+        finishOnce();
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
     };
-    const schedule = (ms: number, fn: () => void) => {
-      timers.push(window.setTimeout(fn, Math.round(ms * scale)));
-    };
 
-    // Phase 1: CHARGE
-    playCue(() => soundFx.buff('ultimate'));
-
-    // Phase 2: CUTIN
-    schedule(PHASE_CUTIN_MS, () => {
-      setPhase('CUTIN');
-      playCue(() => soundFx.cutsceneCue('sparkle'));
-    });
-
-    // Phase 3: ACTION (9-stage Lightning Sonic)
-    schedule(PHASE_ACTION_MS, () => {
-      setPhase('ACTION');
-      setStage('COMBO_ROUSE');
-      setCardIndex(0);
-      playCue(() => soundFx.tap());
-    });
-
-    // Sequential Rouze Card scans strictly inside Stage 01 before the attack begins
-    schedule(PHASE_ACTION_MS + 360, () => {
-      setCardIndex(1); // Thunder Deer (Spade 6)
-      playCue(() => soundFx.tap());
-    });
-    schedule(PHASE_ACTION_MS + 720, () => {
-      setCardIndex(2); // Mach Jaguar (Spade 9)
-      playCue(() => soundFx.skill());
-    });
-
-    // Stage 02: THUNDER CHARGE
-    schedule(PHASE_ACTION_MS + 1150, () => {
-      setStage('CHARGE');
-      playCue(() => soundFx.buff('ultimate'));
-    });
-
-    // Stage 03: MACH ACCELERATION
-    schedule(PHASE_ACTION_MS + 1760, () => {
-      setStage('MACH_DASH');
-      playCue(() => soundFx.skill());
-    });
-
-    // Stage 04: JUMP LAUNCH
-    schedule(PHASE_ACTION_MS + 2300, () => {
-      setStage('JUMP');
-      setShaking(true);
-      playCue(() => soundFx.hit());
-      schedule(120, () => setShaking(false));
-    });
-
-    // Stage 05: LIGHTNING SONIC PREPARATION
-    schedule(PHASE_ACTION_MS + 2800, () => {
-      setStage('KICK_PREP');
-      playCue(() => soundFx.tap());
-    });
-
-    // Stage 06: LIGHTNING SONIC (flying kick)
-    schedule(PHASE_ACTION_MS + 3300, () => {
-      setStage('LIGHTNING_KICK');
-      playCue(() => soundFx.ultimate());
-    });
-
-    // Stage 07: LIGHTNING IMPACT (radial electric waves + hit-stop — NO giant Spade logo!)
-    schedule(PHASE_ACTION_MS + 3820, () => {
-      setStage('IMPACT');
-      setHitStop(true);
-      setHitFlash(true);
-      setShaking(true);
-      playCue(() => soundFx.explosion());
-      timers.push(window.setTimeout(() => setHitFlash(false), 115));
-      timers.push(window.setTimeout(() => setHitStop(false), 165));
-      timers.push(window.setTimeout(() => setShaking(false), 300));
-    });
-
-    // Stage 08: LANDING
-    schedule(PHASE_ACTION_MS + 4460, () => {
-      setStage('LANDING');
-      setShaking(true);
-      playCue(() => soundFx.tap());
-      timers.push(window.setTimeout(() => setShaking(false), 120));
-    });
-
-    // Stage 09: FINISH POSE
-    schedule(PHASE_ACTION_MS + 4880, () => {
-      setStage('FINISH_POSE');
-    });
-
-    schedule(BLADE_ULTIMATE_DURATION_MS, () => {
-      finishOnce();
-    });
-
+    tick();
     return () => {
-      timers.forEach((t) => window.clearTimeout(t));
+      if (rafId) window.cancelAnimationFrame(rafId);
+      cancelSpeech();
     };
-  }, [allowAudio, scale]);
+  }, [assetsReady, allowAudio, scale, showExplosionInCutscene]);
 
-  const heroPos = getHeroTransform(stage);
-  const stageIdx = STAGE_TIMELINE.findIndex((s) => s.stage === stage);
-  const enemyStruck = stage === 'IMPACT';
-  const enemyDefeated = stage === 'LANDING' || stage === 'FINISH_POSE';
+  const sceneIdx = SCENE_META.findIndex((s) => s.id === frame.scene);
+  const worldCameraTransform = `translate(${frame.shakeX}px, ${frame.shakeY}px) scale(${frame.camZoom}) rotate(${frame.camTiltDeg}deg) translate(${50 - frame.camFocusX}%, ${50 - frame.camFocusY}%)`;
 
-  const transitionDurationMs = hitStop
-    ? 40
-    : stage === 'MACH_DASH'
-      ? Math.round(280 * scale)
-      : stage === 'JUMP'
-        ? Math.round(270 * scale)
-        : stage === 'LIGHTNING_KICK'
-          ? Math.round(320 * scale)
-          : stage === 'IMPACT'
-            ? Math.round(80 * scale)
-            : stage === 'LANDING'
-              ? Math.round(240 * scale)
-              : 180;
+  const displayTitle = isFinal
+    ? (skillName || 'ROYAL STRAIGHT FLUSH').trim().toUpperCase()
+    : 'LIGHTNING SONIC!';
 
-  // Map King Form fallback cleanly to existing PixelSprite anims
-  const finalFormAnim =
-    stage === 'COMBO_ROUSE' || stage === 'CHARGE' || stage === 'KICK_PREP'
-      ? 'SKILL'
-      : stage === 'MACH_DASH'
-        ? 'DASH'
-        : stage === 'JUMP' || stage === 'LIGHTNING_KICK' || stage === 'IMPACT'
-          ? 'FINISHER'
-          : stage === 'LANDING'
-            ? 'IDLE'
-            : 'VICTORY';
+  const currentHeroSrc = frame.useCloseupKick
+    ? BLADE_CLOSEUP_ASSETS.kick
+    : BLADE_FINISHER_ASSETS[frame.pose];
+
+  const activeScanCard =
+    frame.activeCardScanIdx >= 0 ? ROUSE_CARDS[frame.activeCardScanIdx] : null;
+
+  // Brief diagonal cut-in enter -> hold -> exit curve strictly inside Scene 03!
+  const cutinX =
+    frame.cutinBannerProgress < 0.2
+      ? lerp(-120, 0, easeOutCubic(frame.cutinBannerProgress / 0.2))
+      : frame.cutinBannerProgress > 0.78
+        ? lerp(0, 130, easeInCubic((frame.cutinBannerProgress - 0.78) / 0.22))
+        : 0;
 
   return (
     <div
       role="dialog"
       aria-label={`${character.title} Lightning Sonic Ultimate`}
-      className={`fixed inset-0 z-[80] flex flex-col justify-between overflow-hidden bg-[#050A18] select-none ${
-        shaking ? 'animate-arena-shake' : ''
-      }`}
+      className="fixed inset-0 z-[80] flex flex-col justify-between overflow-hidden bg-[#040917] select-none"
     >
-      {/* Deep Navy BOARD Arena Backdrop with Electric Blue-Cyan Glow */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse at 52% 58%, rgba(14,116,144,0.34) 0%, rgba(15,23,42,0.72) 44%, rgba(5,10,24,0.99) 84%)',
-        }}
-      />
-
-      {/* Crisp Pixel Grid Lines */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-25"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(0deg, rgba(56,189,248,0.09) 0px, rgba(56,189,248,0.09) 2px, transparent 2px, transparent 6px)',
-        }}
-      />
-
-      {/* Subtle Spade Emblem Watermark (never an explosion!) */}
-      {phase !== 'CUTIN' && (
-        <img
-          src={BLADE_CREST_EMBLEM}
-          alt=""
-          aria-hidden="true"
-          className={`pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[clamp(140px,28vw,290px)] h-auto pixelated transition-opacity duration-300 ${
-            phase === 'CHARGE' || stage === 'COMBO_ROUSE'
-              ? 'opacity-18'
-              : 'opacity-8'
-          }`}
-        />
-      )}
-
-      {/* Ground Plane */}
-      {phase !== 'CUTIN' && (
-        <div
-          className="absolute left-0 right-0 bottom-0 h-[21%] pointer-events-none border-t-2 border-sky-400/75"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(12,26,52,0.96) 0%, rgba(5,10,24,0.99) 100%)',
-          }}
-        >
-          <div
-            className="absolute inset-0 opacity-28"
-            style={{
-              backgroundImage:
-                'linear-gradient(90deg, rgba(56,189,248,0.28) 1px, transparent 1px), linear-gradient(0deg, rgba(255,255,255,0.12) 1px, transparent 1px)',
-              backgroundSize: '34px 20px',
-            }}
-          />
-        </div>
-      )}
-
-      {/* Rising Electric Sparks */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {THUNDER_SPARKS.map((p) => (
-          <span
-            key={p.id}
-            className="absolute bottom-[18%] animate-ult-particle"
-            style={{
-              left: `${p.leftPct}%`,
-              width: `${p.sizePx}px`,
-              height: `${p.sizePx}px`,
-              backgroundColor: p.color,
-              animationDelay: `${p.delayMs}ms`,
-            }}
-          />
-        ))}
-      </div>
-
       {/* Top Audio & SKIP Controls */}
-      <div className="absolute top-2.5 right-3 z-50 flex items-center gap-2">
+      <div className="absolute top-2 right-3 z-50 flex items-center gap-2">
         {allowAudio && (
           <button
             type="button"
             onClick={() => {
               soundFx.unlockAudio();
-              setAudioMuted((prev) => !prev);
+              setAudioMuted((prev) => {
+                if (!prev) cancelSpeech();
+                return !prev;
+              });
             }}
             aria-label={audioMuted ? 'เปิดเสียงท่าไม้ตาย' : 'ปิดเสียงท่าไม้ตาย'}
             className="inline-flex items-center justify-center p-1.5 bg-[#071124]/90 hover:bg-[#112447] border border-sky-400/80 text-sky-200 cursor-pointer transition-colors"
@@ -823,530 +1111,592 @@ export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
         </button>
       </div>
 
-      {/* =================================================================
-          PHASE 1: CHARGE (BOARD // Blay Buckle Activation)
-         ================================================================= */}
-      {phase === 'CHARGE' && (
-        <>
-          <div className="relative z-20 mx-3 sm:mx-8 mt-2.5 sm:mt-4 border border-sky-400/80 bg-[#0A1630]/90 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
-            <span className="text-sky-300">
-              {isFinal ? 'ROYAL KING FORM' : 'BOARD // ACE FORM'}
-            </span>
-            <span className="text-white hidden sm:inline">
-              {isFinal ? 'BLADE KING FORM' : 'BLAY ROUZER · ROUZE COMBO'}
-            </span>
-            <span className="text-yellow-300 pr-24">♠5 · ♠6 · ♠9</span>
-          </div>
-
-          <div className="relative z-20 flex-1 min-h-0 flex items-center justify-center">
-            <div className="relative flex items-center justify-center w-56 h-56 sm:w-72 sm:h-72 landscape-cutscene-ring-wrap">
-              <div
-                className="absolute w-56 h-56 sm:w-72 sm:h-72 rounded-full border-2 animate-ult-ring pointer-events-none landscape-cutscene-ring"
-                style={{
-                  borderColor: accentPrimary,
-                  boxShadow: '0 0 22px rgba(56,189,248,0.6)',
-                }}
-              />
-              <div
-                className="absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full border-2 border-dashed animate-ult-ring pointer-events-none landscape-cutscene-ring-inner"
-                style={{
-                  borderColor: accentSecondary,
-                  animationDirection: 'reverse',
-                  animationDuration: '0.9s',
-                }}
-              />
-              <div className="relative z-10 landscape-cutscene-sprite">
-                <PixelSprite
-                  character={character}
-                  mode="BATTLE"
-                  anim="SKILL"
-                  size={168}
-                  formMode={formMode}
-                  customImageUrl={customImageUrl}
-                />
-              </div>
-            </div>
-
-            <div className="absolute bottom-2 sm:bottom-4 left-4 sm:left-10 z-30">
-              <div
-                className="text-base sm:text-2xl font-bold tracking-wide drop-shadow-[0_2px_0_#000]"
-                style={{ fontFamily: 'var(--font-display)', color: '#FDE047' }}
-              >
-                {`PLAYER 05 // ${character.name.toUpperCase()}`}
-              </div>
-              <div className="text-[11px] sm:text-sm font-mono font-bold text-sky-300 tracking-wider flex items-center gap-1.5">
-                {isFinal && <Shield className="w-3.5 h-3.5 text-yellow-300" />}
-                <span>
-                  {isFinal
-                    ? 'ROYAL STRAIGHT FLUSH - READY!'
-                    : 'KICK · THUNDER · MACH - ROUZE!'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-20 mx-3 sm:mx-8 mb-2.5 sm:mb-4 border border-sky-400/80 bg-[#0A1630]/90 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
-            <span className="text-sky-300">{character.name.toUpperCase()}</span>
-            <span className="text-white hidden sm:inline">BLAY BUCKLE : TURN UP</span>
-            <span className="text-yellow-300">SPADE ACE</span>
-          </div>
-        </>
-      )}
-
-      {/* =================================================================
-          PHASE 2: CUTIN (Diagonal Tokusatsu Split)
-         ================================================================= */}
-      {phase === 'CUTIN' && (
-        <div className="relative z-20 flex-1 min-h-0 flex flex-col justify-between bg-[#050A18]">
-          <div className="h-11 sm:h-16 bg-black border-b border-sky-400/70 flex items-center justify-center landscape-cutscene-bar">
-            <span
-              className="text-sm sm:text-2xl font-bold tracking-[0.2em] text-yellow-300 inline-flex items-center gap-2"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" />
-              <span>{isFinal ? 'KING FORM!!' : 'LIGHTNING SONIC · ♠!!'}</span>
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-300" />
-            </span>
-          </div>
-
-          <div className="relative flex-1 min-h-0 overflow-hidden bg-[#050A18]">
-            {/* Upper-Left: Blade Helmet Crest & Red Compound Eyes */}
-            <div
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#0F274A] via-[#0B1730] to-[#050A18]"
-              style={{ clipPath: 'polygon(0 0, 100% 0, 100% 24%, 0 74%)' }}
-            >
-              <div
-                className="absolute inset-0 pointer-events-none opacity-60"
-                style={{
-                  background:
-                    'radial-gradient(circle at 26% 32%, rgba(56,189,248,0.42) 0%, rgba(250,204,21,0.18) 45%, transparent 72%)',
-                }}
-              />
-              <div className="absolute left-[3%] sm:left-[7%] top-[2%] w-[56vw] sm:w-[430px] max-w-[460px] h-[64%] sm:h-[70%] animate-ult-portrait landscape-cutscene-face-panel">
-                <RiderCinemaPanelCanvas
-                  character={character}
-                  formMode={formMode}
-                  customImageUrl={customImageUrl}
-                  variant="FACE"
-                  accentPrimary={accentPrimary}
-                  accentSecondary={accentSecondary}
-                />
-              </div>
-            </div>
-
-            {/* Lower-Right: Blay Buckle & Charged Kicking Leg */}
-            <div
-              className="absolute inset-0 overflow-hidden bg-gradient-to-tl from-[#0369A1] via-[#0C2548] to-[#050A18]"
-              style={{ clipPath: 'polygon(0 74%, 100% 24%, 100% 100%, 0 100%)' }}
-            >
-              <div
-                className="absolute inset-0 pointer-events-none opacity-70"
-                style={{
-                  background:
-                    'radial-gradient(circle at 75% 70%, rgba(34,211,238,0.58) 0%, rgba(14,116,144,0.35) 45%, transparent 74%)',
-                }}
-              />
-              <div className="absolute right-[2%] sm:right-[5%] bottom-[2%] w-[72vw] sm:w-[540px] max-w-[560px] h-[62%] sm:h-[68%] landscape-cutscene-beltfoot-panel">
-                <RiderCinemaPanelCanvas
-                  character={character}
-                  formMode={formMode}
-                  customImageUrl={customImageUrl}
-                  variant="BELT_FOOT"
-                  accentPrimary={accentPrimary}
-                  accentSecondary={accentSecondary}
-                />
-              </div>
-            </div>
-
-            {/* Diagonal Electric Blue-Cyan-Gold Slash Ribbon */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[144%] z-30 pointer-events-none -rotate-[15deg]">
-              <div className="animate-ult-banner-slam w-full">
-                <div
-                  className="relative py-2 sm:py-3.5 border-y-4 border-white shadow-[0_0_28px_rgba(56,189,248,0.9)] overflow-hidden landscape-cutscene-banner-box"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, #050A18 0%, #0369A1 28%, #38BDF8 62%, #FACC15 100%)',
-                  }}
-                >
-                  <div className="relative flex flex-col items-center justify-center leading-none">
-                    <span
-                      className="text-xl sm:text-3xl md:text-4xl font-black italic tracking-wider text-white landscape-cutscene-slash-top -mb-1 sm:-mb-1.5"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        WebkitTextStroke: '1.5px #0B1933',
-                        textShadow: '3px 3px 0 #050A18',
-                      }}
-                    >
-                      {slashTitle.top}
-                    </span>
-                    <span
-                      className="text-2xl sm:text-4xl md:text-6xl font-black italic tracking-wide text-[#FEF08A] landscape-cutscene-slash-main"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        WebkitTextStroke: '2px #0B1933',
-                        textShadow: '4px 4px 0 #050A18',
-                      }}
-                    >
-                      {slashTitle.main}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="h-11 sm:h-16 bg-black border-t border-sky-400/70 flex items-center justify-center landscape-cutscene-bar">
-            <span
-              className="text-sm sm:text-2xl font-bold tracking-[0.2em] text-white"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              {isFinal ? 'KAMEN RIDER BLADE · KING FORM' : 'KAMEN RIDER BLADE · ACE FORM'}
-            </span>
-          </div>
+      {/* Slim Top Cinematic Letterbox Header */}
+      <div className="relative z-40 h-9 sm:h-11 px-3 sm:px-6 pr-24 sm:pr-28 bg-black/92 border-b border-sky-400/65 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src={BLADE_CREST_EMBLEM}
+            alt="Blade Crest"
+            className="w-5 h-5 object-contain shrink-0"
+          />
+          <span
+            className="text-[11px] sm:text-sm font-bold tracking-[0.14em] text-sky-300 truncate"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            {SCENE_META[sceneIdx]?.label || 'BLADE · LIGHTNING SONIC'}
+          </span>
         </div>
-      )}
+        <div className="hidden sm:flex items-center gap-1">
+          {SCENE_META.map((item, idx) => (
+            <span
+              key={item.id}
+              className={`h-1.5 w-3.5 transition-all ${
+                idx <= sceneIdx
+                  ? 'bg-gradient-to-r from-blue-500 via-cyan-300 to-yellow-300 shadow-[0_0_6px_rgba(56,189,248,0.75)]'
+                  : 'bg-white/15'
+              }`}
+            />
+          ))}
+        </div>
+      </div>
 
-      {/* =================================================================
-          PHASE 3: ACTION (9-Stage Lightning Sonic — 6 Independent Layers)
-         ================================================================= */}
-      {phase === 'ACTION' && (
-        <>
-          {/* Slim Arcade Header with 9-Stage Progress Bar */}
-          <div className="relative z-20 h-9 sm:h-12 px-3 sm:px-6 pr-24 sm:pr-28 bg-black/92 border-b border-sky-400/70 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <img
-                src={BLADE_CREST_EMBLEM}
-                alt="Blade Crest"
-                className="w-5 h-5 sm:w-6 sm:h-6 object-contain pixelated shrink-0"
-              />
-              <span
-                className="text-[11px] sm:text-sm font-bold tracking-[0.14em] text-sky-300 truncate"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                {STAGE_TIMELINE[stageIdx]?.label || 'BLADE · LIGHTNING SONIC'}
-              </span>
-            </div>
-            <div className="hidden sm:flex items-center gap-1">
-              {STAGE_TIMELINE.map((item, idx) => (
-                <span
-                  key={item.stage}
-                  className={`h-1.5 w-3 transition-colors ${
-                    idx <= stageIdx
-                      ? 'bg-gradient-to-r from-sky-500 via-cyan-300 to-yellow-300'
-                      : 'bg-white/15'
-                  }`}
-                />
-              ))}
-            </div>
+      {/* MAIN VIEWPORT STAGE */}
+      <div className="relative flex-1 min-h-0 overflow-hidden bg-[#040917]">
+        {/* Preload spinner fallback (usually instant once cached) */}
+        {!assetsReady && (
+          <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#040917] text-sky-300 font-mono text-xs tracking-widest">
+            LOADING ♠ BLAY ROUZER...
+          </div>
+        )}
+
+        {/* =================================================================
+            BATTLEFIELD WORLD LAYER (Scenes 01, 04, 05, 06, 07, 08)
+           ================================================================= */}
+        <div
+          className="absolute inset-0 will-change-transform"
+          style={{
+            transformOrigin: '50% 50%',
+            transform: worldCameraTransform,
+          }}
+        >
+          {/* Layer 1: Deep Navy Atmosphere & Electric Cyan Horizon */}
+          <div
+            className="absolute -inset-[65%] pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(ellipse at 52% 56%, rgba(14,116,144,0.42) 0%, rgba(15,28,58,0.85) 38%, rgba(4,9,23,1) 76%)',
+            }}
+          />
+
+          {/* Subtle Distant Spade Crest Watermark */}
+          <img
+            src={BLADE_CREST_EMBLEM}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-[43%] -translate-x-1/2 -translate-y-1/2 w-[clamp(180px,30vw,340px)] h-auto opacity-[0.09]"
+          />
+
+          {/* Parallax Perspective Ground Plane */}
+          <div
+            className="absolute -left-[85%] -right-[85%] -bottom-[62%] h-[78%] pointer-events-none border-t-2 border-sky-400/75"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(12,30,64,0.96) 0%, rgba(6,13,30,0.99) 34%, rgba(3,7,18,1) 100%)',
+              transform: `translateY(${frame.floorParallaxPct}%)`,
+            }}
+          >
+            <div
+              className="absolute inset-0 opacity-30"
+              style={{
+                backgroundImage:
+                  'linear-gradient(90deg, rgba(56,189,248,0.34) 1px, transparent 1px), linear-gradient(0deg, rgba(255,255,255,0.12) 1px, transparent 1px)',
+                backgroundSize: '42px 24px',
+              }}
+            />
           </div>
 
-          {/* MAIN SIDE-SCROLLING STAGE */}
-          <div className="relative z-20 flex-1 min-h-0 overflow-hidden">
-            {/* LAYER 5: Speed Trails (Horizontal electric blue-white lines during Mach Acceleration / Kick) */}
-            {(stage === 'MACH_DASH' || stage === 'JUMP' || stage === 'LIGHTNING_KICK') && (
-              <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
-                {MACH_SPEED_LINES.map((line) => (
+          {/* Ambient Darkness & Blue Spotlight on Blade (Scene 01 -> 08) */}
+          {frame.backdropDarkness > 0.01 && (
+            <div
+              className="pointer-events-none absolute -inset-[65%] bg-[#02050D] z-10"
+              style={{ opacity: frame.backdropDarkness }}
+            />
+          )}
+          {frame.spotlightAlpha > 0.01 && (
+            <div
+              className="pointer-events-none absolute z-10 -translate-x-1/2"
+              style={{
+                left: `${frame.heroX}%`,
+                top: '-25%',
+                width: '42%',
+                height: '130%',
+                background:
+                  'radial-gradient(ellipse at 50% 62%, rgba(56,189,248,0.32) 0%, rgba(14,116,144,0.14) 38%, transparent 72%)',
+                opacity: frame.spotlightAlpha,
+              }}
+            />
+          )}
+
+          {/* Layer 2: Ambient Electrical Particles */}
+          <div className="absolute inset-0 pointer-events-none z-10">
+            {AMBIENT_SPARKS.map((sp) => {
+              const drift = Math.sin(frame.tSec * 2.8 + sp.phase) * 8;
+              return (
+                <span
+                  key={sp.id}
+                  className="absolute rounded-full"
+                  style={{
+                    left: `${sp.leftPct}%`,
+                    bottom: `${sp.bottomPct}%`,
+                    width: sp.size,
+                    height: sp.size,
+                    backgroundColor: sp.color,
+                    boxShadow: `0 0 8px ${sp.color}`,
+                    transform: `translateY(${drift}px)`,
+                    opacity: 0.45 + 0.4 * Math.sin(frame.tSec * 6 + sp.phase),
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          {/* Layer 7: Directional Cyan/Gold Speed Lines (Scenes 05, 06, 07) */}
+          {frame.speedLinesAlpha > 0.02 && (
+            <div
+              className="pointer-events-none absolute inset-0 z-10 overflow-visible"
+              style={{ opacity: frame.speedLinesAlpha }}
+            >
+              {SPEED_STREAKS.map((line) => {
+                const slide = ((line.offset + frame.tSec * line.speed) % 1) * 140 - 30;
+                return (
                   <div
                     key={line.id}
                     className="absolute h-[2px] sm:h-[3px]"
                     style={{
                       top: `${line.topPct}%`,
-                      left: `${((line.id * 11 + fxTick * 5) % 36) - 14}%`,
+                      left: `${slide}%`,
                       width: `${line.widthPct}%`,
-                      background: `linear-gradient(90deg, transparent 0%, ${line.color} 65%, transparent 100%)`,
-                      opacity: line.id % 2 === 0 ? 0.88 : 0.55,
+                      background: `linear-gradient(90deg, transparent 0%, ${line.color} 68%, transparent 100%)`,
+                      opacity: line.opacity,
+                      transform:
+                        frame.scene === 'IMPACT' || frame.scene === 'AERIAL_PASS'
+                          ? 'rotate(16deg)'
+                          : 'rotate(0deg)',
                     }}
                   />
-                ))}
-              </div>
-            )}
-
-            {/* Target Enemy(ies) */}
-            <div
-              className="absolute z-20 flex items-end justify-center gap-2 sm:gap-4 transition-all duration-150"
-              style={{
-                right: enemyStruck ? '7%' : '11%',
-                bottom: '18%',
-                opacity: enemyDefeated ? 0 : 1,
-                transform: enemyStruck ? 'translateX(14px)' : 'translateX(0)',
-              }}
-            >
-              {resolvedTargets.map((target, idx) => {
-                const isPrimary = idx === 0;
-                const monsterSize = isPrimary
-                  ? target.enemyDef?.isBoss
-                    ? 162
-                    : 138
-                  : 104;
-                return (
-                  <div
-                    key={`${target.name}-${idx}`}
-                    className={`relative flex flex-col items-center ${
-                      !isPrimary ? 'hidden sm:flex opacity-90' : ''
-                    }`}
-                  >
-                    <div
-                      className={`relative landscape-cutscene-monster ${
-                        enemyStruck ? 'animate-ult-monster-hit' : ''
-                      }`}
-                    >
-                      {target.isRivalRider && target.charDef ? (
-                        <PixelSprite
-                          character={target.charDef}
-                          mode="BATTLE"
-                          anim={enemyStruck ? 'DAMAGE' : 'IDLE'}
-                          size={monsterSize}
-                          formMode={target.formMode || 'BASE'}
-                          flipX
-                        />
-                      ) : (
-                        <PixelSprite
-                          enemy={target.enemyDef}
-                          anim={enemyStruck ? 'DAMAGE' : 'IDLE'}
-                          size={monsterSize}
-                        />
-                      )}
-                    </div>
-                    <div className="mt-1 px-2 py-0.5 bg-black/85 border border-sky-400/65 text-[9px] sm:text-[10px] font-mono font-bold text-sky-100 whitespace-nowrap max-w-[140px] truncate">
-                      {target.name}
-                    </div>
-                  </div>
                 );
               })}
             </div>
+          )}
 
-            {/* LAYER 2 & LAYER 3: Rouze Card Combo — ONLY in Stage 01 before the attack begins! */}
-            {!isFinal && stage === 'COMBO_ROUSE' && (
-              <RouzeCardComboOverlay activeIndex={cardIndex} tick={fxTick} />
-            )}
+          {/* Layer 3: Translucent 3D Rouse Card Spatial Projections */}
+          {!isFinal &&
+            frame.cardsVisible &&
+            ROUSE_CARDS.map((card, idx) => (
+              <SpatialRouseCard
+                key={card.rank}
+                card={card}
+                appear={frame.cardsAppear}
+                passProgress={frame.cardPassProgress[idx]}
+                timeSec={frame.tSec}
+                index={idx}
+              />
+            ))}
 
-            {/* LAYER 5: Mach Afterimages behind Blade during Stage 03 Mach Acceleration */}
-            {!isFinal && stage === 'MACH_DASH' && (
-              <>
+          {/* Target Enemy(ies) */}
+          <div
+            className="absolute z-20 flex items-end justify-center gap-2 sm:gap-4"
+            style={{
+              left: `${ENEMY_WORLD_X}%`,
+              bottom: `${ENEMY_WORLD_BOTTOM}%`,
+              opacity: frame.enemyDefeated ? 0 : 1,
+              transform: `translate(calc(-50% + ${frame.enemyPushPx}px), 0)`,
+              transition: 'opacity 180ms ease-out',
+            }}
+          >
+            {resolvedTargets.map((target, idx) => {
+              const isPrimary = idx === 0;
+              const monsterSize = isPrimary
+                ? target.enemyDef?.isBoss
+                  ? 162
+                  : 138
+                : 102;
+              return (
                 <div
-                  className="pointer-events-none absolute z-20 opacity-35"
-                  style={{
-                    left: `${heroPos.leftPct - 11}%`,
-                    bottom: `${heroPos.bottomPct}%`,
-                    transform: 'translateX(-50%) scale(1.02)',
-                    filter: 'brightness(1.3) hue-rotate(15deg)',
-                  }}
+                  key={`${target.name}-${idx}`}
+                  className={`relative flex flex-col items-center ${
+                    !isPrimary ? 'hidden sm:flex opacity-90' : ''
+                  }`}
                 >
-                  <BladePixelPoseCanvas
-                    pose="MACH_DASH"
-                    className="w-[clamp(124px,33dvh,234px)] h-[clamp(124px,33dvh,234px)]"
-                  />
+                  <div className={frame.enemyHit ? 'animate-ult-monster-hit' : ''}>
+                    {target.isRivalRider && target.charDef ? (
+                      <PixelSprite
+                        character={target.charDef}
+                        mode="BATTLE"
+                        anim={frame.enemyHit ? 'DAMAGE' : 'IDLE'}
+                        size={monsterSize}
+                        formMode={target.formMode || 'BASE'}
+                        flipX
+                      />
+                    ) : (
+                      <PixelSprite
+                        enemy={target.enemyDef}
+                        anim={frame.enemyHit ? 'DAMAGE' : 'IDLE'}
+                        size={monsterSize}
+                      />
+                    )}
+                  </div>
+                  <div className="mt-1 px-2 py-0.5 bg-black/80 border border-sky-400/60 text-[9px] sm:text-[10px] font-mono font-bold text-sky-100 whitespace-nowrap max-w-[140px] truncate">
+                    {target.name}
+                  </div>
                 </div>
-                <div
-                  className="pointer-events-none absolute z-20 opacity-20"
-                  style={{
-                    left: `${heroPos.leftPct - 20}%`,
-                    bottom: `${heroPos.bottomPct}%`,
-                    transform: 'translateX(-50%) scale(0.98)',
-                    filter: 'brightness(1.5)',
-                  }}
-                >
-                  <BladePixelPoseCanvas
-                    pose="MACH_DASH"
-                    className="w-[clamp(124px,33dvh,234px)] h-[clamp(124px,33dvh,234px)]"
-                  />
-                </div>
-              </>
-            )}
+              );
+            })}
+          </div>
 
-            {/* LAYER 5: Concentrated Electric Blue-White Beam Trail behind Flying Rider Kick */}
-            {stage === 'LIGHTNING_KICK' && (
-              <div
-                className="pointer-events-none absolute z-20 -translate-x-full -translate-y-1/2 -rotate-[12deg] origin-right flex flex-col gap-0.5"
-                style={{
-                  left: `${heroPos.leftPct + 2}%`,
-                  bottom: `${heroPos.bottomPct + 14}%`,
-                  width: 'clamp(130px, 28vw, 310px)',
-                }}
-              >
-                <div
-                  className="h-1.5 sm:h-2 w-full"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, transparent 0%, #38BDF8 50%, #E0F2FE 100%)',
-                  }}
-                />
-                <div
-                  className="h-3 sm:h-4 w-full"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, transparent 0%, #0369A1 35%, #22D3EE 72%, #FFFFFF 100%)',
-                  }}
-                />
-                <div
-                  className="h-1 sm:h-1.5 w-full"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, transparent 0%, #FDE047 60%, #FFFFFF 100%)',
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Landing Dust Puffs */}
-            {stage === 'LANDING' && (
-              <div
-                className="pointer-events-none absolute z-10 -translate-x-1/2"
-                style={{ left: `${heroPos.leftPct}%`, bottom: '17%' }}
-              >
-                {DUST_PUFFS.map((puff) => (
-                  <span
-                    key={puff.id}
-                    className="absolute bg-slate-200/80 animate-ping"
-                    style={{
-                      left: puff.dx,
-                      top: puff.dy,
-                      width: puff.size,
-                      height: puff.size,
-                      animationDuration: '0.45s',
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* LAYER 1: KAMEN RIDER BLADE CHARACTER LAYER (+ Independent Layer 4 Electric Overlay) */}
+          {/* Ground Landing Shockwave Ring (Scene 08) */}
+          {frame.landingShockwaveProgress > 0.01 && frame.landingShockwaveProgress < 0.99 && (
             <div
-              className="absolute z-30 flex flex-col items-center pointer-events-none"
+              className="pointer-events-none absolute z-20 -translate-x-1/2"
               style={{
-                left: `${heroPos.leftPct}%`,
-                bottom: `${heroPos.bottomPct}%`,
-                transitionProperty: 'left, bottom, transform',
-                transitionDuration: `${transitionDurationMs}ms`,
-                transitionTimingFunction:
-                  stage === 'LIGHTNING_KICK' || stage === 'MACH_DASH'
-                    ? 'cubic-bezier(0.22, 1, 0.36, 1)'
-                    : stage === 'JUMP'
-                      ? 'cubic-bezier(0.16, 1, 0.3, 1)'
-                      : 'ease-out',
-                transform: `translateX(-50%) scale(${heroPos.scale})`,
+                left: `${frame.heroX}%`,
+                bottom: `${GROUND_BOTTOM - 2}%`,
+                width: `${lerp(40, 260, easeOutCubic(frame.landingShockwaveProgress))}px`,
+                height: `${lerp(12, 48, easeOutCubic(frame.landingShockwaveProgress))}px`,
+                borderRadius: '50%',
+                border: '3px solid #38BDF8',
+                boxShadow: '0 0 18px rgba(56,189,248,0.85), inset 0 0 12px rgba(250,204,21,0.45)',
+                opacity: Math.max(0, 1 - frame.landingShockwaveProgress),
+              }}
+            />
+          )}
+
+          {/* Layer 6: Mach Afterimages (Sharp HD silhouettes trailing Blade!) */}
+          {!isFinal &&
+            frame.afterimageCount > 0 &&
+            Array.from({ length: frame.afterimageCount }, (_, idx) => {
+              const ghostFrame = computeBladeFrame(
+                Math.max(0, frame.tSec - (idx + 1) * 0.055),
+                showExplosionInCutscene
+              );
+              const ghostSrc = ghostFrame.useCloseupKick
+                ? BLADE_CLOSEUP_ASSETS.kick
+                : BLADE_FINISHER_ASSETS[ghostFrame.pose];
+              return (
+                <div
+                  key={idx}
+                  className="pointer-events-none absolute z-20 flex flex-col items-center"
+                  style={{
+                    left: `${ghostFrame.heroX}%`,
+                    bottom: `${ghostFrame.heroBottom}%`,
+                    transform: `translate(-50%, 0) scale(${ghostFrame.heroScale * 0.99})`,
+                    opacity: 0.36 - idx * 0.1,
+                    filter: 'brightness(1.45) drop-shadow(0 0 10px rgba(34,211,238,0.85))',
+                  }}
+                >
+                  <img
+                    src={ghostSrc}
+                    alt=""
+                    aria-hidden="true"
+                    className="pixelated w-[clamp(140px,36dvh,255px)] h-[clamp(140px,36dvh,255px)] object-contain select-none"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                </div>
+              );
+            })}
+
+          {/* Layer 4 (Behind): Smooth Electric Arcs Behind Character */}
+          {frame.lightningIntensity > 0.05 && (
+            <div
+              className="pointer-events-none absolute z-20 -translate-x-1/2 flex items-center justify-center"
+              style={{
+                left: `${frame.heroX}%`,
+                bottom: `${frame.heroBottom - 5}%`,
               }}
             >
-              {/* Layer 4: Independent 15 FPS Lightning Arcs around Character */}
-              {!isFinal &&
-                (stage === 'CHARGE' ||
-                  stage === 'KICK_PREP' ||
-                  stage === 'LIGHTNING_KICK' ||
-                  stage === 'FINISH_POSE') && (
-                  <div className="pointer-events-none absolute -inset-6 flex items-center justify-center z-10">
-                    <BladeLightningLayerCanvas
-                      mode={
-                        stage === 'CHARGE'
-                          ? 'CHARGE'
-                          : stage === 'KICK_PREP'
-                            ? 'KICK_PREP'
-                            : stage === 'LIGHTNING_KICK'
-                              ? 'LIGHTNING_KICK'
-                              : 'FINISH_FADE'
-                      }
-                      tick={fxTick}
-                    />
-                  </div>
-                )}
+              <BladeSmoothLightningCanvas
+                mode={frame.lightningMode}
+                timeSec={frame.tSec}
+                intensity={frame.lightningIntensity}
+                className="w-[clamp(220px,48dvh,360px)] h-auto"
+              />
+            </div>
+          )}
 
-              {/* Subtle Red Compound-Eye Highlight Gleam on Finish Pose / Charge */}
-              {(stage === 'CHARGE' || stage === 'FINISH_POSE') && fxTick % 4 < 2 && (
-                <div
-                  className="absolute top-[24%] left-[54%] w-2 h-1.5 sm:w-2.5 sm:h-2 bg-rose-100 z-20"
-                  style={{ boxShadow: '0 0 8px #EF4444' }}
-                />
-              )}
+          {/* Layer 5: KAMEN RIDER BLADE HD CHARACTER (Full Res, Smooth Filtering!) */}
+          <div
+            className="pointer-events-none absolute z-30 flex flex-col items-center"
+            style={{
+              left: `${frame.heroX}%`,
+              bottom: `${frame.heroBottom}%`,
+              transform: `translate(-50%, 0) scale(${frame.heroScale})`,
+              opacity: frame.heroOpacity,
+            }}
+          >
+            {isFinal ? (
+              <PixelSprite
+                character={character}
+                mode="BATTLE"
+                anim={
+                  frame.scene === 'PREP' || frame.scene === 'MANIFEST'
+                    ? 'SKILL'
+                    : frame.scene === 'MACH_DASH'
+                      ? 'DASH'
+                      : frame.scene === 'AERIAL_PASS' || frame.scene === 'IMPACT'
+                        ? 'FINISHER'
+                        : 'VICTORY'
+                }
+                size={172}
+                formMode="FINAL"
+                customImageUrl={customImageUrl}
+              />
+            ) : (
+              <img
+                src={currentHeroSrc}
+                alt="Kamen Rider Blade"
+                className="pixelated w-[clamp(142px,36dvh,260px)] h-[clamp(142px,36dvh,260px)] object-contain select-none"
+                style={{
+                  imageRendering: 'pixelated',
+                  transform: frame.useCloseupKick ? 'scale(0.92)' : undefined,
+                  filter:
+                    frame.scene === 'IMPACT' || frame.scene === 'AERIAL_PASS'
+                      ? 'drop-shadow(0 0 12px rgba(56,189,248,0.65))'
+                      : undefined,
+                }}
+              />
+            )}
 
-              {isFinal ? (
-                <div className="landscape-cutscene-sprite">
-                  <PixelSprite
-                    character={character}
-                    mode="BATTLE"
-                    anim={finalFormAnim}
-                    size={168}
-                    formMode="FINAL"
-                    customImageUrl={customImageUrl}
-                  />
-                </div>
-              ) : (
-                <BladePixelPoseCanvas
-                  pose={stage}
-                  className="w-[clamp(124px,33dvh,234px)] h-[clamp(124px,33dvh,234px)]"
-                />
-              )}
+            {/* Ground Contact Shadow */}
+            {(frame.scene === 'PREP' ||
+              frame.scene === 'MANIFEST' ||
+              frame.scene === 'MACH_DASH' ||
+              frame.scene === 'LANDING') && (
+              <div
+                className="w-[46%] h-2.5 -mt-2.5 rounded-full bg-black/55 blur-[2px]"
+              />
+            )}
+          </div>
 
-              {/* Ground Contact Shadow */}
-              {(stage === 'COMBO_ROUSE' ||
-                stage === 'CHARGE' ||
-                stage === 'MACH_DASH' ||
-                stage === 'LANDING' ||
-                stage === 'FINISH_POSE') && (
-                <div className="w-[52%] h-2 -mt-2 bg-black/65" />
-              )}
+          {/* Layer 9: Lightning-Forged Spade (♠) Energy Symbol at Impact Location! */}
+          {frame.spadeEmblemVisible && (
+            <div
+              className="pointer-events-none absolute z-40 -translate-x-1/2 translate-y-1/2"
+              style={{ left: `${ENEMY_WORLD_X}%`, bottom: `${ENEMY_WORLD_BOTTOM + 16}%` }}
+            >
+              <SpadeLightningEmblem
+                progress={frame.spadeEmblemProgress}
+                timeSec={frame.tSec}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* =================================================================
+            SCENE 02: DEDICATED HD BLAY ROUZER TRIPLE CARD SCAN CLOSE-UP
+           ================================================================= */}
+        {!isFinal && frame.scene === 'ROUSE_SCAN' && activeScanCard && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#040B1F] via-[#0B1E42] to-[#040917]">
+            {/* Ambient radial glow tinted by currently scanned card */}
+            <div
+              className="pointer-events-none absolute inset-0 transition-all duration-150"
+              style={{
+                background: `radial-gradient(circle at 52% 52%, ${activeScanCard.glow} 0%, rgba(4,12,30,0.4) 48%, rgba(2,6,18,0.96) 85%)`,
+                opacity: 0.45 + Math.sin(frame.cardScanLocalP * Math.PI) * 0.4,
+              }}
+            />
+
+            {/* HD Close-Up Illustration: Blade's Armored Hands & Blay Rouzer */}
+            <div
+              className="relative z-10 h-full flex items-center justify-center"
+              style={{
+                transform: `scale(${lerp(1.06, 1.18, easeOutCubic(frame.cardScanLocalP))}) translate(${Math.sin(frame.cardScanLocalP * Math.PI) * -6}px, ${activeScanCard.rank === '6' ? Math.sin(frame.tSec * 90) * 2.5 : 0}px)`,
+                maskImage: 'linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%)',
+              }}
+            >
+              <img
+                src={BLADE_CLOSEUP_ASSETS.rouzer}
+                alt="Blay Rouzer Card Scan"
+                className="pixelated h-full max-h-[600px] w-auto object-contain select-none"
+                style={{
+                  imageRendering: 'pixelated',
+                  filter: `drop-shadow(0 0 22px ${activeScanCard.glow})`,
+                }}
+              />
             </div>
 
-            {/* LAYER 6: LIGHTNING IMPACT (Radial Energy Waves + Electric Bolts — NO Spade Logo!) */}
-            {stage === 'IMPACT' && (
+            {/* Animated Sweeping Card Entering the Blay Rouzer Slot */}
+            <div
+              className="pointer-events-none absolute z-20 flex flex-col items-center"
+              style={{
+                left: `${lerp(72, 46, easeOutCubic(Math.min(1, frame.cardScanLocalP * 1.25)))}%`,
+                top: `${lerp(36, 52, easeOutCubic(Math.min(1, frame.cardScanLocalP * 1.25)))}%`,
+                transform: 'translate(-50%, -50%) rotate(-18deg)',
+                opacity:
+                  frame.cardScanLocalP > 0.85
+                    ? Math.max(0, (1 - frame.cardScanLocalP) / 0.15)
+                    : 1,
+              }}
+            >
               <div
-                className="pointer-events-none absolute z-40 -translate-x-1/2 translate-y-1/2 flex items-center justify-center"
-                style={{ left: '78%', bottom: '31%' }}
+                className="w-[clamp(80px,13vw,138px)] aspect-[2/3] rounded-[7px] border-2 flex flex-col justify-between p-2"
+                style={{
+                  background: activeScanCard.bg,
+                  borderColor: '#FFFFFF',
+                  boxShadow: `0 0 30px ${activeScanCard.glow}, 0 0 60px ${activeScanCard.glow}`,
+                }}
               >
-                <div className="absolute w-[clamp(140px,28vw,300px)] h-[clamp(140px,28vw,300px)] border-4 rotate-45 border-sky-400 animate-shockwave" />
+                <span
+                  className="font-mono font-black text-xs sm:text-base"
+                  style={{ color: activeScanCard.color }}
+                >
+                  ♠{activeScanCard.rank}
+                </span>
+                <div className="text-center font-black text-xs sm:text-lg tracking-wider text-white">
+                  {activeScanCard.short}!
+                </div>
                 <div
-                  className="absolute w-[clamp(96px,20vw,220px)] h-[clamp(96px,20vw,220px)] border-4 rotate-12 border-white animate-shockwave"
-                  style={{ animationDelay: '70ms' }}
+                  className="text-[7px] sm:text-[10px] font-mono font-bold text-center tracking-wider"
+                  style={{ color: activeScanCard.color }}
+                >
+                  {activeScanCard.name}
+                </div>
+              </div>
+            </div>
+
+            {/* Distinct Card Activation Energy Wave */}
+            {frame.activeCardScanIdx === 0 && (
+              // KICK: Sharp Golden Energy Pulse
+              <div
+                className="pointer-events-none absolute z-20 rounded-full border-4 border-yellow-300"
+                style={{
+                  width: `${lerp(60, 420, easeOutCubic(frame.cardScanLocalP))}px`,
+                  height: `${lerp(60, 420, easeOutCubic(frame.cardScanLocalP))}px`,
+                  opacity: Math.max(0, 1 - frame.cardScanLocalP),
+                  boxShadow: '0 0 40px rgba(250,204,21,0.9)',
+                }}
+              />
+            )}
+            {frame.activeCardScanIdx === 1 && (
+              // THUNDER: Powerful Electrical Discharge
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                <BladeSmoothLightningCanvas
+                  mode="IMPACT_BG"
+                  timeSec={frame.tSec}
+                  intensity={Math.max(0.2, 1 - frame.cardScanLocalP * 0.55)}
+                  className="w-[min(85vw,520px)] h-auto"
                 />
-                <BladeImpactLayerCanvas tick={fxTick} />
+              </div>
+            )}
+            {frame.activeCardScanIdx === 2 && (
+              // MACH: Fast Cyan Energy Streak Sweep
+              <div
+                className="pointer-events-none absolute inset-0 z-20 flex items-center"
+                style={{
+                  transform: `translateX(${lerp(-100, 110, easeOutCubic(frame.cardScanLocalP))}%) skewX(-22deg)`,
+                }}
+              >
+                <div className="w-[55%] h-24 bg-gradient-to-r from-transparent via-cyan-300/80 to-white/95 shadow-[0_0_40px_#22D3EE]" />
               </div>
             )}
 
-            {/* Impact Callouts */}
-            {stage === 'IMPACT' &&
-              HIT_POPUPS_BLADE.map((pop) => (
+            {/* Clean Top-Left Card Sequence Indicator (3 Cards, synced!) */}
+            <div className="absolute left-4 sm:left-8 top-4 z-30 flex items-center gap-2">
+              {ROUSE_CARDS.map((c, idx) => (
                 <div
-                  key={pop.id}
-                  className="pointer-events-none absolute z-40 animate-ult-hit-pop"
-                  style={{
-                    top: pop.top,
-                    left: pop.left,
-                    animationDelay: `${pop.delay}ms`,
-                  }}
+                  key={c.rank}
+                  className={`px-2.5 py-1 border text-[10px] sm:text-xs font-mono font-black tracking-wider transition-all ${
+                    idx === frame.activeCardScanIdx
+                      ? 'scale-110 bg-white text-[#040917] border-white shadow-[0_0_16px_rgba(255,255,255,0.85)]'
+                      : idx < frame.activeCardScanIdx
+                        ? 'bg-sky-900/90 text-cyan-200 border-cyan-400'
+                        : 'bg-black/60 text-slate-400 border-slate-600'
+                  }`}
                 >
-                  <div
-                    className={`px-2.5 sm:px-5 py-1 sm:py-1.5 bg-gradient-to-r ${pop.bg} border-2 font-black italic text-sm sm:text-3xl text-white tracking-wider shadow-[4px_4px_0_#050A18] landscape-cutscene-pop`}
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      borderColor: pop.border,
-                      textShadow: '2px 2px 0 #050A18',
-                    }}
-                  >
-                    {pop.text}
-                  </div>
+                  ♠{c.rank} {c.short}
                 </div>
               ))}
+            </div>
           </div>
+        )}
 
-          {/* Slim Arcade Footer */}
-          <div className="relative z-20 h-9 sm:h-12 px-3 sm:px-6 bg-black/92 border-t border-sky-400/70 flex items-center justify-center shrink-0">
-            <span
-              className="text-xs sm:text-lg md:text-xl font-black tracking-[0.2em] text-sky-300"
-              style={{ fontFamily: 'var(--font-display)' }}
+        {/* =================================================================
+            SCENE 03: DEDICATED HD HELMET CLOSE-UP + BRIEF DIAGONAL CUT-IN
+           ================================================================= */}
+        {!isFinal && frame.scene === 'ACTIVATION' && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#061433] via-[#030A1C] to-[#020612]">
+            {/* Background Electric Halo */}
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 48%, rgba(56,189,248,0.45) 0%, rgba(250,204,21,0.16) 36%, transparent 68%)',
+              }}
+            />
+
+            {/* HD Helmet Close-Up Pushing Straight Toward Red Compound Eyes */}
+            <div
+              className="relative z-10 h-full flex items-center justify-center"
+              style={{
+                transform: `scale(${lerp(1.02, 1.24, easeInOutCubic(frame.activationProgress))})`,
+                maskImage: 'linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%)',
+              }}
             >
-              {stage === 'COMBO_ROUSE'
-                ? 'KICK (♠5) + THUNDER (♠6) + MACH (♠9)'
-                : stage === 'IMPACT'
-                  ? 'LIGHTNING SONIC!'
-                  : stage === 'FINISH_POSE'
-                    ? 'UNDEAD SEALED · ♠A'
-                    : `KAMEN RIDER ${character.name.toUpperCase()}`}
-            </span>
-          </div>
-        </>
-      )}
+              <img
+                src={BLADE_CLOSEUP_ASSETS.helmet}
+                alt="Kamen Rider Blade Helmet"
+                className="pixelated h-full max-h-[620px] w-auto object-contain select-none"
+                style={{
+                  imageRendering: 'pixelated',
+                  filter: 'drop-shadow(0 0 28px rgba(56,189,248,0.55))',
+                }}
+              />
 
-      {/* Crisp Hit-Stop Electric Blue-White Impact Flash */}
-      {hitFlash && (
-        <div className="pointer-events-none fixed inset-0 z-[85] bg-sky-100/80" />
+              {/* Moving Blue & Golden Electrical Reflections Across Silver Helmet */}
+              <div
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+                style={{ mixBlendMode: 'screen' }}
+              >
+                <div
+                  className="absolute -inset-y-8 w-24 bg-gradient-to-r from-transparent via-cyan-300/75 to-yellow-200/65 -skew-x-[24deg]"
+                  style={{
+                    left: `${lerp(-35, 118, frame.activationProgress)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Brief Diagonal Skill Title Cut-In (Enters & Exits Before Scene 04!) */}
+            <div
+              className="pointer-events-none absolute left-1/2 top-[62%] w-[145%] z-30 -rotate-[12deg]"
+              style={{
+                transform: `translate(calc(-50% + ${cutinX}%), -50%)`,
+              }}
+            >
+              <div
+                className="py-2 sm:py-3.5 border-y-4 border-white shadow-[0_0_32px_rgba(56,189,248,0.9)] flex items-center justify-center"
+                style={{
+                  background:
+                    'linear-gradient(90deg, #06132E 0%, #0369A1 30%, #22D3EE 66%, #FACC15 100%)',
+                }}
+              >
+                <span
+                  className="text-2xl sm:text-5xl md:text-6xl font-black italic tracking-[0.12em] text-white"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    WebkitTextStroke: '2px #050E24',
+                    textShadow: '4px 4px 0 #040917',
+                  }}
+                >
+                  {displayTitle}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Slim Bottom Cinematic Letterbox Footer */}
+      <div className="relative z-40 h-9 sm:h-11 px-3 sm:px-6 bg-black/92 border-t border-sky-400/65 flex items-center justify-center shrink-0">
+        <span
+          className="text-xs sm:text-base md:text-lg font-black tracking-[0.2em] text-sky-300"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          {frame.scene === 'ROUSE_SCAN' && activeScanCard
+            ? `♠${activeScanCard.rank} · ${activeScanCard.name}`
+            : frame.scene === 'LANDING'
+              ? 'UNDEAD SEALED · ♠A'
+              : `KAMEN RIDER ${character.name.toUpperCase()} · ACE FORM`}
+        </span>
+      </div>
+
+      {/* Brief Sharp White-Blue Impact Flash */}
+      {frame.impactFlashAlpha > 0.01 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-[85] bg-sky-100"
+          style={{ opacity: frame.impactFlashAlpha }}
+        />
       )}
     </div>
   );

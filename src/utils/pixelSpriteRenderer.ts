@@ -38,6 +38,10 @@ import { BUILD_ANIM_SPRITES, BuildAnimPose } from '../data/buildAnimSprites';
 import { EX_AID_ANIM_SPRITES, ExAidAnimPose } from '../data/exAidAnimSprites';
 import { AGITO_ANIM_SPRITES, AgitoAnimPose } from '../data/agitoAnimSprites';
 import { BLADE_ANIM_SPRITES, BladeAnimPose } from '../data/bladeAnimSprites';
+import {
+  getBladeBattleImage,
+  mapAnimStateToBladeBattlePose,
+} from '../data/bladeHdAssets';
 import { HIBIKI_ANIM_SPRITES, HibikiAnimPose } from '../data/hibikiAnimSprites';
 import {
   KABUTO_ANIM_SPRITES,
@@ -1876,10 +1880,85 @@ export function drawCharacterPixelFrame(
   }
 
   // =========================================================================
-  // PATH A1-BLADE: Series-Accurate 8-Pose Sprites for Kamen Rider Blade (PR-006)
-  // Ace Form — Downsampled to match Ex-Aid (PR-020) 64px-height pixel grid
+  // PATH A1-BLADE: Official HD 8-Pose Battle Sprites (Sprite Sheet 01)
+  // Full resolution transparent PNGs rendered with smooth HD filtering
   // =========================================================================
   if (char.id === 'PR-006' && formMode !== 'FINAL') {
+    const hdPose = mapAnimStateToBladeBattlePose(anim, f, mode === 'FULL_BODY');
+    const hdImg = getBladeBattleImage(hdPose);
+    if (hdImg) {
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.93));
+      const drawSize = Math.round(height * (mode === 'FULL_BODY' ? 1.06 : 1.08));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(height * 0.012))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(2, Math.round(height * 0.025))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(2, Math.round(height * 0.02))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(5, Math.round(height * 0.08)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+      const shiftX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(3, Math.round(width * 0.03))
+            : Math.max(1, Math.round(width * 0.01))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? Math.max(3, Math.round(width * 0.025))
+              : 1
+            : 0;
+      const drawX = Math.round((width - drawSize) / 2) + shiftX;
+      const drawY = Math.round(groundY - drawSize * 0.94) + bobY;
+
+      // Ground contact shadow
+      ctx.save();
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.46)';
+      ctx.beginPath();
+      ctx.ellipse(
+        width / 2,
+        groundY - Math.max(1, height * 0.015),
+        drawSize * (anim === 'FINISHER' ? 0.2 : 0.24),
+        Math.max(2.5, height * 0.035),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Subtle cyan-blue afterimage on RUN / DASH
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'RUN')) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = anim === 'DASH' ? 0.3 : 0.16;
+        ctx.filter = 'brightness(1.35) saturate(1.4)';
+        ctx.drawImage(
+          hdImg,
+          drawX - Math.round(width * (anim === 'DASH' ? 0.13 : 0.06)),
+          drawY,
+          drawSize,
+          drawSize
+        );
+        ctx.restore();
+      }
+
+      // Draw crisp pixel-art Blade sprite with nearest-neighbor scaling
+      ctx.imageSmoothingEnabled = false;
+      if (isDamageFlash) {
+        ctx.filter = 'brightness(2.2) contrast(0.8)';
+      }
+      ctx.drawImage(hdImg, drawX, drawY, drawSize, drawSize);
+      ctx.restore();
+      return;
+    }
+
     const pose: BladeAnimPose =
       mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
         ? 'IDLE'

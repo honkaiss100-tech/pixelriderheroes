@@ -13,7 +13,13 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { OperationType, auth, db, handleFirestoreError } from '../firebase';
+import {
+  OperationType,
+  auth,
+  db,
+  handleFirestoreError,
+  isFirestoreOfflineError,
+} from '../firebase';
 import { PlayerSaveState } from '../types/game';
 import { getCommanderProgress, normalizeSaveState } from '../utils/gameLogic';
 
@@ -241,6 +247,9 @@ export async function loadCloudSave(uid: string): Promise<PlayerSaveState | null
     if (!data?.saveData || typeof data.saveData !== 'object') return null;
     return normalizeSaveState(data.saveData);
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -289,6 +298,9 @@ export async function syncCloudSave(
       });
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, profilePath);
   }
 
@@ -311,6 +323,9 @@ export async function syncCloudSave(
         });
       }
     } catch (error) {
+      if (isFirestoreOfflineError(error)) {
+        throw error;
+      }
       handleFirestoreError(error, OperationType.WRITE, privatePath);
     }
   }
@@ -339,6 +354,9 @@ export async function syncCloudSave(
       });
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, savePath);
   }
 

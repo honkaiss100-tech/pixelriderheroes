@@ -11,19 +11,29 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// Use HTTPS long-polling in browser environments to prevent WebChannel HTTP/2 streaming
-// handshake failures (`[code=unavailable]: The operation could not be completed`) behind
-// buffering proxies and cross-origin iframes. Uses SDK default timeout (no shortened timeout).
-export const db =
-  typeof window !== 'undefined'
-    ? initializeFirestore(
-        app,
-        {
-          experimentalForceLongPolling: true,
-        },
-        firebaseConfig.firestoreDatabaseId
-      )
-    : getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Let WebChannel use native HTTP/2 streaming when healthy and automatically fall back
+// to long-polling behind buffering proxies or restrictive cross-origin iframes.
+// Forcing long-polling unconditionally can cause transient transport errors (`[code=unavailable]`)
+// on mobile Safari and preview iframes.
+function createFirestoreDb() {
+  if (typeof window === 'undefined') {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        ignoreUndefinedProperties: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreDb();
 export const auth = getAuth(app);
 void setPersistence(auth, browserLocalPersistence).catch(() => {
   // Ignore if storage persistence is restricted by browser privacy mode
@@ -121,12 +131,11 @@ async function testConnection() {
       return;
     }
     // Retry once after a brief backoff to avoid false alarms on transient mobile/iframe hiccups
-    await new Promise((resolve) => globalThis.setTimeout(resolve, 2500));
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 3000));
     if (!isOnlineAndVisible()) {
       return;
     }
     try {
-      await enableNetwork(db).catch(() => {});
       await getDocFromServer(doc(db, 'test', 'connection'));
     } catch (retryError) {
       if (
@@ -141,21 +150,31 @@ async function testConnection() {
 }
 
 if (typeof window !== 'undefined') {
+  let checkScheduled = false;
   const scheduleCheck = () => {
+    if (checkScheduled) return;
+    checkScheduled = true;
     window.setTimeout(() => {
       void testConnection();
-    }, 1000);
+    }, 1500);
   };
-  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        document.removeEventListener('visibilitychange', onVisible);
-        scheduleCheck();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
+  const startWhenReady = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      const onVisible = () => {
+        if (document.visibilityState === 'visible') {
+          document.removeEventListener('visibilitychange', onVisible);
+          scheduleCheck();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisible);
+    } else {
+      scheduleCheck();
+    }
+  };
+  if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+    window.addEventListener('load', startWhenReady, { once: true });
   } else {
-    scheduleCheck();
+    startWhenReady();
   }
 
   window.addEventListener('online', () => {
