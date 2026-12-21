@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUpCircle, BatteryCharging, Cpu, FlaskConical, Hammer, Home, PackageCheck, Send, Wrench } from 'lucide-react';
 import { CHARACTERS } from '../../data/characters';
+import { isCharLocked } from '../../data/contentLocks';
 import {
   BASE_BUILDINGS,
   DISPATCH_MISSIONS,
@@ -33,7 +34,7 @@ export const BaseView: React.FC<BaseViewProps> = ({ save, onUpdateSave }) => {
 
   const prod = calculateBaseOfflineProduction(save.base);
   const ccLevel = save.base.buildings.commandCenter || 1;
-  const unlockedRiders = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked);
+  const unlockedRiders = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked && !isCharLocked(c.id));
   const busyRiderIds = new Set(save.base.dispatches.flatMap((d) => d.riderIds));
 
   const showNotice = (msg: string) => {

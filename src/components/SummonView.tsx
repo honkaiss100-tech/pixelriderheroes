@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { History, Lock, ShieldCheck, Sparkles, Ticket, X } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { MYTHIC_EVENT_ASSETS } from '../data/mythicEventData';
+import { isWishBannerLocked, MYTHIC_EVENT_DISABLED } from '../data/contentLocks';
 import {
   CharacterDefinition,
   PlayerSaveState,
@@ -40,29 +41,30 @@ const STAR_LABEL: Record<Rarity, string> = {
 
 export const SummonView: React.FC<SummonViewProps> = ({
   save,
-  initialBannerId = 'MYTHIC',
+  initialBannerId = MYTHIC_EVENT_DISABLED ? 'EVENT_1' : 'MYTHIC',
   tutorialStep,
   onSummon,
   onExchangeStarglitter,
   onGoToTeam,
 }) => {
   const isTutorialSummon = tutorialStep === 'NEED_SUMMON';
-  const [bannerId, setBannerId] = useState<WishBannerId>(
-    isTutorialSummon ? 'STANDARD' : initialBannerId
-  );
+  const resolveSafeBanner = (id: WishBannerId): WishBannerId =>
+    isTutorialSummon ? 'STANDARD' : isWishBannerLocked(id) ? 'EVENT_1' : id;
+
+  const [bannerId, setBannerId] = useState<WishBannerId>(() => resolveSafeBanner(initialBannerId));
   const [lastResults, setLastResults] = useState<WishResultItem[] | null>(null);
   const [cutscenePhase, setCutscenePhase] = useState<SummonPhase | null>(null);
   const [lastPullCount, setLastPullCount] = useState<1 | 10>(10);
   const [pullSequence, setPullSequence] = useState<number>(0);
 
   useEffect(() => {
-    setBannerId(isTutorialSummon ? 'STANDARD' : initialBannerId);
+    setBannerId(resolveSafeBanner(initialBannerId));
   }, [initialBannerId, isTutorialSummon]);
 
-  const banner = WISH_BANNERS[bannerId] || WISH_BANNERS.MYTHIC;
+  const banner = WISH_BANNERS[bannerId] || WISH_BANNERS.EVENT_1;
   const isEventBanner = banner.type === 'EVENT';
   const isMythicBanner = bannerId === 'MYTHIC';
-  const mythicTickets = save.mythicEvent?.summonTickets || 0;
+  const mythicTickets = MYTHIC_EVENT_DISABLED ? 0 : save.mythicEvent?.summonTickets || 0;
 
   const featuredUrChars: CharacterDefinition[] = (
     banner.featuredUrIds?.length
@@ -89,6 +91,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
   const isSoftPity5 = pity5 >= 74;
 
   const canPull = (count: 1 | 10) => {
+    if (isWishBannerLocked(bannerId)) return false;
     const cost = count === 1 ? 160 : 1600;
     if (isMythicBanner && mythicTickets >= count) return true;
     return save.gems >= cost;
@@ -98,6 +101,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
     if (isTutorialSummon && count !== 10) return;
     if (!canPull(count)) return;
     const effectiveBannerId: WishBannerId = isTutorialSummon ? 'STANDARD' : bannerId;
+    if (isWishBannerLocked(effectiveBannerId)) return;
     const pulled = onSummon(count, effectiveBannerId);
     if (!pulled) return;
     setLastPullCount(count);
@@ -154,19 +158,22 @@ export const SummonView: React.FC<SummonViewProps> = ({
         >
           {bannerOptions.map((opt) => {
             const active = bannerId === opt.id;
+            const lockedByContent = isWishBannerLocked(opt.id);
             const lockedByTutorial = isTutorialSummon && opt.id !== 'STANDARD';
+            const isLockedBanner = lockedByContent || lockedByTutorial;
             return (
               <button
                 key={opt.id}
-                disabled={lockedByTutorial}
+                disabled={isLockedBanner}
                 onClick={() => {
-                  if (lockedByTutorial) return;
+                  if (isLockedBanner) return;
                   soundFx.tap();
                   setBannerId(opt.id);
                 }}
+                title={lockedByContent ? 'ตู้กาชาอีเวนต์ & ยุคเรวะ ปิดให้บริการชั่วคราว' : undefined}
                 className={`summon-banner-btn relative shrink-0 w-full px-2.5 py-2 flex items-center gap-2.5 text-left transition-all border-2 ${
-                  lockedByTutorial
-                    ? 'bg-[#0B0F1E]/70 text-slate-500 border-white/10 opacity-40 cursor-not-allowed'
+                  isLockedBanner
+                    ? 'bg-[#0B0F1E]/70 text-slate-500 border-white/10 opacity-45 cursor-not-allowed'
                     : active
                       ? 'bg-[#EDE5D4] text-[#222634] border-amber-300 shadow-[0_0_20px_rgba(250,204,21,0.35)] translate-x-1 cursor-pointer'
                       : 'bg-[#10162B]/80 hover:bg-[#192242]/90 text-slate-200 border-white/15 hover:border-amber-300/50 cursor-pointer'
@@ -175,19 +182,24 @@ export const SummonView: React.FC<SummonViewProps> = ({
                 <div
                   className={`summon-banner-thumb w-10 h-10 shrink-0 flex items-center justify-center border ${
                     active ? 'bg-[#1B2238] border-amber-500/60' : 'bg-[#090D1A] border-white/10'
-                  }`}
+                  } ${lockedByContent ? 'grayscale' : ''}`}
                 >
                   <PixelSprite character={opt.char} mode="FULL_BODY" anim="IDLE" size={34} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1">
-                    <span className={`text-[9.5px] sm:text-[10px] font-mono font-bold uppercase truncate ${active ? 'text-amber-700' : 'text-amber-300'}`}>
-                      {opt.tag}
+                    <span className={`text-[9.5px] sm:text-[10px] font-mono font-bold uppercase truncate ${lockedByContent ? 'text-rose-300/80' : active ? 'text-amber-700' : 'text-amber-300'}`}>
+                      {lockedByContent ? 'ปิดชั่วคราว' : opt.tag}
                     </span>
                   </div>
                   <div className="text-[11px] sm:text-xs font-bold truncate">{opt.title}</div>
                 </div>
-                {lockedByTutorial ? (
+                {lockedByContent ? (
+                  <span className="px-1 py-0.5 bg-slate-800 border border-slate-600 text-slate-300 font-mono text-[8px] font-bold leading-none shrink-0 inline-flex items-center gap-0.5">
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>LOCK</span>
+                  </span>
+                ) : lockedByTutorial ? (
                   <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 ) : isTutorialSummon && opt.id === 'STANDARD' ? (
                   <span className="px-1 py-0.5 bg-amber-400 text-[#090B14] font-mono text-[8px] font-bold leading-none shrink-0">
@@ -539,7 +551,9 @@ export const SummonView: React.FC<SummonViewProps> = ({
               <li>• <strong className="text-amber-300">5★ (UR):</strong> โอกาสฐาน 0.6% · <strong>Soft Pity โรล 74+</strong> (+6%/ครั้ง) · การันตี <strong>90 โรล</strong></li>
               <li>• <strong className="text-emerald-300">ระบบ 50/50:</strong> ตู้ Event ลุ้นตัวหน้าตู้ 50% หากหลุดเรต ตัว UR ถัดไป<strong>การันตีหน้าตู้ 100%</strong> (Pity นับร่วมกันทุกตู้ Event)</li>
               <li>• <strong className="text-violet-300">4★ (SSR/SR):</strong> รวม 5.1% · การันตีทุก <strong>10 โรล</strong> พร้อม 50/50 หน้าตู้</li>
-              <li>• <strong className="text-pink-300">My-th &amp; Reiwa Event:</strong> ใช้ Event Ticket สุ่มฟรีได้ + สุ่มทุกครั้งรับ <strong>+20 Tokens</strong> สำหรับร้านค้ากิจกรรม</li>
+              {!MYTHIC_EVENT_DISABLED && (
+                <li>• <strong className="text-pink-300">My-th &amp; Reiwa Event:</strong> ใช้ Event Ticket สุ่มฟรีได้ + สุ่มทุกครั้งรับ <strong>+20 Tokens</strong> สำหรับร้านค้ากิจกรรม</li>
+              )}
               <li>• <strong className="text-sky-300">Starglitter (✦):</strong> สุ่มได้ SR+ รับ ✦ ไปแลก Gem เพิ่มได้</li>
             </ul>
 

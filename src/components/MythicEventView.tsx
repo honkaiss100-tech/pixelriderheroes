@@ -22,6 +22,7 @@ import {
   MYTHIC_SHOP_ITEMS,
   MythicEventStage,
 } from '../data/mythicEventData';
+import { MYTHIC_EVENT_DISABLED } from '../data/contentLocks';
 import { PlayerSaveState } from '../types/game';
 import { DEFAULT_SOUND_SETTINGS, getMainThemeBgmUrl, normalizeSoundSettings, soundFx } from '../utils/soundFx';
 
@@ -50,6 +51,7 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
   );
 
   useEffect(() => {
+    if (MYTHIC_EVENT_DISABLED) return;
     soundFx.playBgm('mythic-event', getMainThemeBgmUrl(), { baseGain: 0.52, fadeInMs: 650 });
     const unsub = soundFx.subscribeSettings(() => {
       setIsBgmMuted(soundFx.getEffectiveVolume('bgm') <= 0.001);
@@ -59,6 +61,32 @@ export const MythicEventView: React.FC<MythicEventViewProps> = ({
       soundFx.releaseBgm('mythic-event', 460);
     };
   }, []);
+
+  if (MYTHIC_EVENT_DISABLED) {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#111526] border-2 border-slate-500 p-6 text-center space-y-4">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 border border-slate-600 text-slate-300 text-xs font-mono font-bold">
+            <Clock className="w-3.5 h-3.5" />
+            <span>EVENT CLOSED</span>
+          </div>
+          <h2 className="text-lg font-bold text-amber-200">
+            กิจกรรมอีเวนต์ปิดให้บริการชั่วคราว
+          </h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            กิจกรรมพิเศษ ตัวละครอีเวนต์ และมาสค์ไรเดอร์ยุคเรวะถูกล็อกไว้ชั่วคราว กรุณาติดตามการเปิดให้บริการในอัปเดตถัดไป
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[40px] px-6 bg-amber-400 hover:bg-amber-300 text-[#090A0F] font-bold text-xs cursor-pointer"
+          >
+            ปิดหน้าต่าง
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleToggleEventBgm = () => {
     const cur = soundFx.getSettings();

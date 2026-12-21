@@ -29,6 +29,7 @@ import {
   RelicStatRoll,
   RiderRole,
 } from '../types/game';
+import { isRelicSetLocked } from './contentLocks';
 
 export const SECRET_RAID_DROP_RATE = 0.00002; // 0.002% Raid Boss exclusive drop chance
 
@@ -842,7 +843,7 @@ export const RELIC_SET_MAP: Record<RelicSetId, RelicSetDefinition> = Object.from
   RELIC_SETS.map((s) => [s.id, s])
 ) as Record<RelicSetId, RelicSetDefinition>;
 
-export const OBTAINABLE_RELIC_SETS = RELIC_SETS.filter((s) => !s.isSecret);
+export const OBTAINABLE_RELIC_SETS = RELIC_SETS.filter((s) => !s.isSecret && !isRelicSetLocked(s.id));
 
 const RARITY_MULT: Record<Rarity, number> = {
   R: 0.65,
@@ -959,7 +960,7 @@ export function generateRelic(opts: {
   const setDef =
     isSecret
       ? RELIC_SET_MAP['evolto-blackhole']
-      : opts.setId
+      : opts.setId && !isRelicSetLocked(opts.setId)
         ? RELIC_SET_MAP[opts.setId] || OBTAINABLE_RELIC_SETS[0]
         : OBTAINABLE_RELIC_SETS[Math.floor(Math.random() * OBTAINABLE_RELIC_SETS.length)];
 
@@ -1282,7 +1283,12 @@ export function autoPickBestRelicsForHero(
   const slots: EquipSlot[] = ['helm', 'weapon', 'armor', 'relic'];
   const pool = inventory
     .map(normalizeRelicItem)
-    .filter((it) => !it.isTrash && (!it.equippedToCharId || it.equippedToCharId === charId));
+    .filter(
+      (it) =>
+        !it.isTrash &&
+        !isRelicSetLocked(it.setId) &&
+        (!it.equippedToCharId || it.equippedToCharId === charId)
+    );
 
   const signatureSetId = getSignatureSetIdForChar(charId);
 

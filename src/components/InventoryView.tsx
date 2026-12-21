@@ -28,6 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
+import { isCharLocked, isRelicSetLocked } from '../data/contentLocks';
 import {
   formatRelicStatValue,
   getRelicMainStatPool,
@@ -174,7 +175,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   const unlockedHeroes = useMemo(
-    () => CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked),
+    () => CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked && !isCharLocked(c.id)),
     [save.heroes]
   );
 
@@ -600,8 +601,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     className="min-h-[34px] px-2.5 bg-[#0C1020] border border-white/15 rounded text-amber-100 cursor-pointer"
                   >
                     <option value="ALL">Set: ทั้งหมด</option>
-                    {RELIC_SETS.map((s) => (
+                    {RELIC_SETS.filter(
+                      (s) =>
+                        !isRelicSetLocked(s.id) ||
+                        save.inventory.some((it) => normalizeRelicItem(it).setId === s.id)
+                    ).map((s) => (
                       <option key={s.id} value={s.id}>
+                        {isRelicSetLocked(s.id) ? '[ปิดชั่วคราว] ' : ''}
                         {s.isSecret ? `[SECRET] ${s.name}` : `${s.riderSeries} · ${s.name}`}
                       </option>
                     ))}
@@ -689,6 +695,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       const isSel = selectedItem?.uid === item.uid;
                       const level = item.level ?? 0;
                       const stars = RARITY_STARS[item.rarity];
+                      const tileSetLocked = isRelicSetLocked(item.setId);
 
                       return (
                         <button
@@ -701,12 +708,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           }}
                           className={`group relative aspect-square rounded-[4px] overflow-hidden cursor-pointer flex flex-col transition-transform duration-150 ${
                             HSR_TILE_GRADIENT[item.rarity]
-                          } ${
+                          } ${tileSetLocked ? 'grayscale opacity-70' : ''} ${
                             isSel
                               ? 'ring-2 ring-[#F8F3E6] shadow-[0_0_16px_rgba(248,243,230,0.35)] z-10 scale-[1.02]'
                               : 'border border-white/10 hover:border-white/40'
                           }`}
                         >
+                          {/* Locked exclusive relic badge */}
+                          {tileSetLocked && (
+                            <div className="absolute top-1 left-1 z-20 px-1 py-0.5 bg-rose-950/90 border border-rose-400/70 rounded text-[7px] font-mono font-bold text-rose-200 leading-none">
+                              ปิด
+                            </div>
+                          )}
+
                           {/* Top-right circular equipped hero avatar */}
                           {item.equippedToCharId && (
                             <div className="absolute top-1 right-1 z-20">
@@ -864,6 +878,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               {selectedItem ? (
                 (() => {
                   const norm = normalizeRelicItem(selectedItem);
+                  const isSetLocked = isRelicSetLocked(norm.setId);
                   const setDef = norm.setId ? RELIC_SET_MAP[norm.setId] : null;
                   const slotMeta = RELIC_SLOT_META[norm.slot];
                   const pieceInfo = setDef?.pieces[norm.slot];
@@ -1061,8 +1076,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           </div>
                         )}
 
+                        {/* Locked Exclusive Relic Notice */}
+                        {isSetLocked && (
+                          <div className="bg-rose-950/45 border border-rose-400/60 rounded-md px-3 py-2 text-xs text-rose-100 flex items-center gap-2">
+                            <Lock className="w-4 h-4 text-rose-300 shrink-0" />
+                            <span>อุปกรณ์เฉพาะของตัวละครที่ล็อกไว้ — ปิดใช้งานชั่วคราว</span>
+                          </div>
+                        )}
+
                         {/* Inline Enhance Panel (toggled from bottom Enhance pill) */}
-                        {inspectorMode === 'ENHANCE' && (onUpgradeRelicTo || onUpgradeRelic) && (
+                        {!isSetLocked && inspectorMode === 'ENHANCE' && (onUpgradeRelicTo || onUpgradeRelic) && (
                           <div className="bg-black/35 border border-amber-300/35 rounded-md p-3 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-bold text-[#FDE68A]">อัปเกรดอุปกรณ์ (+{level}/15)</span>
@@ -1143,7 +1166,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         )}
 
                         {/* Inline Hero Equip Selector */}
-                        {inspectorMode === 'EQUIP' && (
+                        {!isSetLocked && inspectorMode === 'EQUIP' && (
                           <div className="bg-black/35 border border-white/15 rounded-md p-3 space-y-2">
                             <div className="text-xs font-semibold text-[#FDE68A]">
                               เลือกไรเดอร์ที่ต้องการสวมใส่
@@ -1213,33 +1236,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       <div className="inv-action-pills shrink-0 grid grid-cols-2 gap-2 sm:gap-2.5">
                         <button
                           type="button"
+                          disabled={isSetLocked}
                           onClick={() => {
+                            if (isSetLocked) return;
                             soundFx.tap();
                             setInspectorMode((m) => (m === 'ENHANCE' ? 'OVERVIEW' : 'ENHANCE'));
                           }}
-                          className={`min-h-[42px] px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                            inspectorMode === 'ENHANCE'
+                          className={`min-h-[42px] px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 ${
+                            inspectorMode === 'ENHANCE' && !isSetLocked
                               ? 'bg-[#E2C275] text-[#141724]'
                               : 'bg-[#EAE6DC] hover:bg-white text-[#141724]'
                           }`}
                         >
                           <ArrowUpCircle className="w-4 h-4" />
-                          <span>{level >= 15 ? 'จัดการชิ้นนี้' : 'อัปเกรด'}</span>
+                          <span>{isSetLocked ? 'ปิดใช้งาน' : level >= 15 ? 'จัดการชิ้นนี้' : 'อัปเกรด'}</span>
                         </button>
                         <button
                           type="button"
+                          disabled={isSetLocked}
                           onClick={() => {
+                            if (isSetLocked) return;
                             soundFx.tap();
                             setInspectorMode((m) => (m === 'EQUIP' ? 'OVERVIEW' : 'EQUIP'));
                           }}
-                          className={`min-h-[42px] px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                            inspectorMode === 'EQUIP'
+                          className={`min-h-[42px] px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 ${
+                            inspectorMode === 'EQUIP' && !isSetLocked
                               ? 'bg-emerald-300 text-[#141724]'
                               : 'bg-[#EAE6DC] hover:bg-white text-[#141724]'
                           }`}
                         >
                           <Shield className="w-4 h-4" />
-                          <span>{equippedChar ? 'เปลี่ยนผู้สวม' : 'สวมใส่'}</span>
+                          <span>{isSetLocked ? 'ล็อกไว้' : equippedChar ? 'เปลี่ยนผู้สวม' : 'สวมใส่'}</span>
                         </button>
                       </div>
                     </>
@@ -1554,16 +1581,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {shardEntries.map((h) => {
                   const c = CHARACTER_MAP[h.charId];
                   const rc = c ? RARITY_COLORS[c.rarity] : RARITY_COLORS.R;
+                  const locked = isCharLocked(h.charId);
                   return (
                     <div
                       key={h.charId}
-                      className={`rounded-[4px] overflow-hidden border ${rc.border} bg-black/35 flex flex-col items-center text-center p-3 gap-1.5`}
+                      className={`rounded-[4px] overflow-hidden border ${rc.border} bg-black/35 flex flex-col items-center text-center p-3 gap-1.5 ${locked ? 'opacity-55 grayscale' : ''}`}
                     >
                       <Gem className={`w-6 h-6 ${rc.text}`} />
                       <div className="text-xs font-bold text-[#F5F1E6] truncate w-full">{c?.name}</div>
                       <div className="text-xs font-mono font-bold text-[#FDE68A] tabular-nums">
                         ×{h.shards}
                       </div>
+                      {locked && (
+                        <span className="text-[9px] font-mono text-rose-300 inline-flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5" /> ปิดชั่วคราว
+                        </span>
+                      )}
                     </div>
                   );
                 })}

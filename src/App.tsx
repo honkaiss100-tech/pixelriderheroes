@@ -33,6 +33,12 @@ import { HEISEI_RIDER_EMBLEMS } from './data/heiseiRiderEmblems';
 import { ARENA_COSMETICS, getArenaLeague } from './data/modesData';
 import { MODE_UNLOCK_MAP, MODE_UNLOCKS } from './data/modeUnlocks';
 import { MYTHIC_EVENT_ASSETS, MythicEventStage } from './data/mythicEventData';
+import {
+  isCharLocked,
+  isRelicSetLocked,
+  isWishBannerLocked,
+  MYTHIC_EVENT_DISABLED,
+} from './data/contentLocks';
 import { STAGE_BACKGROUNDS } from './data/stageBackgrounds';
 import {
   autoPickBestRelicsForHero,
@@ -237,7 +243,7 @@ export default function App() {
   const [activePanel, setActivePanel] = useState<GamePanel>('BATTLE');
   const [initialModeView, setInitialModeView] = useState<GameModeId | 'OVERVIEW'>('OVERVIEW');
   const [initialSummonBanner, setInitialSummonBanner] = useState<WishBannerId>(() =>
-    save.tutorialStep === 'NEED_SUMMON' ? 'STANDARD' : 'MYTHIC'
+    save.tutorialStep === 'NEED_SUMMON' ? 'STANDARD' : MYTHIC_EVENT_DISABLED ? 'EVENT_1' : 'MYTHIC'
   );
   const [activeModeBattle, setActiveModeBattle] = useState<ModeBattleConfig | null>(null);
   const [showMoreModal, setShowMoreModal] = useState(false);
@@ -937,6 +943,7 @@ export default function App() {
   };
 
   const handleLevelUp = (charId: string, levels: number) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || !hero.unlocked) return prev;
@@ -963,6 +970,7 @@ export default function App() {
   };
 
   const handleEvolve = (charId: string) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || hero.evolution >= 5) return prev;
@@ -981,6 +989,7 @@ export default function App() {
   };
 
   const handleEvolveWithCrystal = (charId: string) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || hero.evolution >= 5) return prev;
@@ -999,6 +1008,7 @@ export default function App() {
   };
 
   const handleUpgradeSkill = (charId: string) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || hero.skillLevel >= 10) return prev;
@@ -1017,6 +1027,7 @@ export default function App() {
   };
 
   const handleUpgradeSkillWithModule = (charId: string) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || hero.skillLevel >= 10) return prev;
@@ -1035,6 +1046,7 @@ export default function App() {
   };
 
   const handleAwaken = (charId: string) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || hero.awakening >= 5) return prev;
@@ -1056,9 +1068,11 @@ export default function App() {
   };
 
   const handleEquipItem = (itemUid: string, charId: string | null) => {
+    if (charId && isCharLocked(charId)) return;
     setSave((prev) => {
       const targetItem = prev.inventory.find((i) => i.uid === itemUid);
       if (!targetItem) return prev;
+      if (charId && isRelicSetLocked(targetItem.setId)) return prev;
       const nextInventory = prev.inventory.map((item) => {
         if (item.uid === itemUid) {
           return { ...item, equippedToCharId: charId };
@@ -1166,7 +1180,7 @@ export default function App() {
   const handleUpgradeRelicTo = (itemUid: string, targetLevel: number) => {
     setSave((prev) => {
       const target = prev.inventory.find((i) => i.uid === itemUid);
-      if (!target) return prev;
+      if (!target || isRelicSetLocked(target.setId)) return prev;
       const cost = getRelicMultiUpgradeCost(target, targetLevel);
       if (cost.maxed || cost.steps <= 0 || prev.gold < cost.gold || prev.materials.gearAlloy < cost.alloy) {
         return prev;
@@ -1198,6 +1212,7 @@ export default function App() {
     useResin: boolean;
     mainStatKey?: RelicStatKey;
   }): EquipmentItem | null => {
+    if (isRelicSetLocked(opts.setId)) return null;
     const remainsCost = opts.rarity === 'UR' ? 200 : 100;
     const resinCost = opts.useResin ? 1 : 0;
     if (
@@ -1249,6 +1264,7 @@ export default function App() {
   };
 
   const handleAutoEquipHeroRelics = (charId: string) => {
+    if (isCharLocked(charId)) return;
     const char = CHARACTER_MAP[charId];
     if (!char) return;
     setSave((prev) => {
@@ -1279,6 +1295,7 @@ export default function App() {
   };
 
   const handleUnlockHeroForm = (charId: string) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       const catalyst = prev.materials.formCatalyst || 0;
@@ -1302,6 +1319,7 @@ export default function App() {
   };
 
   const handleToggleHeroForm = (charId: string, forceMode?: RiderFormMode) => {
+    if (isCharLocked(charId)) return;
     setSave((prev) => {
       const hero = prev.heroes[charId];
       if (!hero || !hero.unlocked || !hero.formUnlocked) return prev;
@@ -1372,7 +1390,7 @@ export default function App() {
 
   const handleAutoAssignBestTeam = () => {
     setSave((prev) => {
-      const unlocked = CHARACTERS.filter((c) => prev.heroes[c.id]?.unlocked);
+      const unlocked = CHARACTERS.filter((c) => !isCharLocked(c.id) && prev.heroes[c.id]?.unlocked);
       if (unlocked.length === 0) return prev;
       const sorted = [...unlocked].sort((a, b) => {
         const pa = computeHeroStats(a, prev.heroes[a.id], prev.inventory, prev.base?.research).power;
@@ -1437,6 +1455,7 @@ export default function App() {
   };
 
   const handleSummon = (count: 1 | 10, bannerId: WishBannerId) => {
+    if (isWishBannerLocked(bannerId)) return null;
     const cost = count === 1 ? 160 : 1600;
     const mythicTickets = save.mythicEvent?.summonTickets || 0;
     const useTicket = bannerId === 'MYTHIC' && mythicTickets >= count;
@@ -1558,6 +1577,7 @@ export default function App() {
   };
 
   const handleStartEventBattle = (stage: MythicEventStage) => {
+    if (MYTHIC_EVENT_DISABLED) return;
     soundFx.tap();
     const config: ModeBattleConfig = {
       modeTitle: '仮面ライダーマイス · EVENT',
@@ -1757,6 +1777,7 @@ export default function App() {
   isOverlayOpenRef.current = isMenuOverlayOpen;
 
   const openMythicEventSpace = () => {
+    if (MYTHIC_EVENT_DISABLED) return;
     if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
     soundFx.sparkle();
     setShowMoreModal(false);
@@ -1865,7 +1886,7 @@ export default function App() {
             setShowStarterGuide(true);
           }}
           onTransitionToStage={handleTransitionToStage}
-          onOpenEvent={openMythicEventSpace}
+          onOpenEvent={MYTHIC_EVENT_DISABLED ? undefined : openMythicEventSpace}
           onOpenMore={() => {
             if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
             setShowMoreGuide(false);
@@ -2317,7 +2338,7 @@ export default function App() {
                 <div className="realm-resources flex items-center gap-1.5 sm:gap-2 bg-[#0A0E1B]/90 border border-white/15 px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-mono tabular-nums whitespace-nowrap">
                   {activePanel === 'SUMMON' && (
                     <>
-                      {(save.mythicEvent?.summonTickets || 0) > 0 && (
+                      {!MYTHIC_EVENT_DISABLED && (save.mythicEvent?.summonTickets || 0) > 0 && (
                         <>
                           <span className="inline-flex items-center gap-1 text-pink-300 font-bold">
                             <Ticket className="w-3 h-3 text-pink-400" />
@@ -2808,7 +2829,7 @@ export default function App() {
       )}
 
       {/* KAMEN RIDER MY-TH SPECIAL EVENT VIEW */}
-      {showMythicEventModal && (
+      {!MYTHIC_EVENT_DISABLED && showMythicEventModal && (
         <MythicEventView
           save={save}
           onUpdateSave={(updater) => setSave((prev) => updater(prev))}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bot, Crown, Globe, RefreshCw, Shield, Sparkles, Swords, Trophy, UserCheck } from 'lucide-react';
 import { STAGE_BACKGROUNDS } from '../../data/stageBackgrounds';
 import { CHARACTER_MAP, CHARACTERS } from '../../data/characters';
+import { isCharLocked } from '../../data/contentLocks';
 import {
   ARENA_COSMETICS,
   ARENA_LEAGUES,
@@ -57,7 +58,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   const defPower = computeTeamPower(save, save.arena.defenseTeamIds);
   const hasAtkTeam = save.teamIds.some((id) => Boolean(id && save.heroes[id]?.unlocked));
   const league = getArenaLeague(save.arena.rating);
-  const unlockedRiders = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked);
+  const unlockedRiders = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked && !isCharLocked(c.id));
   const myUid = authSession?.mode === 'FIREBASE' ? authSession.uid : null;
 
   const loadArenaPlayers = useCallback(

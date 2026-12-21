@@ -15,6 +15,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { CHARACTERS } from '../data/characters';
+import { getCharLockReasonTh, isCharLocked, isRelicSetLocked } from '../data/contentLocks';
 import { CODEX_ENEMIES, CodexEnemyEntry, toCodexEnemyDef } from '../data/codexData';
 import { resolveEnemyKit } from '../data/enemySkillSystem';
 import {
@@ -397,6 +398,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 const owned = Boolean(save.heroes[c.id]?.unlocked);
                 const selected = activeRider.id === c.id;
                 const rc = RARITY_COLORS[c.rarity];
+                const charLocked = isCharLocked(c.id);
                 return (
                   <button
                     key={c.id}
@@ -408,12 +410,12 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                       selected
                         ? 'bg-[#17203A] border-[#D9B675]'
                         : 'bg-[#101424] border-white/10 hover:border-white/25'
-                    }`}
+                    } ${charLocked ? 'opacity-65' : ''}`}
                   >
                     <RarityCharacterFrame
                       rarity={c.rarity}
                       size="xs"
-                      dimmed={!owned}
+                      dimmed={!owned || charLocked}
                       className="codex-roster-frame"
                     >
                       <PixelSprite character={c} mode="BATTLE" anim="IDLE" size={40} />
@@ -448,7 +450,11 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                         </span>
                       </div>
                       <div className="text-[10px] font-mono mt-0.5">
-                        {owned ? (
+                        {charLocked ? (
+                          <span className="text-rose-300 inline-flex items-center gap-1 font-bold">
+                            <Lock className="w-2.5 h-2.5" /> ปิดชั่วคราว
+                          </span>
+                        ) : owned ? (
                           <span className="text-emerald-300">
                             OWNED · LV {save.heroes[c.id].level}
                           </span>
@@ -553,7 +559,17 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                       MY-TH EVENT
                     </span>
                   )}
+                  {isCharLocked(activeRider.id) && (
+                    <span className="px-1.5 py-0.5 bg-rose-950/90 border border-rose-400/80 text-rose-200 text-[9px] font-bold inline-flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> ปิดชั่วคราว
+                    </span>
+                  )}
                 </div>
+                {isCharLocked(activeRider.id) && (
+                  <div className="bg-rose-950/40 border border-rose-400/60 px-2.5 py-1.5 text-[11px] text-rose-100">
+                    {getCharLockReasonTh(activeRider.id) || 'ตัวละครนี้ถูกล็อกไว้ชั่วคราว'}
+                  </div>
+                )}
                 <h3
                   className="text-lg sm:text-xl font-bold text-white leading-tight break-words"
                   style={{ fontFamily: 'var(--font-display)' }}
@@ -1103,6 +1119,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 {filteredRelics.map((setDef) => {
                   const sel = setDef.id === activeRelicSet.id;
                   const ownedCount = ownedCountBySet[setDef.id] || 0;
+                  const setLocked = isRelicSetLocked(setDef.id);
                   return (
                     <button
                       key={setDef.id}
@@ -1116,14 +1133,14 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                           : setDef.isSecret
                             ? 'bg-[#190D24] border-fuchsia-500/40 hover:border-fuchsia-400'
                             : 'bg-[#101424] border-white/10 hover:border-white/25'
-                      }`}
+                      } ${setLocked ? 'opacity-65' : ''}`}
                     >
                       <div
                         style={{
                           borderColor: RIDER_RELIC_VISUALS[setDef.id]?.frameBorder || '#64748B',
                           background: `linear-gradient(180deg, ${RIDER_RELIC_VISUALS[setDef.id]?.frameBgTop || '#12172B'}, ${RIDER_RELIC_VISUALS[setDef.id]?.frameBgBottom || '#090B14'})`,
                         }}
-                        className="shrink-0 border-2 p-1 grid grid-cols-2 gap-0.5"
+                        className={`shrink-0 border-2 p-1 grid grid-cols-2 gap-0.5 ${setLocked ? 'grayscale' : ''}`}
                       >
                         {(['helm', 'armor', 'weapon', 'relic'] as EquipSlot[]).map((sl) => (
                           <RelicIcon key={sl} setId={setDef.id} slot={sl} size={20} showSlotBadge={false} showRarityFrame={false} />
@@ -1135,9 +1152,17 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                             {setDef.codexNumber ? `#${String(setDef.codexNumber).padStart(2, '0')} · ` : ''}
                             {setDef.name}
                           </span>
-                          <span className="text-[10px] font-mono tabular-nums text-cyan-300 shrink-0">
-                            {setDef.isSecret ? 'SECRET · ' : ''}
-                            {ownedCount} ในคลัง
+                          <span className={`text-[10px] font-mono tabular-nums shrink-0 ${setLocked ? 'text-rose-300 font-bold' : 'text-cyan-300'}`}>
+                            {setLocked ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Lock className="w-2.5 h-2.5" /> ปิดชั่วคราว
+                              </span>
+                            ) : (
+                              <>
+                                {setDef.isSecret ? 'SECRET · ' : ''}
+                                {ownedCount} ในคลัง
+                              </>
+                            )}
                           </span>
                         </div>
                         <div className="text-[11px] text-amber-200 truncate">
@@ -1187,6 +1212,11 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                           className={`px-1.5 py-0.5 text-[10px] font-mono border ${RARITY_COLORS[activeRelicSet.tierRarity].bg} ${RARITY_COLORS[activeRelicSet.tierRarity].border} ${RARITY_COLORS[activeRelicSet.tierRarity].text}`}
                         >
                           {activeRelicSet.tierRarity}
+                        </span>
+                      )}
+                      {isRelicSetLocked(activeRelicSet.id) && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-rose-950/90 border border-rose-400/80 text-rose-200 inline-flex items-center gap-1">
+                          <Lock className="w-3 h-3" /> ปิดใช้งานชั่วคราว
                         </span>
                       )}
                     </h3>

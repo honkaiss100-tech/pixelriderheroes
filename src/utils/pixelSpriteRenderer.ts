@@ -39,6 +39,43 @@ import { KUUGA_ANIM_SPRITES, KuugaAnimPose } from '../data/kuugaAnimSprites';
 import { RYUKI_ANIM_SPRITES, RyukiAnimPose } from '../data/ryukiAnimSprites';
 import { OOO_ANIM_SPRITES, OooAnimPose } from '../data/oooAnimSprites';
 import { ZEZTZ_ANIM_SPRITES, ZeztzAnimPose } from '../data/zeztzAnimSprites';
+import { W_ANIM_SPRITES, WAnimPose } from '../data/wAnimSprites';
+import {
+  W_FINISHER_SPRITES,
+  W_FX_SPRITES,
+  WFinisherPose,
+  WFxSpriteKey,
+} from '../data/wFinisherSprites';
+import { WIZARD_ANIM_SPRITES, WizardAnimPose } from '../data/wizardAnimSprites';
+import {
+  WIZARD_FX_SPRITES,
+  WIZARD_INBETWEEN_FRAMES,
+  WIZARD_KEY_POSES,
+  WIZARD_STRIKE_TIMELINE,
+  WizardFxSpriteKey,
+  WizardKeyPoseId,
+} from '../data/wizardFinisherSprites';
+import { FOURZE_ANIM_SPRITES, FourzeAnimPose } from '../data/fourzeAnimSprites';
+import {
+  FOURZE_FINISHER_TIMELINE,
+  FOURZE_FX_SPRITES,
+  FOURZE_INBETWEEN_FRAMES,
+  FourzeFxSpriteKey,
+} from '../data/fourzeFinisherSprites';
+import { GAIM_ANIM_SPRITES, GaimAnimPose } from '../data/gaimAnimSprites';
+import {
+  GAIM_FINISHER_TIMELINE,
+  GAIM_FX_SPRITES,
+  GAIM_INBETWEEN_FRAMES,
+  GaimFxSpriteKey,
+} from '../data/gaimFinisherSprites';
+import { ZIO_ANIM_SPRITES, ZioAnimPose } from '../data/zioAnimSprites';
+import {
+  ZIO_FINISHER_TIMELINE,
+  ZIO_FX_SPRITES,
+  ZIO_INBETWEEN_FRAMES,
+  ZioFxSpriteKey,
+} from '../data/zioFinisherSprites';
 import { AnimState, CharacterDefinition, EnemyDefinition, RiderFormMode, SpriteMode } from '../types/game';
 import { drawHyperMutekiPixelFrame } from './mutekiSpriteRenderer';
 
@@ -89,6 +126,21 @@ const ryukiAnimCache = new Map<RyukiAnimPose, CachedSpritePair>();
 const buildAnimCache = new Map<BuildAnimPose, CachedSpritePair>();
 const decadeAnimCache = new Map<DecadeAnimPose, CachedSpritePair>();
 const oooAnimCache = new Map<OooAnimPose, CachedSpritePair>();
+const wAnimCache = new Map<WAnimPose, CachedSpritePair>();
+const wFinisherCache = new Map<WFinisherPose, CachedSpritePair>();
+const wFxCache = new Map<WFxSpriteKey, HTMLCanvasElement>();
+const wizardAnimCache = new Map<WizardAnimPose, CachedSpritePair>();
+const wizardFrameCache = new Map<string, CachedSpritePair>();
+const wizardFxCache = new Map<WizardFxSpriteKey, HTMLCanvasElement>();
+const fourzeAnimCache = new Map<FourzeAnimPose, CachedSpritePair>();
+const fourzeFrameCache = new Map<string, CachedSpritePair>();
+const fourzeFxCache = new Map<FourzeFxSpriteKey, HTMLCanvasElement>();
+const gaimAnimCache = new Map<GaimAnimPose, CachedSpritePair>();
+const gaimFrameCache = new Map<string, CachedSpritePair>();
+const gaimFxCache = new Map<GaimFxSpriteKey, HTMLCanvasElement>();
+const zioAnimCache = new Map<ZioAnimPose, CachedSpritePair>();
+const zioFrameCache = new Map<string, CachedSpritePair>();
+const zioFxCache = new Map<ZioFxSpriteKey, HTMLCanvasElement>();
 
 const NORMAL_FALLBACK_IDS: MonsterModelId[] = [
   'shocker-combatman',
@@ -339,6 +391,673 @@ function getExAidAnimCanvases(pose: ExAidAnimPose): CachedSpritePair | null {
   const built = buildCanvasPair(s.matrix, s.width, s.height, '#EC4899', s.bottomGapPx);
   if (built) exAidAnimCache.set(pose, built);
   return built;
+}
+
+function getWAnimCanvases(pose: WAnimPose): CachedSpritePair | null {
+  const existing = wAnimCache.get(pose);
+  if (existing) return existing;
+  const s = W_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#22C55E', s.bottomGapPx);
+  if (built) wAnimCache.set(pose, built);
+  return built;
+}
+
+function getWFinisherCanvases(pose: WFinisherPose): CachedSpritePair | null {
+  const existing = wFinisherCache.get(pose);
+  if (existing) return existing;
+  const s = W_FINISHER_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#A855F7', s.bottomGapPx);
+  if (built) wFinisherCache.set(pose, built);
+  return built;
+}
+
+function getWFxCanvas(fxKey: WFxSpriteKey): HTMLCanvasElement | null {
+  const existing = wFxCache.get(fxKey);
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const fx = W_FX_SPRITES[fxKey];
+  if (!fx) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = fx.width;
+  canvas.height = fx.height;
+  const cCtx = canvas.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < fx.height; r++) {
+    for (let c = 0; c < fx.width; c++) {
+      const hex = fx.matrix[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  wFxCache.set(fxKey, canvas);
+  return canvas;
+}
+
+/**
+ * Draw any Kamen Rider W CycloneJoker battle or Joker Extreme pose at Ex-Aid's exact 64px pixel grid.
+ */
+export function drawWPoseFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  pose: WAnimPose | WFinisherPose,
+  opts?: { isFinisherPose?: boolean; frame?: number; showShadow?: boolean; flash?: boolean; tint?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const useFin = opts?.isFinisherPose || (pose in W_FINISHER_SPRITES && !(pose in W_ANIM_SPRITES));
+  const canvases = useFin
+    ? getWFinisherCanvases(pose as WFinisherPose)
+    : getWAnimCanvases(pose as WAnimPose);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const f = (opts?.frame ?? 0) % 4;
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((canvases.bottomGapPx || 0) * unitScale);
+  const bobY = pose === 'IDLE' && (f === 1 || f === 2) ? -Math.max(1, Math.round(height * 0.015)) : 0;
+  const drawY = Math.max(1, groundY - drawH - gapOffset + bobY);
+
+  if (opts?.showShadow !== false && (canvases.bottomGapPx || 0) <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    const shadowW = Math.round(Math.min(width * 0.68, Math.max(drawW * 0.62, width * 0.34)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+
+  const src = opts?.flash ? canvases.flash : opts?.tint ? canvases.tint : canvases.normal;
+  ctx.drawImage(src, drawX, drawY, drawW, drawH);
+}
+
+export function drawWFxFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fxKey: WFxSpriteKey
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const fxCanvas = getWFxCanvas(fxKey);
+  if (!fxCanvas) return;
+  const scale = Math.min((width * 0.94) / fxCanvas.width, (height * 0.94) / fxCanvas.height);
+  const drawW = Math.max(4, Math.round(fxCanvas.width * scale));
+  const drawH = Math.max(4, Math.round(fxCanvas.height * scale));
+  ctx.drawImage(fxCanvas, Math.round((width - drawW) / 2), Math.round((height - drawH) / 2), drawW, drawH);
+}
+
+function getWizardAnimCanvases(pose: WizardAnimPose): CachedSpritePair | null {
+  const existing = wizardAnimCache.get(pose);
+  if (existing) return existing;
+  const s = WIZARD_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#EF4444', s.bottomGapPx);
+  if (built) wizardAnimCache.set(pose, built);
+  return built;
+}
+
+function getWizardMatrixCanvases(refKey: string): CachedSpritePair | null {
+  const existing = wizardFrameCache.get(refKey);
+  if (existing) return existing;
+  const src =
+    WIZARD_KEY_POSES[refKey as WizardKeyPoseId] ?? WIZARD_INBETWEEN_FRAMES[refKey];
+  if (!src) return null;
+  const built = buildCanvasPair(src.matrix, src.width, src.height, '#F97316', src.bottomGapPx);
+  if (built) wizardFrameCache.set(refKey, built);
+  return built;
+}
+
+function getWizardFxCanvas(fxKey: WizardFxSpriteKey): HTMLCanvasElement | null {
+  const existing = wizardFxCache.get(fxKey);
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const fx = WIZARD_FX_SPRITES[fxKey];
+  if (!fx) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = fx.width;
+  canvas.height = fx.height;
+  const cCtx = canvas.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < fx.height; r++) {
+    for (let c = 0; c < fx.width; c++) {
+      const hex = fx.matrix[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  wizardFxCache.set(fxKey, canvas);
+  return canvas;
+}
+
+export function drawWizardPoseFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  pose: WizardAnimPose | WizardKeyPoseId,
+  opts?: { isKeyPose?: boolean; showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const canvases = opts?.isKeyPose || pose in WIZARD_KEY_POSES
+    ? getWizardMatrixCanvases(pose)
+    : getWizardAnimCanvases(pose as WizardAnimPose);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((canvases.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && (canvases.bottomGapPx || 0) <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    const shadowW = Math.round(Math.min(width * 0.66, Math.max(drawW * 0.62, width * 0.34)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawWizardTimelineFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timelineIdx: number,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const meta = WIZARD_STRIKE_TIMELINE[Math.min(Math.max(0, timelineIdx), WIZARD_STRIKE_TIMELINE.length - 1)];
+  if (!meta) return;
+  const canvases = getWizardMatrixCanvases(meta.matrixRef);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((meta.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && meta.bottomGapPx <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.68, Math.max(drawW * 0.6, width * 0.32)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawWizardFxFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fxKey: WizardFxSpriteKey
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const fxCanvas = getWizardFxCanvas(fxKey);
+  if (!fxCanvas) return;
+  const scale = Math.min((width * 0.94) / fxCanvas.width, (height * 0.94) / fxCanvas.height);
+  const drawW = Math.max(4, Math.round(fxCanvas.width * scale));
+  const drawH = Math.max(4, Math.round(fxCanvas.height * scale));
+  ctx.drawImage(fxCanvas, Math.round((width - drawW) / 2), Math.round((height - drawH) / 2), drawW, drawH);
+}
+
+function getFourzeAnimCanvases(pose: FourzeAnimPose): CachedSpritePair | null {
+  const existing = fourzeAnimCache.get(pose);
+  if (existing) return existing;
+  const s = FOURZE_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#38BDF8', s.bottomGapPx);
+  if (built) fourzeAnimCache.set(pose, built);
+  return built;
+}
+
+function getFourzeMatrixCanvases(refKey: string): CachedSpritePair | null {
+  const existing = fourzeFrameCache.get(refKey);
+  if (existing) return existing;
+  const src = FOURZE_ANIM_SPRITES[refKey as FourzeAnimPose] ?? FOURZE_INBETWEEN_FRAMES[refKey];
+  if (!src) return null;
+  const built = buildCanvasPair(src.matrix, src.width, src.height, '#F97316', src.bottomGapPx);
+  if (built) fourzeFrameCache.set(refKey, built);
+  return built;
+}
+
+function getFourzeFxCanvas(fxKey: FourzeFxSpriteKey): HTMLCanvasElement | null {
+  const existing = fourzeFxCache.get(fxKey);
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const fx = FOURZE_FX_SPRITES[fxKey];
+  if (!fx) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = fx.width;
+  canvas.height = fx.height;
+  const cCtx = canvas.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < fx.height; r++) {
+    for (let c = 0; c < fx.width; c++) {
+      const hex = fx.matrix[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  fourzeFxCache.set(fxKey, canvas);
+  return canvas;
+}
+
+export function drawFourzePoseFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  pose: FourzeAnimPose,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const canvases = getFourzeAnimCanvases(pose);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((canvases.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && (canvases.bottomGapPx || 0) <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.66, Math.max(drawW * 0.62, width * 0.34)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawFourzeTimelineFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timelineIdx: number,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const meta = FOURZE_FINISHER_TIMELINE[Math.min(Math.max(0, timelineIdx), FOURZE_FINISHER_TIMELINE.length - 1)];
+  if (!meta) return;
+  const canvases = getFourzeMatrixCanvases(meta.matrixRef);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((meta.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && meta.bottomGapPx <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.68, Math.max(drawW * 0.6, width * 0.32)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawFourzeFxFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fxKey: FourzeFxSpriteKey
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const fxCanvas = getFourzeFxCanvas(fxKey);
+  if (!fxCanvas) return;
+  const scale = Math.min((width * 0.94) / fxCanvas.width, (height * 0.94) / fxCanvas.height);
+  const drawW = Math.max(4, Math.round(fxCanvas.width * scale));
+  const drawH = Math.max(4, Math.round(fxCanvas.height * scale));
+  ctx.drawImage(fxCanvas, Math.round((width - drawW) / 2), Math.round((height - drawH) / 2), drawW, drawH);
+}
+
+function getGaimAnimCanvases(pose: GaimAnimPose): CachedSpritePair | null {
+  const existing = gaimAnimCache.get(pose);
+  if (existing) return existing;
+  const s = GAIM_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#F97316', s.bottomGapPx);
+  if (built) gaimAnimCache.set(pose, built);
+  return built;
+}
+
+function getGaimMatrixCanvases(refKey: string): CachedSpritePair | null {
+  const existing = gaimFrameCache.get(refKey);
+  if (existing) return existing;
+  const src = GAIM_ANIM_SPRITES[refKey as GaimAnimPose] ?? GAIM_INBETWEEN_FRAMES[refKey];
+  if (!src) return null;
+  const built = buildCanvasPair(src.matrix, src.width, src.height, '#F97316', src.bottomGapPx);
+  if (built) gaimFrameCache.set(refKey, built);
+  return built;
+}
+
+function getGaimFxCanvas(fxKey: GaimFxSpriteKey): HTMLCanvasElement | null {
+  const existing = gaimFxCache.get(fxKey);
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const fx = GAIM_FX_SPRITES[fxKey];
+  if (!fx) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = fx.width;
+  canvas.height = fx.height;
+  const cCtx = canvas.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < fx.height; r++) {
+    for (let c = 0; c < fx.width; c++) {
+      const hex = fx.matrix[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  gaimFxCache.set(fxKey, canvas);
+  return canvas;
+}
+
+export function drawGaimPoseFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  pose: GaimAnimPose,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const canvases = getGaimAnimCanvases(pose);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((canvases.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && (canvases.bottomGapPx || 0) <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.66, Math.max(drawW * 0.62, width * 0.34)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawGaimTimelineFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timelineIdx: number,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const meta = GAIM_FINISHER_TIMELINE[Math.min(Math.max(0, timelineIdx), GAIM_FINISHER_TIMELINE.length - 1)];
+  if (!meta) return;
+  const canvases = getGaimMatrixCanvases(meta.matrixRef);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((meta.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && meta.bottomGapPx <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.68, Math.max(drawW * 0.6, width * 0.32)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawGaimFxFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fxKey: GaimFxSpriteKey
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const fxCanvas = getGaimFxCanvas(fxKey);
+  if (!fxCanvas) return;
+  const scale = Math.min((width * 0.94) / fxCanvas.width, (height * 0.94) / fxCanvas.height);
+  const drawW = Math.max(4, Math.round(fxCanvas.width * scale));
+  const drawH = Math.max(4, Math.round(fxCanvas.height * scale));
+  ctx.drawImage(fxCanvas, Math.round((width - drawW) / 2), Math.round((height - drawH) / 2), drawW, drawH);
+}
+
+function getZioAnimCanvases(pose: ZioAnimPose): CachedSpritePair | null {
+  const existing = zioAnimCache.get(pose);
+  if (existing) return existing;
+  const s = ZIO_ANIM_SPRITES[pose];
+  if (!s) return null;
+  const built = buildCanvasPair(s.matrix, s.width, s.height, '#EC4899', s.bottomGapPx);
+  if (built) zioAnimCache.set(pose, built);
+  return built;
+}
+
+function getZioMatrixCanvases(refKey: string): CachedSpritePair | null {
+  const existing = zioFrameCache.get(refKey);
+  if (existing) return existing;
+  const src = ZIO_ANIM_SPRITES[refKey as ZioAnimPose] ?? ZIO_INBETWEEN_FRAMES[refKey];
+  if (!src) return null;
+  const built = buildCanvasPair(src.matrix, src.width, src.height, '#EC4899', src.bottomGapPx);
+  if (built) zioFrameCache.set(refKey, built);
+  return built;
+}
+
+function getZioFxCanvas(fxKey: ZioFxSpriteKey): HTMLCanvasElement | null {
+  const existing = zioFxCache.get(fxKey);
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const fx = ZIO_FX_SPRITES[fxKey];
+  if (!fx) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = fx.width;
+  canvas.height = fx.height;
+  const cCtx = canvas.getContext('2d');
+  if (!cCtx) return null;
+  for (let r = 0; r < fx.height; r++) {
+    for (let c = 0; c < fx.width; c++) {
+      const hex = fx.matrix[r]?.[c];
+      if (!hex) continue;
+      cCtx.fillStyle = hex;
+      cCtx.fillRect(c, r, 1, 1);
+    }
+  }
+  zioFxCache.set(fxKey, canvas);
+  return canvas;
+}
+
+export function drawZioPoseFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  pose: ZioAnimPose,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const canvases = getZioAnimCanvases(pose);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((canvases.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && (canvases.bottomGapPx || 0) <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.66, Math.max(drawW * 0.62, width * 0.34)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawZioTimelineFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timelineIdx: number,
+  opts?: { showShadow?: boolean; flash?: boolean }
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const meta = ZIO_FINISHER_TIMELINE[Math.min(Math.max(0, timelineIdx), ZIO_FINISHER_TIMELINE.length - 1)];
+  if (!meta) return;
+  const canvases = getZioMatrixCanvases(meta.matrixRef);
+  if (!canvases) return;
+
+  const unitScale = (height * 0.84) / 64;
+  let drawW = Math.max(10, Math.round(canvases.width * unitScale));
+  let drawH = Math.max(10, Math.round(canvases.height * unitScale));
+  if (drawW > width * 0.94) {
+    const shrink = (width * 0.94) / drawW;
+    drawW = Math.round(drawW * shrink);
+    drawH = Math.round(drawH * shrink);
+  }
+  const groundY = Math.round(height * 0.92);
+  const drawX = Math.round((width - drawW) / 2);
+  const gapOffset = Math.round((meta.bottomGapPx || 0) * unitScale);
+  const drawY = Math.max(1, groundY - drawH - gapOffset);
+
+  if (opts?.showShadow !== false && meta.bottomGapPx <= 1) {
+    const px = Math.max(1, Math.floor(Math.min(width / 34, height / 38)));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    const shadowW = Math.round(Math.min(width * 0.68, Math.max(drawW * 0.6, width * 0.32)));
+    ctx.fillRect(
+      Math.round((width - shadowW) / 2),
+      groundY - Math.max(2, Math.round(px * 0.8)),
+      shadowW,
+      Math.max(3, Math.round(px * 1.1))
+    );
+  }
+  ctx.drawImage(opts?.flash ? canvases.flash : canvases.normal, drawX, drawY, drawW, drawH);
+}
+
+export function drawZioFxFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fxKey: ZioFxSpriteKey
+) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const fxCanvas = getZioFxCanvas(fxKey);
+  if (!fxCanvas) return;
+  const scale = Math.min((width * 0.94) / fxCanvas.width, (height * 0.94) / fxCanvas.height);
+  const drawW = Math.max(4, Math.round(fxCanvas.width * scale));
+  const drawH = Math.max(4, Math.round(fxCanvas.height * scale));
+  ctx.drawImage(fxCanvas, Math.round((width - drawW) / 2), Math.round((height - drawH) / 2), drawW, drawH);
 }
 
 function getAgitoAnimCanvases(pose: AgitoAnimPose): CachedSpritePair | null {
@@ -1998,6 +2717,492 @@ export function drawCharacterPixelFrame(
         ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
         ctx.fillStyle = '#EC4899';
         ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-W: Authentic 10-Pose Animation Sprites for Kamen Rider W (PR-016)
+  // =========================================================================
+  if (char.id === 'PR-016') {
+    const pose: WAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE'
+        ? 'IDLE'
+        : anim === 'VICTORY'
+          ? 'GUARD'
+          : anim === 'RUN'
+            ? 'RUN'
+            : anim === 'DASH'
+              ? 'DODGE'
+              : anim === 'ATTACK'
+                ? f < 2
+                  ? 'ATTACK'
+                  : 'KICK'
+                : anim === 'SLASH'
+                  ? 'KICK'
+                  : anim === 'SKILL'
+                    ? f < 2
+                      ? 'MEMORY_CHANGE'
+                      : 'SKILL'
+                    : anim === 'FINISHER'
+                      ? 'FINISHER'
+                      : 'HURT';
+
+    const wCanvases = getWAnimCanvases(pose);
+    if (wCanvases) {
+      // Exact Ex-Aid 64px uniform scale
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(wCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(wCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(1, Math.round(px * 1.1))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? (f % 2 === 0 ? 3 : 1)
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((wCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      // Ground shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.30)' : 'rgba(0, 0, 0, 0.50)';
+      const shadowW = Math.round(Math.min(width * 0.74, Math.max(drawW * 0.62, width * 0.36)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      // Dash green/purple wind afterimage ghost
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(wCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Dual Cyclone green (left) / Joker purple (right) pixel aura
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#22C55E';
+        ctx.fillRect(Math.round(width * 0.18), groundY - 3, Math.round(width * 0.32), 2);
+        ctx.fillRect(Math.round(drawX - 2), Math.round(drawY + drawH * 0.20 - shift * 3), 2, Math.round(drawH * 0.44));
+        ctx.fillStyle = '#A855F7';
+        ctx.fillRect(Math.round(width * 0.50), groundY - 3, Math.round(width * 0.32), 2);
+        ctx.fillRect(Math.round(drawX + drawW), Math.round(drawY + drawH * 0.20 + shift * 3), 2, Math.round(drawH * 0.44));
+      }
+
+      const src = isDamageFlash ? wCanvases.flash : wCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      if (mode === 'BATTLE' && anim === 'VICTORY') {
+        const sp = f % 2 === 0 ? -3 : 0;
+        ctx.fillStyle = '#4ADE80';
+        ctx.fillRect(drawX - 4, drawY + 4 + sp, Math.max(3, px * 1.3), Math.max(3, px * 1.3));
+        ctx.fillStyle = '#C084FC';
+        ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.3), Math.max(3, px * 1.3));
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-WZ: Clean Flame Style Sprites for Kamen Rider Wizard (PR-017)
+  // =========================================================================
+  if (char.id === 'PR-017' && formMode !== 'FINAL') {
+    const pose: WizardAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DODGE'
+            : anim === 'ATTACK'
+              ? f < 2
+                ? 'ATTACK'
+                : 'KICK'
+              : anim === 'SLASH'
+                ? 'KICK'
+                : anim === 'SKILL'
+                  ? f < 2
+                    ? 'GUARD'
+                    : 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+
+    const wzCanvases = getWizardAnimCanvases(pose);
+    if (wzCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(wzCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(wzCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.4))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+              : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? (f % 2 === 0 ? 3 : 1)
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((wzCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.34)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(wzCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Separate Flame Style crimson/gold ground magic pulse for SKILL / FINISHER / VICTORY
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(Math.round(width * 0.18), groundY - 3, Math.round(width * 0.64), 2);
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(Math.round(width * 0.28), groundY - 4, Math.round(width * 0.44), 1);
+      }
+
+      const src = isDamageFlash ? wzCanvases.flash : wzCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-FZ: Clean Base States Sprites for Kamen Rider Fourze (PR-010)
+  // =========================================================================
+  if (char.id === 'PR-010' && formMode !== 'FINAL') {
+    const pose: FourzeAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DODGE'
+            : anim === 'ATTACK'
+              ? 'ATTACK'
+              : anim === 'SLASH'
+                ? 'SLASH'
+                : anim === 'SKILL'
+                  ? 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'FINISHER'
+                    : 'HURT';
+
+    const fzCanvases = getFourzeAnimCanvases(pose);
+    if (fzCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(fzCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(fzCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+              : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? (f % 2 === 0 ? 3 : 1)
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((fzCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.34)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(fzCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Draw canon separate modules on FINISHER preview (Rocket = Right Forearm, Drill = Left Shin)
+      const src = isDamageFlash ? fzCanvases.flash : fzCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        const rocketCanvas = getFourzeFxCanvas('ROCKET_MODULE');
+        const drillCanvas = getFourzeFxCanvas('DRILL_MODULE');
+        if (rocketCanvas) {
+          const rw = Math.round(drawW * 0.44);
+          const rh = Math.round((rw * rocketCanvas.height) / rocketCanvas.width);
+          ctx.drawImage(rocketCanvas, drawX - Math.round(rw * 0.36), drawY + Math.round(drawH * 0.26), rw, rh);
+        }
+        if (drillCanvas) {
+          const dw = Math.round(drawW * 0.48);
+          const dh = Math.round((dw * drillCanvas.height) / drillCanvas.width);
+          ctx.drawImage(drillCanvas, drawX + Math.round(drawW * 0.64), drawY + Math.round(drawH * 0.58), dw, dh);
+        }
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-GM: Clean Orange Arms Sprites for Kamen Rider Gaim (PR-012)
+  // =========================================================================
+  if (char.id === 'PR-012' && formMode !== 'FINAL') {
+    const pose: GaimAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DODGE'
+            : anim === 'ATTACK'
+              ? f < 2
+                ? 'MUSOU_SABER'
+                : 'DAIDAIMARU'
+              : anim === 'SLASH'
+                ? 'DAIDAIMARU'
+                : anim === 'SKILL'
+                  ? 'NAGINATA'
+                  : anim === 'FINISHER'
+                    ? 'BURAI_KICK'
+                    : 'HURT';
+
+    const gmCanvases = getGaimAnimCanvases(pose);
+    if (gmCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(gmCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(gmCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+              : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? (f % 2 === 0 ? 3 : 1)
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((gmCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.34)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(gmCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      const src = isDamageFlash ? gmCanvases.flash : gmCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Independent Orange Slice Disc FX on FINISHER battle preview
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        const discCanvas = getGaimFxCanvas('ORANGE_SLICE_DISC');
+        if (discCanvas) {
+          const dw = Math.round(drawW * 0.42);
+          ctx.drawImage(discCanvas, drawX + drawW - Math.round(dw * 0.45), drawY + Math.round(drawH * 0.34), dw, dw);
+        }
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A1-ZO: Clean Base Form Sprites for Kamen Rider Zi-O (PR-003)
+  // =========================================================================
+  if (char.id === 'PR-003' && formMode !== 'FINAL') {
+    const pose: ZioAnimPose =
+      mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
+        ? 'IDLE'
+        : anim === 'RUN'
+          ? 'RUN'
+          : anim === 'DASH'
+            ? 'DODGE'
+            : anim === 'ATTACK'
+              ? f < 2
+                ? 'KEN_MODE'
+                : 'JU_MODE'
+              : anim === 'SLASH'
+                ? 'KEN_MODE'
+                : anim === 'SKILL'
+                  ? 'SKILL'
+                  : anim === 'FINISHER'
+                    ? 'TIME_BREAK'
+                    : 'HURT';
+
+    const zoCanvases = getZioAnimCanvases(pose);
+    if (zoCanvases) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(zoCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(zoCanvases.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+              : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? (f % 2 === 0 ? 3 : 1)
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const gapOffset = Math.round((zoCanvases.bottomGapPx || 0) * unitScale);
+      const drawY = groundY - drawH - gapOffset + bobY;
+
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.34)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.2))
+      );
+
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(zoCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      const src = isDamageFlash ? zoCanvases.flash : zoCanvases.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Independent Clock Portal FX on FINISHER battle preview (no weapons!)
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        const portalCanvas = getZioFxCanvas('TIME_CLOCK_PORTAL');
+        if (portalCanvas) {
+          const pw = Math.round(drawW * 0.46);
+          ctx.drawImage(portalCanvas, drawX + drawW - Math.round(pw * 0.42), drawY + Math.round(drawH * 0.32), pw, pw);
+        }
       }
       return;
     }

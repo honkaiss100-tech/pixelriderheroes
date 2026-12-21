@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Flame, Layers, RefreshCw, Shield, Swords, Trash2, Users } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
+import { isCharLocked } from '../data/contentLocks';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
 import { PlayerSaveState, RiderFormMode, TutorialStep } from '../types/game';
 import { computeHeroStats, computeTeamPower, RARITY_COLORS } from '../utils/gameLogic';
@@ -33,7 +34,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
   const [teamNotice, setTeamNotice] = useState<string | null>(null);
 
-  const unlockedChars = CHARACTERS.filter((c) => save.heroes[c.id]?.unlocked);
+  const unlockedChars = CHARACTERS.filter((c) => !isCharLocked(c.id) && save.heroes[c.id]?.unlocked);
   const teamPower = computeTeamPower(save);
   const activeCount = save.teamIds.filter(Boolean).length;
   const isTutorialTeam = tutorialStep === 'NEED_TEAM';

@@ -15,6 +15,7 @@ import { DEFAULT_SOUND_SETTINGS, normalizeSoundSettings } from './soundFx';
 import { createInitialPatrolState, normalizePatrolState } from './patrolFarming';
 import { STORY_MAX_STAMINA, computeStoryStamina } from '../data/storyData';
 import { createInitialMissionsState, getDayKey, normalizeMissionsState } from './missionsLogic';
+import { isCharLocked, isRelicSetLocked } from '../data/contentLocks';
 import {
   BaseProgressState,
   CharacterDefinition,
@@ -121,11 +122,11 @@ export interface WishBannerConfig {
 export const WISH_BANNERS: Record<WishBannerId, WishBannerConfig> = {
   EVENT_1: {
     id: 'EVENT_1',
-    title: 'Golden Mighty & Lucid Wish',
-    subtitle: 'Character Event Wish I · Kuuga (UR) & Zeztz (SSR) Rate-Up',
+    title: 'Golden Mighty Wish',
+    subtitle: 'Character Event Wish I · Kuuga (UR) Rate-Up',
     type: 'EVENT',
     featuredUrId: 'PR-001',
-    featured4Ids: ['PR-L01', 'PR-008', 'PR-009'],
+    featured4Ids: ['PR-008', 'PR-009', 'PR-014'],
   },
   EVENT_2: {
     id: 'EVENT_2',
@@ -395,6 +396,17 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
               },
             ];
           }
+          if (isCharLocked(id)) {
+            return [
+              id,
+              {
+                ...h,
+                unlocked: false,
+                formUnlocked: false,
+                activeForm: 'BASE' as const,
+              },
+            ];
+          }
           return [
             id,
             {
@@ -406,7 +418,9 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         })
     );
     const sanitizeSlotIds = (ids: (string | null)[]) =>
-      sanitizeTeamMutualExclusion(ids.map((id) => (id && CHARACTER_MAP[id] ? id : null)));
+      sanitizeTeamMutualExclusion(
+        ids.map((id) => (id && CHARACTER_MAP[id] && !isCharLocked(id) ? id : null))
+      );
     const cleanTeamIds = sanitizeSlotIds(
       Array.isArray(parsed.teamIds) && parsed.teamIds.length === 3 ? parsed.teamIds : initial.teamIds
     );
@@ -425,9 +439,15 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
       inventory: Array.isArray(parsed.inventory)
         ? parsed.inventory.map((item) => {
             const norm = normalizeRelicItem(item);
-            return norm.equippedToCharId && !CHARACTER_MAP[norm.equippedToCharId]
-              ? { ...norm, equippedToCharId: null }
-              : norm;
+            if (
+              norm.equippedToCharId &&
+              (!CHARACTER_MAP[norm.equippedToCharId] ||
+                isCharLocked(norm.equippedToCharId) ||
+                isRelicSetLocked(norm.setId))
+            ) {
+              return { ...norm, equippedToCharId: null };
+            }
+            return norm;
           })
         : initial.inventory,
       teamIds: cleanTeamIds,
@@ -488,7 +508,9 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         dispatches: Array.isArray(parsed.base?.dispatches)
           ? parsed.base.dispatches.map((d) => ({
               ...d,
-              riderIds: Array.isArray(d.riderIds) ? d.riderIds.filter((id) => Boolean(CHARACTER_MAP[id])) : [],
+              riderIds: Array.isArray(d.riderIds)
+                ? d.riderIds.filter((id) => Boolean(CHARACTER_MAP[id]) && !isCharLocked(id))
+                : [],
             }))
           : [],
       },
@@ -550,7 +572,9 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
       missions: normalizeMissionsState(parsed.missions),
       profile: {
         avatarCharId:
-          parsed.profile?.avatarCharId && CHARACTER_MAP[parsed.profile.avatarCharId]
+          parsed.profile?.avatarCharId &&
+          CHARACTER_MAP[parsed.profile.avatarCharId] &&
+          !isCharLocked(parsed.profile.avatarCharId)
             ? parsed.profile.avatarCharId
             : cleanTeamIds.find((id): id is string => Boolean(id)) || initial.profile!.avatarCharId,
         bannerId: parsed.profile?.bannerId || initial.profile!.bannerId,
@@ -558,7 +582,9 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         titleId: parsed.profile?.titleId || initial.profile!.titleId,
         bio: typeof parsed.profile?.bio === 'string' ? parsed.profile.bio.slice(0, 120) : initial.profile!.bio,
         showcaseCharIds: Array.isArray(parsed.profile?.showcaseCharIds)
-          ? parsed.profile.showcaseCharIds.filter((id): id is string => Boolean(id && CHARACTER_MAP[id])).slice(0, 3)
+          ? parsed.profile.showcaseCharIds
+              .filter((id): id is string => Boolean(id && CHARACTER_MAP[id] && !isCharLocked(id)))
+              .slice(0, 3)
           : cleanTeamIds.filter((id): id is string => Boolean(id)).slice(0, 3),
       },
       patrol: normalizePatrolState(
@@ -842,13 +868,20 @@ export function rollGachaPull(
           : [];
       const featuredUrPool = urIds
         .map((id) => CHARACTER_MAP[id])
-        .filter((c): c is CharacterDefinition => Boolean(c));
+        .filter((c): c is CharacterDefinition => Boolean(c) && !isCharLocked(c.id));
       const urIdSet = new Set(featuredUrPool.map((c) => c.id));
       const offBannerUrs = CHARACTERS.filter(
-        (c) => c.rarity === 'UR' && !c.isLimited && !c.secretExclusive && !urIdSet.has(c.id)
+        (c) =>
+          c.rarity === 'UR' &&
+          !c.isLimited &&
+          !c.secretExclusive &&
+          !isCharLocked(c.id) &&
+          !urIdSet.has(c.id)
       );
       const pickFeaturedUr = () =>
-        featuredUrPool[Math.floor(Math.random() * featuredUrPool.length)] || CHARACTERS[0];
+        featuredUrPool[Math.floor(Math.random() * featuredUrPool.length)] ||
+        offBannerUrs[0] ||
+        CHARACTERS[0];
 
       if (guaranteed5) {
         chosen = pickFeaturedUr();
@@ -866,11 +899,15 @@ export function rollGachaPull(
     } else if (isEvent && (rolledRarity === 'SSR' || rolledRarity === 'SR') && banner.featured4Ids?.length) {
       const featured4Pool = banner.featured4Ids
         .map((id) => CHARACTER_MAP[id])
-        .filter((c): c is CharacterDefinition => Boolean(c));
+        .filter((c): c is CharacterDefinition => Boolean(c) && !isCharLocked(c.id));
       const sameTierFeatured = featured4Pool.filter((c) => c.rarity === rolledRarity);
       const featuredPickPool = sameTierFeatured.length > 0 ? sameTierFeatured : featured4Pool;
       const all4Pool = CHARACTERS.filter(
-        (c) => (c.rarity === 'SSR' || c.rarity === 'SR') && !c.isLimited && !c.secretExclusive
+        (c) =>
+          (c.rarity === 'SSR' || c.rarity === 'SR') &&
+          !c.isLimited &&
+          !c.secretExclusive &&
+          !isCharLocked(c.id)
       );
       const offBanner4Pool = all4Pool.filter((c) => !banner.featured4Ids?.includes(c.id));
 
@@ -891,7 +928,7 @@ export function rollGachaPull(
       }
     } else {
       const pool = CHARACTERS.filter(
-        (c) => c.rarity === rolledRarity && !c.isLimited && !c.secretExclusive
+        (c) => c.rarity === rolledRarity && !c.isLimited && !c.secretExclusive && !isCharLocked(c.id)
       );
       chosen = pool[Math.floor(Math.random() * pool.length)] || CHARACTERS[0];
     }
@@ -925,7 +962,7 @@ export function rollGachaPull(
     !results.some((r) => r.char.rarity === 'SSR' && r.char.role === 'DPS')
   ) {
     const ssrDpsPool = CHARACTERS.filter(
-      (c) => c.rarity === 'SSR' && c.role === 'DPS' && !c.isLimited && !c.secretExclusive
+      (c) => c.rarity === 'SSR' && c.role === 'DPS' && !c.isLimited && !c.secretExclusive && !isCharLocked(c.id)
     );
     if (ssrDpsPool.length > 0) {
       let replaceIdx = -1;
@@ -1105,6 +1142,7 @@ export function redeemGiftCode(save: PlayerSaveState, rawCode: string): RedeemCo
   if (normalized === 'pixelrider') {
     const nextHeroes = { ...save.heroes };
     CHARACTERS.forEach((c) => {
+      if (isCharLocked(c.id)) return;
       const existing = nextHeroes[c.id];
       nextHeroes[c.id] = {
         ...existing,

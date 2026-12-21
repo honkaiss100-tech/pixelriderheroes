@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
+import { getCharLockReasonTh, isCharLocked, isRelicSetLocked } from '../data/contentLocks';
 import { ElementBadge } from './ElementBadge';
 import {
   formatRelicStatValue,
@@ -42,6 +43,11 @@ import { PixelImpactVfx, PixelSprite } from './PixelSprite';
 import { OOO_VFX_CATALOG, OooVfxKind } from './OooImpactVfx';
 import { RelicIcon } from './RelicIcon';
 import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
+import { WSpriteLabPanel } from './WSpriteLabPanel';
+import { WizardSpriteLabPanel } from './WizardSpriteLabPanel';
+import { FourzeSpriteLabPanel } from './FourzeSpriteLabPanel';
+import { GaimSpriteLabPanel } from './GaimSpriteLabPanel';
+import { ZioSpriteLabPanel } from './ZioSpriteLabPanel';
 import { BuffIcon } from './BuffIcon';
 import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
 import { ItemAmount, ItemIcon } from './ItemIcon';
@@ -137,6 +143,8 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   }, [rarityFilter, roleFilter]);
 
   const selectedChar = CHARACTER_MAP[selectedId] || CHARACTERS[0];
+  const isSelectedLocked = isCharLocked(selectedChar.id);
+  const selectedLockReason = getCharLockReasonTh(selectedChar.id);
   const progress = save.heroes[selectedChar.id];
   const formMode: RiderFormMode = progress.formUnlocked && progress.activeForm === 'FINAL' ? 'FINAL' : 'BASE';
   const formDef = getRiderFormDef(selectedChar.id);
@@ -156,7 +164,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   const skillCostGold = progress.skillLevel * 350;
   const skillModuleCost = progress.skillLevel * 3;
   const awakenShardCost = (progress.awakening + 1) * 20;
-  const unlockedCount = Object.values(save.heroes).filter((h) => h.unlocked).length;
+  const unlockedCount = Object.values(save.heroes).filter((h) => h.unlocked && !isCharLocked(h.charId)).length;
 
   const spriteSheetUrl = useMemo(() => {
     if (!showSpriteSheet) return '';
@@ -178,7 +186,9 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
 
   const slotCandidates: EquipmentItem[] = useMemo(() => {
     if (!equipPickerSlot) return [];
-    return save.inventory.filter((item) => item.slot === equipPickerSlot);
+    return save.inventory.filter(
+      (item) => item.slot === equipPickerSlot && !isRelicSetLocked(item.setId)
+    );
   }, [equipPickerSlot, save.inventory]);
 
   const rc = RARITY_COLORS[selectedChar.rarity];
@@ -244,6 +254,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
             const p = save.heroes[char.id];
             const isSelected = char.id === selectedChar.id;
             const charRc = RARITY_COLORS[char.rarity];
+            const charLocked = isCharLocked(char.id);
             return (
               <button
                 key={char.id}
@@ -256,14 +267,14 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   isSelected
                     ? 'border-[#FDE68A] bg-gradient-to-b from-[#2A2542] to-[#121629] ring-1 ring-[#D9B675]'
                     : `${charRc.border} bg-[#101424] hover:bg-[#181E35]`
-                } ${!p.unlocked ? 'opacity-60' : ''}`}
+                } ${charLocked ? 'opacity-45' : !p.unlocked ? 'opacity-60' : ''}`}
               >
                 <div className="w-full flex items-center justify-between text-[8px] font-mono leading-none">
                   <span className={`font-bold ${char.isLimited && char.rarity !== 'SECRET' ? 'text-teal-300' : charRc.text}`}>
                     {char.rarity === 'SECRET' ? 'SEC' : char.isLimited ? 'LTD' : char.rarity}
                   </span>
-                  <span className="text-slate-400">
-                    {p.unlocked ? `L${p.level}` : <Lock className="w-2.5 h-2.5 inline" />}
+                  <span className={charLocked ? 'text-rose-300' : 'text-slate-400'}>
+                    {p.unlocked && !charLocked ? `L${p.level}` : <Lock className="w-2.5 h-2.5 inline" />}
                   </span>
                 </div>
                 <div className="relative my-0.5">
@@ -274,7 +285,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     size={38}
                     formMode={p.formUnlocked && p.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
                     customImageUrl={p.customFullBodyImage}
-                    className={!p.unlocked ? 'grayscale contrast-75' : ''}
+                    className={!p.unlocked || charLocked ? 'grayscale contrast-75' : ''}
                   />
                   <span className="absolute -bottom-0.5 -right-1 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
                     <RoleIcon role={char.role} size={11} glow={false} />
@@ -283,7 +294,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 <div className="text-[9.5px] font-semibold text-[#F1EDE4] truncate w-full text-center leading-tight">
                   {char.name}
                 </div>
-                {p.formUnlocked && p.activeForm === 'FINAL' && (
+                {charLocked && (
+                  <span className="absolute top-3.5 left-1/2 -translate-x-1/2 px-1 bg-rose-950/95 border border-rose-400/70 text-rose-200 text-[6.5px] font-mono font-bold whitespace-nowrap">
+                    ปิด
+                  </span>
+                )}
+                {!charLocked && p.formUnlocked && p.activeForm === 'FINAL' && (
                   <span className="absolute top-0.5 left-1/2 -translate-x-1/2 px-1 bg-amber-400 text-[#090B14] text-[7px] font-mono font-bold">
                     FORM
                   </span>
@@ -344,6 +360,11 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                       LIMITED SSR
                     </span>
                   ) : null}
+                  {isSelectedLocked && (
+                    <span className="px-1.5 py-0.5 bg-rose-950/90 border border-rose-400/80 text-rose-200 font-bold text-[9px] inline-flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> ปิดชั่วคราว
+                    </span>
+                  )}
                 </div>
                 <h2
                   className="text-xl sm:text-2xl font-bold text-[#F1EDE4] mt-0.5 flex flex-wrap items-center gap-2"
@@ -496,8 +517,8 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                 <span className={`font-bold ${rc.text}`}>
                   {selectedChar.rarity} · ★{progress.evolution}/5
                 </span>
-                <span className="text-slate-300">
-                  {progress.unlocked ? `Lv.${progress.level}/100` : 'LOCKED'}
+                <span className={isSelectedLocked ? 'text-rose-300 font-bold' : 'text-slate-300'}>
+                  {isSelectedLocked ? 'ปิดชั่วคราว' : progress.unlocked ? `Lv.${progress.level}/100` : 'LOCKED'}
                 </span>
                 <span className="text-violet-300">Crest C{progress.awakening}</span>
               </div>
@@ -722,7 +743,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                     โบนัสเมื่อแปลงร่าง: HP +{formDef.statBonus.hpPct}% · ATK +{formDef.statBonus.atkPct}% · DEF +{formDef.statBonus.defPct}% · SPD +{formDef.statBonus.spdAdd} · CRIT +{formDef.statBonus.critRateAdd}% / +{formDef.statBonus.critDmgAdd}% · Ult DMG +{Math.round(formDef.enhancedUltimateMultBonus * 100)}%
                   </div>
 
-                  {progress.unlocked && (
+                  {progress.unlocked && !isSelectedLocked && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       {!progress.formUnlocked ? (
                         <>
@@ -867,6 +888,16 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   >
                     ไปยัง Kamen Rider Ex-Aid (PR-020) เพื่อดู/กดแปลงร่าง →
                   </button>
+                </div>
+              ) : isSelectedLocked ? (
+                <div className="bg-rose-950/35 border border-rose-400/60 p-4 text-xs text-rose-100 text-center space-y-1.5">
+                  <div className="font-bold text-rose-200 inline-flex items-center justify-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>ตัวละครนี้ถูกล็อกไว้ชั่วคราว</span>
+                  </div>
+                  <p className="text-[11px] text-rose-100/85">
+                    {selectedLockReason || 'ตัวละครนี้ยังไม่เปิดให้สุ่มหรือใช้งานในขณะนี้'}
+                  </p>
                 </div>
               ) : (
                 <div className="bg-[#0B0E1A] border border-[#262F48] p-4 text-xs text-slate-400 text-center">
@@ -1119,6 +1150,11 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                         >
                           เซ็ตตรงตัว · {sigSet.riderSeries}
                         </span>
+                        {isRelicSetLocked(sigSet.id) && (
+                          <span className="px-1.5 py-px text-[9px] font-mono font-bold border bg-rose-950/85 border-rose-400/75 text-rose-200 inline-flex items-center gap-1">
+                            <Lock className="w-2.5 h-2.5" /> ปิดใช้งานชั่วคราว
+                          </span>
+                        )}
                         <span
                           className={`px-1.5 py-px text-[9px] font-mono font-bold border ${
                             matchedEquipped === 4
@@ -1172,7 +1208,7 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   return (
                     <button
                       key={key}
-                      disabled={!progress.unlocked}
+                      disabled={!progress.unlocked || isSelectedLocked}
                       onClick={() => {
                         soundFx.tap();
                         setEquipPickerSlot(equipPickerSlot === key ? null : key);
@@ -1607,6 +1643,12 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   </div>
                 </div>
               )}
+
+              {selectedChar.id === 'PR-016' && <WSpriteLabPanel />}
+              {selectedChar.id === 'PR-017' && <WizardSpriteLabPanel />}
+              {selectedChar.id === 'PR-010' && <FourzeSpriteLabPanel />}
+              {selectedChar.id === 'PR-012' && <GaimSpriteLabPanel />}
+              {selectedChar.id === 'PR-003' && <ZioSpriteLabPanel />}
 
               <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                 <input

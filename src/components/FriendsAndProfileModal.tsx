@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
+import { isCharLocked } from '../data/contentLocks';
 import {
   PROFILE_BANNERS,
   PROFILE_FRAMES,
@@ -830,7 +831,7 @@ export const FriendsAndProfileModal: React.FC<FriendsAndProfileModalProps> = ({
                   อวตารไรเดอร์ประจำตัว (Avatar Rider)
                 </div>
                 <div className="grid grid-cols-4 sm:grid-cols-7 md:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto pr-1">
-                  {CHARACTERS.map((ch) => {
+                  {CHARACTERS.filter((ch) => !isCharLocked(ch.id)).map((ch) => {
                     const selected = draftAvatarId === ch.id;
                     const unlocked = Boolean(save.heroes[ch.id]?.unlocked);
                     return (
@@ -997,7 +998,7 @@ export const FriendsAndProfileModal: React.FC<FriendsAndProfileModalProps> = ({
                   <span className="text-slate-300">{draftShowcase.length}/3</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {CHARACTERS.filter((ch) => save.heroes[ch.id]?.unlocked || draftShowcase.includes(ch.id)).map((ch) => {
+                  {CHARACTERS.filter((ch) => !isCharLocked(ch.id) && (save.heroes[ch.id]?.unlocked || draftShowcase.includes(ch.id))).map((ch) => {
                     const active = draftShowcase.includes(ch.id);
                     return (
                       <button
