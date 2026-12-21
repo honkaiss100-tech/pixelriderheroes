@@ -28,6 +28,7 @@ import { getWizardUltimateDurationMs, WizardUltimateCutscene } from './WizardUlt
 import { FourzeUltimateCutscene, getFourzeUltimateDurationMs } from './FourzeUltimateCutscene';
 import { GaimUltimateCutscene, getGaimUltimateDurationMs } from './GaimUltimateCutscene';
 import { getZioUltimateDurationMs, ZioUltimateCutscene } from './ZioUltimateCutscene';
+import { getGhostUltimateDurationMs, GhostUltimateCutscene } from './GhostUltimateCutscene';
 
 export type UltimatePhase = 'CHARGE' | 'CUTIN' | 'STRIKE' | 'IMPACT';
 
@@ -43,7 +44,7 @@ export interface UltimateCutsceneProps {
   onComplete: () => void;
 }
 
-const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-001', 'PR-002', 'PR-003', 'PR-004', 'PR-006', 'PR-007', 'PR-009', 'PR-010', 'PR-012', 'PR-013', 'PR-014', 'PR-015', 'PR-016', 'PR-017', 'PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
+const CINEMATIC_ULTIMATE_IDS = new Set<string>(['PR-001', 'PR-002', 'PR-003', 'PR-004', 'PR-006', 'PR-007', 'PR-009', 'PR-010', 'PR-012', 'PR-013', 'PR-014', 'PR-015', 'PR-016', 'PR-017', 'PR-018', 'PR-020', 'PR-020M', 'PR-L01', 'PR-019', 'PR-005', 'PR-011']);
 
 export function hasCinematicUltimate(charId?: string): boolean {
   return Boolean(charId && CINEMATIC_ULTIMATE_IDS.has(charId));
@@ -78,6 +79,9 @@ export function getUltimateCutsceneDurationMs(
   }
   if (charId === 'PR-003') {
     return getZioUltimateDurationMs(speedMultiplier);
+  }
+  if (charId === 'PR-018') {
+    return getGhostUltimateDurationMs(speedMultiplier);
   }
   if (charId === 'PR-014') {
     return getDenOUltimateDurationMs(speedMultiplier);
@@ -173,6 +177,9 @@ export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
   }
   if (props.character.id === 'PR-003') {
     return <ZioUltimateCutscene {...props} />;
+  }
+  if (props.character.id === 'PR-018') {
+    return <GhostUltimateCutscene {...props} />;
   }
   if (props.character.id === 'PR-014') {
     return <DenOUltimateCutscene {...props} />;

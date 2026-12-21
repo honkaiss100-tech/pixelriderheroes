@@ -83,6 +83,16 @@ function getZoomCropRect(
     if (part === 'BELT') return { sx: 0.24, sy: 0.46, sw: 0.50, sh: 0.24 };
     return { sx: 0.22, sy: 0.52, sw: 0.56, sh: 0.46 };
   }
+  if (charId === 'PR-018' && formMode !== 'FINAL') {
+    if (part === 'FACE') return { sx: 0.24, sy: 0.06, sw: 0.52, sh: 0.38 };
+    if (part === 'BELT') return { sx: 0.26, sy: 0.46, sw: 0.48, sh: 0.24 };
+    return { sx: 0.24, sy: 0.50, sw: 0.56, sh: 0.48 };
+  }
+  if (charId === 'PR-008' && formMode !== 'FINAL') {
+    if (part === 'FACE') return { sx: 0.25, sy: 0.06, sw: 0.50, sh: 0.36 };
+    if (part === 'BELT') return { sx: 0.28, sy: 0.48, sw: 0.44, sh: 0.22 };
+    return { sx: 0.24, sy: 0.50, sw: 0.56, sh: 0.48 };
+  }
   if (charId === 'PR-L01') {
     if (part === 'FACE') return { sx: 0.25, sy: 0.04, sw: 0.50, sh: 0.36 };
     if (part === 'BELT') return { sx: 0.27, sy: 0.35, sw: 0.46, sh: 0.28 };

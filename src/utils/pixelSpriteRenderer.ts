@@ -12,6 +12,22 @@ import {
   isEvoltoBlackHoleBoss,
   mapAnimStateToEvoltoPose,
 } from '../data/evoltoAnimSprites';
+import {
+  GHOST_COMBAT_POSE_ASSETS,
+  GHOST_VFX_ASSETS,
+  GhostVfxKey,
+  getGhostPoseCanvases,
+  getGhostVfxCanvas,
+  mapAnimStateToGhostPose,
+} from '../data/ghostSpriteAssets';
+import {
+  DRIVE_POSE_ASSETS,
+  DRIVE_VFX_ASSETS,
+  DriveVfxKey,
+  getDrivePoseCanvases,
+  getDriveVfxCanvas,
+  mapAnimStateToDrivePose,
+} from '../data/driveSpriteAssets';
 import { MONSTER_SPRITES, MonsterModelId } from '../data/monsterSprites';
 import { MYTHIC_SPRITES } from '../data/mythicEventData';
 import { REIWA_SPRITES } from '../data/reiwaSprites';
@@ -2612,6 +2628,294 @@ export function drawCharacterPixelFrame(
         ctx.fillStyle = '#DC2626';
         ctx.fillRect(drawX + drawW + 1, drawY + 2 - sp, Math.max(3, px * 1.4), Math.max(3, px * 1.4));
       }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A-DRIVE: Authentic 8-Pose PNG Sprites for Kamen Rider Drive (PR-008)
+  // Type Speed — native 64px IDLE scale matching Ex-Aid master standard
+  // Fast, mechanical, grounded automotive motion (zero Ghost float)
+  // =========================================================================
+  if (char.id === 'PR-008' && formMode !== 'FINAL') {
+    const poseKey = mode === 'FULL_BODY' ? 'drive_idle' : mapAnimStateToDrivePose(anim, f);
+    const poseMeta = DRIVE_POSE_ASSETS[poseKey];
+    const driveCanvases = getDrivePoseCanvases(poseKey);
+    if (driveCanvases && poseMeta) {
+      ctx.imageSmoothingEnabled = false;
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(driveCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(driveCanvases.height * unitScale));
+      const maxWidthRatio = anim === 'ATTACK' || anim === 'SLASH' || anim === 'FINISHER' ? 0.94 : 0.88;
+      if (drawW > width * maxWidthRatio) {
+        const shrink = (width * maxWidthRatio) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const effScale = drawH / driveCanvases.height;
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+
+      // Grounded automotive breathing & crisp mechanical recoil/acceleration offsets
+      const bobY =
+        anim === 'IDLE'
+          ? f === 2
+            ? -Math.max(1, Math.round(px * 0.4))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.7))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(4, Math.round(height * 0.08)) + (f % 2 === 0 ? -2 : 1)
+              : 0;
+
+      const shiftX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(3, Math.round(px * 1.6))
+            : -Math.max(1, Math.round(px * 0.6))
+          : anim === 'ATTACK' && f >= 2
+            ? f === 2
+              ? -Math.max(2, Math.round(px * 0.9)) // crisp Door-Ju firing recoil
+              : 0
+            : anim === 'DASH'
+              ? f % 2 === 0
+                ? Math.max(3, Math.round(px * 1.2))
+                : 1
+              : anim === 'RUN'
+                ? f % 2 === 0
+                  ? Math.max(1, Math.round(px * 0.6))
+                  : 0
+                : 0;
+
+      const pivotScreenX = Math.round(width / 2) + shiftX;
+      const pivotScreenY = poseMeta.airborne
+        ? Math.round(height * 0.50) + bobY
+        : groundY + bobY;
+      const drawX = Math.round(pivotScreenX - poseMeta.pivotX * effScale);
+      const drawY = Math.round(pivotScreenY - poseMeta.pivotY * effScale);
+
+      // Ground contact shadow (tight under boots when grounded, wider faint shadow during Speedrop)
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.50)';
+      const shadowW = Math.round(Math.min(width * 0.68, Math.max(drawW * 0.60, width * 0.34)));
+      ctx.fillRect(
+        Math.round(width / 2 - shadowW / 2),
+        groundY - Math.max(2, Math.round(px * 0.7)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.1))
+      );
+
+      const drawAnchoredVfx = (vfxKey: DriveVfxKey, alpha = 0.96, extraDx = 0, extraDy = 0) => {
+        const vCanvas = getDriveVfxCanvas(vfxKey);
+        const vMeta = DRIVE_VFX_ASSETS[vfxKey];
+        if (!vCanvas || !vMeta) return;
+        const vx = Math.round(pivotScreenX + (vMeta.anchorDx + extraDx) * effScale);
+        const vy = Math.round(pivotScreenY + (vMeta.anchorDy + extraDy) * effScale);
+        const vw = Math.max(2, Math.round(vMeta.width * effScale));
+        const vh = Math.max(2, Math.round(vMeta.height * effScale));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(vCanvas, vx, vy, vw, vh);
+        ctx.restore();
+      };
+
+      // Behind VFX: high-speed exhaust, tire marks, drift lines/smoke, Speedrop ring
+      if (mode === 'BATTLE' && anim === 'RUN') {
+        drawAnchoredVfx('vfx_run_tire_marks', 0.90, f % 2 === 0 ? -3 : 0, 0);
+        drawAnchoredVfx('vfx_run_speed_trail', f % 2 === 0 ? 0.96 : 0.76, f % 2 === 0 ? -2 : 1, 0);
+      }
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        drawAnchoredVfx('vfx_drift_lines', 0.94, f % 2 === 0 ? -5 : -1, 0);
+        drawAnchoredVfx('vfx_drift_dust', 0.88, f % 2 === 0 ? -3 : 0, 0);
+        // Crimson high-speed afterimage
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(driveCanvases.tint, drawX - Math.round(width * 0.14), drawY, drawW, drawH);
+        ctx.restore();
+      }
+      if (mode === 'BATTLE' && anim === 'DAMAGE') {
+        drawAnchoredVfx('vfx_hurt_dust', 0.86, f % 2 === 0 ? -2 : 0, 0);
+      }
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        drawAnchoredVfx('vfx_speedrop_ring', 0.94, f % 2 === 0 ? -2 : 1, 0);
+      }
+
+      // Main crisp nearest-neighbor body sprite
+      ctx.drawImage(driveCanvases.normal, drawX, drawY, drawW, drawH);
+
+      // Front combat VFX
+      if (mode === 'BATTLE' && anim === 'DAMAGE') {
+        if (f % 2 === 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.48;
+          ctx.drawImage(driveCanvases.flash, drawX, drawY, drawW, drawH);
+          ctx.restore();
+        }
+        drawAnchoredVfx('vfx_hurt_impact', 0.96, 0, f % 2 === 0 ? -1 : 1);
+      }
+      if (mode === 'BATTLE' && (anim === 'SLASH' || (anim === 'ATTACK' && f < 2))) {
+        drawAnchoredVfx('vfx_handle_ken_arc', f === 1 ? 1 : 0.82, f === 1 ? 2 : 0, 0);
+      }
+      if (mode === 'BATTLE' && anim === 'ATTACK' && f >= 2) {
+        drawAnchoredVfx('vfx_door_ju_muzzle', f === 2 ? 1 : 0.72, f === 3 ? 6 : 0, 0);
+      }
+      if (mode === 'BATTLE' && anim === 'SKILL') {
+        drawAnchoredVfx('vfx_koukan_ring', f % 2 === 0 ? 0.98 : 0.80, 0, f % 2 === 0 ? -1 : 1);
+        drawAnchoredVfx('vfx_koukan_tire', 1, 0, f % 2 === 0 ? -2 : 1);
+      }
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        drawAnchoredVfx('vfx_speedrop_tire', 1, f % 2 === 0 ? 1 : -1, 0);
+      }
+
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PATH A0: Authentic 8-Pose PNG Sprites for Kamen Rider Ghost (PR-018)
+  // Ore Damashii — native 64px IDLE scale matching Ex-Aid master standard
+  // =========================================================================
+  if (char.id === 'PR-018' && formMode !== 'FINAL') {
+    const poseKey = mode === 'FULL_BODY' ? 'ghost_idle' : mapAnimStateToGhostPose(anim, f);
+    const poseMeta = GHOST_COMBAT_POSE_ASSETS[poseKey];
+    const ghostCanvases = getGhostPoseCanvases(poseKey);
+    if (ghostCanvases && poseMeta) {
+      ctx.imageSmoothingEnabled = false;
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
+      let drawW = Math.max(12, Math.round(ghostCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(ghostCanvases.height * unitScale));
+      // Keep Ghost body proportionally scaled when weapon/kick extends width
+      const maxWidthRatio = anim === 'ATTACK' || anim === 'SLASH' || anim === 'FINISHER' ? 0.96 : 0.90;
+      if (drawW > width * maxWidthRatio) {
+        const shrink = (width * maxWidthRatio) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const effScale = drawH / ghostCanvases.height;
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+
+      // Restrained supernatural spectral float (no exaggerated bouncing)
+      const idleFloatOffsets = [0, -1, -2, -1];
+      const bobY =
+        anim === 'IDLE'
+          ? Math.round(idleFloatOffsets[f % 4] * Math.max(1, px * 0.6))
+          : anim === 'RUN' || anim === 'DASH'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.9))
+              : 0
+            : anim === 'FINISHER'
+              ? -Math.max(4, Math.round(height * 0.08)) + (f % 2 === 0 ? -2 : 1)
+              : anim === 'VICTORY'
+                ? f % 2 === 0
+                  ? -Math.max(1, Math.round(px * 0.8))
+                  : 0
+                : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+
+      const pivotScreenX = Math.round(width / 2) + shakeX;
+      const pivotScreenY = poseMeta.airborne
+        ? Math.round(height * 0.50) + bobY
+        : groundY + bobY;
+      const drawX = Math.round(pivotScreenX - poseMeta.pivotX * effScale);
+      const drawY = Math.round(pivotScreenY - poseMeta.pivotY * effScale);
+
+      // Subtle dark ground shadow anchored under Ghost (dimmed while floating/kicking)
+      ctx.fillStyle =
+        anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : anim === 'IDLE' ? 'rgba(0, 0, 0, 0.44)' : 'rgba(0, 0, 0, 0.50)';
+      const shadowW = Math.round(Math.min(width * 0.66, Math.max(drawW * 0.58, width * 0.34)));
+      ctx.fillRect(
+        Math.round(width / 2 - shadowW / 2),
+        groundY - Math.max(2, Math.round(px * 0.7)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.1))
+      );
+
+      // Helper for anchored transparent VFX layers
+      const drawAnchoredVfx = (vfxKey: GhostVfxKey, alpha = 0.92, extraDx = 0, extraDy = 0) => {
+        const vCanvas = getGhostVfxCanvas(vfxKey);
+        const vMeta = GHOST_VFX_ASSETS[vfxKey];
+        if (!vCanvas || !vMeta) return;
+        const vx = Math.round(pivotScreenX + (vMeta.anchorDx + extraDx) * effScale);
+        const vy = Math.round(pivotScreenY + (vMeta.anchorDy + extraDy) * effScale);
+        const vw = Math.max(2, Math.round(vMeta.width * effScale));
+        const vh = Math.max(2, Math.round(vMeta.height * effScale));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(vCanvas, vx, vy, vw, vh);
+        ctx.restore();
+      };
+
+      // Subtle spiritual orange particles around idle/prep stance
+      if (mode === 'BATTLE' && (anim === 'IDLE' || anim === 'SKILL' || anim === 'VICTORY')) {
+        const pt = Math.max(2, Math.round(px * 0.9));
+        const floatShift = f * Math.max(1, Math.round(px * 0.9));
+        ctx.save();
+        ctx.globalAlpha = anim === 'SKILL' ? 0.85 : 0.45;
+        ctx.fillStyle = '#FB923C';
+        ctx.fillRect(drawX - Math.round(px * 1.5), groundY - Math.round(height * 0.24) - floatShift, pt, pt);
+        ctx.fillStyle = '#FDBA74';
+        ctx.fillRect(drawX + drawW + Math.round(px * 0.8), groundY - Math.round(height * 0.46) - ((floatShift + 2) % 6), pt, pt);
+        ctx.restore();
+      }
+
+      // Spectral Dash / Run afterimage
+      if (mode === 'BATTLE' && (anim === 'RUN' || anim === 'DASH')) {
+        drawAnchoredVfx('vfx_dash_afterimage', anim === 'DASH' ? 0.72 : 0.48, f % 2 === 0 ? -4 : -1, 0);
+        if (anim === 'DASH') {
+          ctx.save();
+          ctx.globalAlpha = 0.26;
+          ctx.drawImage(ghostCanvases.tint, drawX - Math.round(width * 0.14), drawY, drawW, drawH);
+          ctx.restore();
+        }
+      }
+
+      // Back VFX for Finisher Kick
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        drawAnchoredVfx('vfx_kick_flame_sheet1', 0.94, f % 2 === 0 ? 1 : -1, 0);
+      }
+
+      // Main crisp nearest-neighbor body sprite
+      ctx.drawImage(ghostCanvases.normal, drawX, drawY, drawW, drawH);
+
+      // Hit-flash tint on DAMAGE
+      if (anim === 'DAMAGE') {
+        if (f % 2 === 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.drawImage(ghostCanvases.flash, drawX, drawY, drawW, drawH);
+          ctx.restore();
+        }
+        if (mode === 'BATTLE') {
+          drawAnchoredVfx('vfx_hurt_spikes', 0.92);
+        }
+      }
+
+      // Front combat VFX matched cleanly to Gan Gun Saber Blade/Gun & Ghost Driver prep
+      if (mode === 'BATTLE' && anim === 'ATTACK' && f >= 1) {
+        drawAnchoredVfx('vfx_blade_slash', f === 2 ? 0.98 : 0.72);
+      }
+      if (mode === 'BATTLE' && anim === 'SLASH') {
+        if (f < 2) {
+          drawAnchoredVfx('vfx_blade_slash', f === 1 ? 0.96 : 0.65);
+        } else {
+          drawAnchoredVfx('vfx_gun_muzzle', 0.98);
+          drawAnchoredVfx('vfx_gun_projectile', 0.98, f === 3 ? 10 : 2, 0);
+        }
+      }
+      if (mode === 'BATTLE' && anim === 'SKILL') {
+        drawAnchoredVfx('vfx_prep_rings', f % 2 === 0 ? 0.96 : 0.78, 0, f % 2 === 0 ? -1 : 1);
+      }
+
       return;
     }
   }

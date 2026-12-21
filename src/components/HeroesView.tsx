@@ -48,6 +48,8 @@ import { WizardSpriteLabPanel } from './WizardSpriteLabPanel';
 import { FourzeSpriteLabPanel } from './FourzeSpriteLabPanel';
 import { GaimSpriteLabPanel } from './GaimSpriteLabPanel';
 import { ZioSpriteLabPanel } from './ZioSpriteLabPanel';
+import { GhostSpriteLabPanel } from './GhostSpriteLabPanel';
+import { DriveSpriteLabPanel } from './DriveSpriteLabPanel';
 import { BuffIcon } from './BuffIcon';
 import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
 import { ItemAmount, ItemIcon } from './ItemIcon';
@@ -1649,6 +1651,8 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
               {selectedChar.id === 'PR-010' && <FourzeSpriteLabPanel />}
               {selectedChar.id === 'PR-012' && <GaimSpriteLabPanel />}
               {selectedChar.id === 'PR-003' && <ZioSpriteLabPanel />}
+              {selectedChar.id === 'PR-018' && <GhostSpriteLabPanel />}
+              {selectedChar.id === 'PR-008' && <DriveSpriteLabPanel />}
 
               <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                 <input
