@@ -566,9 +566,17 @@ export interface CommanderProfileState {
   showcaseCharIds: string[];
 }
 
+export type HomeThemeId = 'NIGHT_CITY' | 'CYBER_CORE' | 'GOLDEN_DAWN';
+
+export interface HomeCustomizationState {
+  featuredRiderId: string | null;
+  themeId: HomeThemeId;
+}
+
 export interface PlayerSaveState {
   playerName: string;
   profile?: CommanderProfileState;
+  homeCustomization?: HomeCustomizationState;
   gold: number;
   gems: number;
   starglitter: number;

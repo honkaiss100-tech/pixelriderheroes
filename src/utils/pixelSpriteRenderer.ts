@@ -82,6 +82,12 @@ import {
   FOURZE_INBETWEEN_FRAMES,
   FourzeFxSpriteKey,
 } from '../data/fourzeFinisherSprites';
+import {
+  FOURZE_ALL_FRAMES,
+  FOURZE_SPRITE_BASE_HEIGHT,
+  getFourzeFrameCanvases,
+  mapAnimStateToFourzeFrame,
+} from '../data/fourzeSpriteAssets';
 import { GAIM_ANIM_SPRITES, GaimAnimPose } from '../data/gaimAnimSprites';
 import {
   GAIM_FINISHER_TIMELINE,
@@ -96,6 +102,12 @@ import {
   ZIO_INBETWEEN_FRAMES,
   ZioFxSpriteKey,
 } from '../data/zioFinisherSprites';
+import {
+  ZIO_ALL_POSE_ASSETS,
+  ZIO_SPRITE_BASE_HEIGHT,
+  getZioPoseCanvases,
+  mapAnimStateToZioPose,
+} from '../data/zioSpriteAssets';
 import { AnimState, CharacterDefinition, EnemyDefinition, RiderFormMode, SpriteMode } from '../types/game';
 import { drawHyperMutekiPixelFrame } from './mutekiSpriteRenderer';
 
@@ -3312,9 +3324,98 @@ export function drawCharacterPixelFrame(
   }
 
   // =========================================================================
-  // PATH A1-FZ: Clean Base States Sprites for Kamen Rider Fourze (PR-010)
+  // PATH A1-FZ: Crisp 128px Base States Sprites for Kamen Rider Fourze (PR-010)
+  // Extracted directly from IMG_3323 (Base 24f) & IMG_3326 (Finisher 24f).
+  // NEVER mirror/flipX — Rocket = Right Arm, Drill = Left Leg.
   // =========================================================================
   if (char.id === 'PR-010' && formMode !== 'FINAL') {
+    const fzKey = mode === 'FULL_BODY' ? 'B01' : mapAnimStateToFourzeFrame(anim, f);
+    const fzMeta = FOURZE_ALL_FRAMES[fzKey];
+    const fzHi = getFourzeFrameCanvases(fzKey);
+    if (fzHi && fzMeta) {
+      const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.86)) / FOURZE_SPRITE_BASE_HEIGHT;
+      let drawW = Math.max(12, Math.round(fzHi.width * unitScale));
+      let drawH = Math.max(12, Math.round(fzHi.height * unitScale));
+      if (drawW > width * 0.94) {
+        const shrink = (width * 0.94) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+      const isAir = fzMeta.airborne && mode === 'BATTLE';
+      const bobY =
+        mode === 'FULL_BODY'
+          ? 0
+          : anim === 'IDLE'
+            ? f === 1 || f === 2
+              ? -Math.max(1, Math.round(px * 0.4))
+              : 0
+            : anim === 'RUN'
+              ? f % 2 === 0
+                ? -Math.max(1, Math.round(px * 0.8))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(4, Math.round(height * 0.08)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0 ? 3 : 1
+            : 0;
+
+      const scaleXRatio = drawW / fzMeta.width;
+      const scaleYRatio = drawH / fzMeta.height;
+      const anchorX = Math.round(width / 2) + shakeX;
+      const drawX = Math.round(anchorX - fzMeta.pivotX * scaleXRatio);
+      const drawY = isAir
+        ? Math.round(height * 0.48 - fzMeta.pivotY * scaleYRatio) + bobY
+        : Math.round(groundY - fzMeta.pivotY * scaleYRatio) + bobY;
+
+      // Ground contact shadow (shrinks while airborne)
+      ctx.fillStyle = isAir ? 'rgba(0, 0, 0, 0.24)' : 'rgba(0, 0, 0, 0.48)';
+      const shadowW = Math.round(
+        Math.min(width * 0.72, Math.max(drawW * (isAir ? 0.46 : 0.64), width * 0.30))
+      );
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.7)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.1))
+      );
+
+      // Clean cyan astro afterimage on DASH
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.26;
+        ctx.drawImage(fzHi.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Draw crisp nearest-neighbor PNG frame
+      ctx.imageSmoothingEnabled = false;
+      const src = isDamageFlash ? fzHi.flash : fzHi.normal;
+      ctx.drawImage(src, drawX, drawY, drawW, drawH);
+
+      // Subtle orange pixel nozzle burst on Rocket Punch / Finisher preview
+      if (mode === 'BATTLE' && (fzKey === 'B12' || fzKey === 'F17' || fzKey === 'F18') && fzMeta.rocketNozzleAnchor) {
+        const nx = drawX + Math.round(drawW * fzMeta.rocketNozzleAnchor[0]);
+        const ny = drawY + Math.round(drawH * fzMeta.rocketNozzleAnchor[1]);
+        const fl = f % 2 === 0 ? 1 : 0.72;
+        const p = Math.max(2, Math.round(px * 1.2));
+        ctx.fillStyle = '#F97316';
+        ctx.fillRect(nx - Math.round(p * 4 * fl), ny - Math.round(p * 1.2), Math.round(p * 4 * fl), Math.round(p * 2.4));
+        ctx.fillStyle = '#FDE047';
+        ctx.fillRect(nx - Math.round(p * 2.5 * fl), ny - Math.round(p * 0.7), Math.round(p * 2.5 * fl), Math.round(p * 1.4));
+      }
+      return;
+    }
+
+    // Legacy 64px matrix fallback only while crisp PNGs are decoding
     const pose: FourzeAnimPose =
       mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
         ? 'IDLE'
@@ -3331,7 +3432,6 @@ export function drawCharacterPixelFrame(
                   : anim === 'FINISHER'
                     ? 'FINISHER'
                     : 'HURT';
-
     const fzCanvases = getFourzeAnimCanvases(pose);
     if (fzCanvases) {
       const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
@@ -3342,67 +3442,11 @@ export function drawCharacterPixelFrame(
         drawW = Math.round(drawW * shrink);
         drawH = Math.round(drawH * shrink);
       }
-
       const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
-      const bobY =
-        anim === 'IDLE'
-          ? f === 1 || f === 2
-            ? -Math.max(1, Math.round(px * 0.45))
-            : 0
-          : anim === 'RUN'
-            ? f % 2 === 0
-              ? -Math.max(1, Math.round(px * 0.8))
-              : 0
-            : anim === 'FINISHER'
-              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
-              : 0;
-
-      const shakeX =
-        anim === 'DAMAGE'
-          ? f % 2 === 0
-            ? -Math.max(2, Math.round(px * 1.4))
-            : Math.max(1, Math.round(px * 0.6))
-          : anim === 'DASH'
-            ? (f % 2 === 0 ? 3 : 1)
-            : 0;
-
-      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const drawX = Math.round((width - drawW) / 2);
       const gapOffset = Math.round((fzCanvases.bottomGapPx || 0) * unitScale);
-      const drawY = groundY - drawH - gapOffset + bobY;
-
-      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
-      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.34)));
-      ctx.fillRect(
-        Math.round((width - shadowW) / 2),
-        groundY - Math.max(2, Math.round(px * 0.8)),
-        shadowW,
-        Math.max(3, Math.round(px * 1.2))
-      );
-
-      if (mode === 'BATTLE' && anim === 'DASH') {
-        ctx.save();
-        ctx.globalAlpha = 0.28;
-        ctx.drawImage(fzCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
-        ctx.restore();
-      }
-
-      // Draw canon separate modules on FINISHER preview (Rocket = Right Forearm, Drill = Left Shin)
-      const src = isDamageFlash ? fzCanvases.flash : fzCanvases.normal;
-      ctx.drawImage(src, drawX, drawY, drawW, drawH);
-      if (mode === 'BATTLE' && anim === 'FINISHER') {
-        const rocketCanvas = getFourzeFxCanvas('ROCKET_MODULE');
-        const drillCanvas = getFourzeFxCanvas('DRILL_MODULE');
-        if (rocketCanvas) {
-          const rw = Math.round(drawW * 0.44);
-          const rh = Math.round((rw * rocketCanvas.height) / rocketCanvas.width);
-          ctx.drawImage(rocketCanvas, drawX - Math.round(rw * 0.36), drawY + Math.round(drawH * 0.26), rw, rh);
-        }
-        if (drillCanvas) {
-          const dw = Math.round(drawW * 0.48);
-          const dh = Math.round((dw * drillCanvas.height) / drillCanvas.width);
-          ctx.drawImage(drillCanvas, drawX + Math.round(drawW * 0.64), drawY + Math.round(drawH * 0.58), dw, dh);
-        }
-      }
+      const drawY = groundY - drawH - gapOffset;
+      ctx.drawImage(isDamageFlash ? fzCanvases.flash : fzCanvases.normal, drawX, drawY, drawW, drawH);
       return;
     }
   }
@@ -3500,29 +3544,201 @@ export function drawCharacterPixelFrame(
   }
 
   // =========================================================================
-  // PATH A1-ZO: Clean Base Form Sprites for Kamen Rider Zi-O (PR-003)
+  // PATH A1-ZO: Crisp 128px PNG Sprites for Kamen Rider Zi-O Base Form (PR-003)
+  // Normalized to Ex-Aid gameplay scale with clean restrained retro accents
   // =========================================================================
   if (char.id === 'PR-003' && formMode !== 'FINAL') {
-    const pose: ZioAnimPose =
+    const poseKey = mode === 'FULL_BODY' ? 'zio_idle' : mapAnimStateToZioPose(anim, f);
+    const poseMeta = ZIO_ALL_POSE_ASSETS[poseKey];
+    const zioPngCanvases = getZioPoseCanvases(poseKey);
+
+    if (zioPngCanvases && poseMeta) {
+      ctx.imageSmoothingEnabled = false;
+      const unitScale =
+        (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / ZIO_SPRITE_BASE_HEIGHT;
+      let drawW = Math.max(12, Math.round(zioPngCanvases.width * unitScale));
+      let drawH = Math.max(12, Math.round(zioPngCanvases.height * unitScale));
+      const maxWidthRatio = anim === 'SLASH' || anim === 'ATTACK' || anim === 'FINISHER' ? 0.96 : 0.92;
+      if (drawW > width * maxWidthRatio) {
+        const shrink = (width * maxWidthRatio) / drawW;
+        drawW = Math.round(drawW * shrink);
+        drawH = Math.round(drawH * shrink);
+      }
+      const effScale = drawH / zioPngCanvases.height;
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+
+      const bobY =
+        anim === 'IDLE' || anim === 'VICTORY'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.35))
+            : 0
+          : anim === 'RUN'
+            ? f === 0 || f === 2
+              ? -Math.max(1, Math.round(px * 0.95))
+              : Math.max(0, Math.round(px * 0.2))
+            : anim === 'DASH'
+              ? f % 2 === 0
+                ? -Math.max(1, Math.round(px * 0.7))
+                : 0
+              : anim === 'SKILL'
+                ? f === 1 || f === 2
+                  ? -Math.max(1, Math.round(px * 0.45))
+                  : 0
+                : anim === 'FINISHER'
+                  ? -Math.max(4, Math.round(height * 0.08)) + (f % 2 === 0 ? -1 : 1)
+                  : 0;
+
+      const tiltRad =
+        mode === 'BATTLE' && anim === 'RUN'
+          ? f % 2 === 0
+            ? 0.04
+            : 0.08
+          : mode === 'BATTLE' && anim === 'DASH'
+            ? 0.1
+            : mode === 'BATTLE' && anim === 'DAMAGE'
+              ? -0.08
+              : 0;
+
+      const shiftX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : -Math.max(1, Math.round(px * 0.5))
+          : anim === 'ATTACK' || anim === 'SLASH'
+            ? f === 0
+              ? -Math.max(1, Math.round(px * 0.6))
+              : f === 1
+                ? Math.max(2, Math.round(px * 1.5))
+                : f === 2
+                  ? Math.max(1, Math.round(px * 0.9))
+                  : 0
+            : anim === 'DASH'
+              ? f % 2 === 0
+                ? Math.max(2, Math.round(px * 1.1))
+                : Math.max(1, Math.round(px * 0.5))
+              : 0;
+
+      const pivotScreenX = Math.round(width / 2) + shiftX;
+      const pivotScreenY = poseMeta.airborne
+        ? Math.round(height * 0.5) + bobY
+        : groundY + bobY;
+      const drawX = Math.round(pivotScreenX - poseMeta.pivotX * effScale);
+      const drawY = Math.round(pivotScreenY - poseMeta.pivotY * effScale);
+
+      // Clean ground contact shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.45)';
+      const shadowW = Math.round(Math.min(width * 0.66, Math.max(drawW * 0.58, width * 0.3)));
+      ctx.fillRect(
+        Math.round(width / 2 - shadowW / 2),
+        groundY - Math.max(2, Math.round(px * 0.65)),
+        shadowW,
+        Math.max(2, Math.round(px * 1.0))
+      );
+
+      // Restrained procedural clock ring for SKILL / FINISHER (Ex-Aid clarity)
+      const drawMinimalClockRing = (
+        cx: number,
+        cy: number,
+        radius: number,
+        rotRad: number,
+        alpha: number
+      ) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotRad);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#EC4899';
+        ctx.lineWidth = Math.max(1, Math.round(px * 0.9));
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = Math.max(1, Math.round(px * 0.45));
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const r0 = radius * (i % 3 === 0 ? 0.72 : 0.78);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+          ctx.lineTo(Math.cos(a) * radius * 0.94, Math.sin(a) * radius * 0.94);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      // Subtle magenta afterimage for DASH only
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.drawImage(
+          zioPngCanvases.tint,
+          drawX - Math.round(width * 0.12),
+          drawY,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      }
+
+      if (mode === 'BATTLE' && anim === 'SKILL') {
+        drawMinimalClockRing(
+          pivotScreenX,
+          pivotScreenY - Math.round(drawH * 0.48),
+          Math.round(drawH * 0.46),
+          f * (Math.PI / 6),
+          0.55
+        );
+      }
+      if (mode === 'BATTLE' && anim === 'FINISHER') {
+        drawMinimalClockRing(
+          pivotScreenX,
+          pivotScreenY - Math.round(drawH * 0.04),
+          Math.round(drawH * 0.54),
+          f * (Math.PI / 4),
+          0.65
+        );
+      }
+
+      // Draw crisp Zi-O body sprite
+      ctx.save();
+      if (tiltRad !== 0) {
+        ctx.translate(pivotScreenX, pivotScreenY);
+        ctx.rotate(tiltRad);
+        ctx.translate(-pivotScreenX, -pivotScreenY);
+      }
+      const isHitFlash = mode === 'BATTLE' && (anim === 'ATTACK' || anim === 'SLASH') && f === 1;
+      const bodySrc = isDamageFlash ? zioPngCanvases.flash : zioPngCanvases.normal;
+      ctx.drawImage(bodySrc, drawX, drawY, drawW, drawH);
+      if (isHitFlash) {
+        ctx.globalAlpha = 0.25;
+        ctx.drawImage(zioPngCanvases.flash, drawX, drawY, drawW, drawH);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+
+      return;
+    }
+
+    // Immediate pre-load fallback to legacy matrix until PNGs finish decoding
+    const fallbackPose: ZioAnimPose =
       mode === 'FULL_BODY' || anim === 'IDLE' || anim === 'VICTORY'
         ? 'IDLE'
         : anim === 'RUN'
           ? 'RUN'
           : anim === 'DASH'
             ? 'DODGE'
-            : anim === 'ATTACK'
-              ? f < 2
-                ? 'KEN_MODE'
-                : 'JU_MODE'
-              : anim === 'SLASH'
-                ? 'KEN_MODE'
-                : anim === 'SKILL'
-                  ? 'SKILL'
-                  : anim === 'FINISHER'
-                    ? 'TIME_BREAK'
-                    : 'HURT';
-
-    const zoCanvases = getZioAnimCanvases(pose);
+            : anim === 'ATTACK' || anim === 'SLASH'
+              ? 'KEN_MODE'
+              : anim === 'SKILL'
+                ? 'SKILL'
+                : anim === 'FINISHER'
+                  ? 'TIME_BREAK'
+                  : 'HURT';
+    const zoCanvases = getZioAnimCanvases(fallbackPose);
     if (zoCanvases) {
       const unitScale = (height * (mode === 'FULL_BODY' ? 0.88 : 0.84)) / 64;
       let drawW = Math.max(12, Math.round(zoCanvases.width * unitScale));
@@ -3532,61 +3748,11 @@ export function drawCharacterPixelFrame(
         drawW = Math.round(drawW * shrink);
         drawH = Math.round(drawH * shrink);
       }
-
       const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
-      const bobY =
-        anim === 'IDLE'
-          ? f === 1 || f === 2
-            ? -Math.max(1, Math.round(px * 0.45))
-            : 0
-          : anim === 'RUN'
-            ? f % 2 === 0
-              ? -Math.max(1, Math.round(px * 0.8))
-              : 0
-            : anim === 'FINISHER'
-              ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
-              : 0;
-
-      const shakeX =
-        anim === 'DAMAGE'
-          ? f % 2 === 0
-            ? -Math.max(2, Math.round(px * 1.4))
-            : Math.max(1, Math.round(px * 0.6))
-          : anim === 'DASH'
-            ? (f % 2 === 0 ? 3 : 1)
-            : 0;
-
-      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const drawX = Math.round((width - drawW) / 2);
       const gapOffset = Math.round((zoCanvases.bottomGapPx || 0) * unitScale);
-      const drawY = groundY - drawH - gapOffset + bobY;
-
-      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
-      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.6, width * 0.34)));
-      ctx.fillRect(
-        Math.round((width - shadowW) / 2),
-        groundY - Math.max(2, Math.round(px * 0.8)),
-        shadowW,
-        Math.max(3, Math.round(px * 1.2))
-      );
-
-      if (mode === 'BATTLE' && anim === 'DASH') {
-        ctx.save();
-        ctx.globalAlpha = 0.28;
-        ctx.drawImage(zoCanvases.tint, drawX - Math.round(width * 0.12), drawY, drawW, drawH);
-        ctx.restore();
-      }
-
-      const src = isDamageFlash ? zoCanvases.flash : zoCanvases.normal;
-      ctx.drawImage(src, drawX, drawY, drawW, drawH);
-
-      // Independent Clock Portal FX on FINISHER battle preview (no weapons!)
-      if (mode === 'BATTLE' && anim === 'FINISHER') {
-        const portalCanvas = getZioFxCanvas('TIME_CLOCK_PORTAL');
-        if (portalCanvas) {
-          const pw = Math.round(drawW * 0.46);
-          ctx.drawImage(portalCanvas, drawX + drawW - Math.round(pw * 0.42), drawY + Math.round(drawH * 0.32), pw, pw);
-        }
-      }
+      const drawY = groundY - drawH - gapOffset;
+      ctx.drawImage(isDamageFlash ? zoCanvases.flash : zoCanvases.normal, drawX, drawY, drawW, drawH);
       return;
     }
   }

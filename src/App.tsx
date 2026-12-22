@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Backpack, BookOpen, ClipboardCheck, Compass, Gift, HelpCircle, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { Backpack, BookOpen, ClipboardCheck, Compass, Gift, HelpCircle, Home, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Store, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { isFirestoreOfflineError } from './firebase';
 import { AuthModal } from './components/AuthModal';
@@ -8,6 +8,7 @@ import { CodexView } from './components/CodexView';
 import { FriendsAndProfileModal, FriendsProfileTab } from './components/FriendsAndProfileModal';
 import { GraphicsSettingsModal } from './components/GraphicsSettingsModal';
 import { HeroesView } from './components/HeroesView';
+import { HomeLobbyView } from './components/HomeLobbyView';
 import { InventoryView } from './components/InventoryView';
 import { ItemIcon } from './components/ItemIcon';
 import { LandscapeGuard } from './components/LandscapeGuard';
@@ -23,6 +24,7 @@ import { PixelSprite } from './components/PixelSprite';
 import { RedeemCodeModal } from './components/RedeemCodeModal';
 import { RiderGemFarmingModal } from './components/RiderGemFarmingModal';
 import { SceneTransition, SceneTransitionConfig, SceneTransitionVariant } from './components/SceneTransition';
+import { ShopView } from './components/ShopView';
 import { SoundSettingsModal } from './components/SoundSettingsModal';
 import { getRookieRoadmap, GuideTargetPanel, StarterGuideModal } from './components/StarterGuideModal';
 import { SummonView } from './components/SummonView';
@@ -54,6 +56,7 @@ import {
   EquipmentItem,
   GameModeId,
   GraphicsSettings,
+  HomeCustomizationState,
   MythicEventProgressState,
   PlayerSaveState,
   RelicSetId,
@@ -64,6 +67,7 @@ import {
   WishBannerId,
 } from './types/game';
 import {
+  IDLE_MIN_CLAIM_SEC,
   calculateIdleRewards,
   computeHeroStats,
   createInitialSaveState,
@@ -113,7 +117,9 @@ import { getConflictingTeamHeroId, sanitizeTeamMutualExclusion } from './utils/m
 import { useKeepScreenAwake } from './utils/screenWakeLock';
 import { normalizeSoundSettings, soundFx } from './utils/soundFx';
 
-type GamePanel = 'BATTLE' | 'MODES' | 'HEROES' | 'TEAM' | 'INVENTORY' | 'SUMMON' | 'CODEX';
+import { ShopCategoryId } from './types/shop';
+
+type GamePanel = 'HOME' | 'BATTLE' | 'MODES' | 'HEROES' | 'TEAM' | 'INVENTORY' | 'SUMMON' | 'SHOP' | 'CODEX';
 
 const DOCK_ITEMS: Array<{
   id: GamePanel;
@@ -121,16 +127,18 @@ const DOCK_ITEMS: Array<{
   bg: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: 'HOME', label: 'HOME', bg: 'bg-gradient-to-b from-cyan-500 to-blue-800', icon: Home },
   { id: 'BATTLE', label: 'PLAY', bg: 'bg-gradient-to-b from-orange-500 to-red-700', icon: Swords },
   { id: 'MODES', label: 'MODES', bg: 'bg-gradient-to-b from-violet-500 to-purple-800', icon: Compass },
   { id: 'HEROES', label: 'HEROES', bg: 'bg-gradient-to-b from-indigo-500 to-indigo-800', icon: Shield },
   { id: 'TEAM', label: 'TEAM', bg: 'bg-gradient-to-b from-emerald-500 to-teal-800', icon: Users },
   { id: 'INVENTORY', label: 'BAG', bg: 'bg-gradient-to-b from-amber-600 to-stone-800', icon: Backpack },
   { id: 'SUMMON', label: 'SUMMON', bg: 'bg-gradient-to-b from-pink-500 to-rose-800', icon: Sparkles },
+  { id: 'SHOP', label: 'SHOP', bg: 'bg-gradient-to-b from-sky-500 to-blue-900', icon: Store },
   { id: 'CODEX', label: 'CODEX', bg: 'bg-gradient-to-b from-cyan-600 to-slate-800', icon: BookOpen },
 ];
 
-type MenuSpaceId = Exclude<GamePanel, 'BATTLE'>;
+type MenuSpaceId = Exclude<GamePanel, 'BATTLE' | 'HOME'>;
 
 const MENU_SPACE_META: Record<
   MenuSpaceId,
@@ -210,6 +218,19 @@ const MENU_SPACE_META: Record<
       'linear-gradient(165deg, #130F28 0%, #0B0A1B 58%, #070812 100%)',
     ].join(', '),
   },
+  SHOP: {
+    title: 'ศูนย์จัดหาเสบียง · RIDER SUPPLY CENTER',
+    subtitle: 'หน้าร้านค้าตัวอย่าง V1.0 · ระบบเติมเงินจริงยังไม่เปิดให้บริการ',
+    transitionSubtitle: 'RIDER SUPPLY CENTER · SHOP',
+    accentText: 'text-amber-300',
+    iconBg: 'from-sky-500 to-blue-800',
+    backgroundColor: '#050C1A',
+    backgroundImage: [
+      'radial-gradient(ellipse at 18% 16%, rgba(56, 189, 248, 0.18), transparent 50%)',
+      'radial-gradient(ellipse at 82% 84%, rgba(234, 179, 8, 0.12), transparent 48%)',
+      'linear-gradient(160deg, #071226 0%, #050B18 58%, #040812 100%)',
+    ].join(', '),
+  },
   CODEX: {
     title: 'สารานุกรม · CODEX ENCYCLOPEDIA',
     subtitle: 'คลังข้อมูลมาสค์ไรเดอร์ อสูร บอส และตำนานประจำโลก',
@@ -240,11 +261,12 @@ export default function App() {
   const [save, setSave] = useState<PlayerSaveState>(() => loadSaveState());
   const [screen, setScreen] = useState<'TITLE' | 'GAME'>('TITLE');
   useKeepScreenAwake(true);
-  const [activePanel, setActivePanel] = useState<GamePanel>('BATTLE');
+  const [activePanel, setActivePanel] = useState<GamePanel>('HOME');
   const [initialModeView, setInitialModeView] = useState<GameModeId | 'OVERVIEW'>('OVERVIEW');
   const [initialSummonBanner, setInitialSummonBanner] = useState<WishBannerId>(() =>
     save.tutorialStep === 'NEED_SUMMON' ? 'STANDARD' : MYTHIC_EVENT_DISABLED ? 'EVENT_1' : 'MYTHIC'
   );
+  const [initialShopCategory, setInitialShopCategory] = useState<ShopCategoryId | undefined>(undefined);
   const [activeModeBattle, setActiveModeBattle] = useState<ModeBattleConfig | null>(null);
   const [showMoreModal, setShowMoreModal] = useState(false);
   const [showMissionsModal, setShowMissionsModal] = useState(false);
@@ -850,10 +872,13 @@ export default function App() {
 
     if (!modeTut?.activeMode) {
       const isEnteringInfinite = panel === 'BATTLE';
+      const isEnteringHome = panel === 'HOME';
       const subtitle = isEnteringInfinite
         ? `INFINITE ARENA · FLOOR ${save.infiniteFloor || 1}`
-        : MENU_SPACE_META[panel].transitionSubtitle;
-      const startRiderIndex = isEnteringInfinite
+        : isEnteringHome
+          ? 'RIDER COMMAND CENTER'
+          : MENU_SPACE_META[panel].transitionSubtitle;
+      const startRiderIndex = isEnteringInfinite || isEnteringHome
         ? 0
         : (['HEROES', 'TEAM', 'INVENTORY', 'SUMMON', 'MODES', 'CODEX'].indexOf(panel) * 3) %
           HEISEI_RIDER_EMBLEMS.length;
@@ -866,7 +891,7 @@ export default function App() {
               showReadyBanner: true,
               playSound: false,
             }
-          : { subtitle, durationMs: 820, startRiderIndex, playSound: false },
+          : { subtitle, durationMs: isEnteringHome ? 760 : 820, startRiderIndex, playSound: false },
         () => {
           setActivePanel(panel);
         }
@@ -930,16 +955,54 @@ export default function App() {
   };
 
   const handleClaimIdle = () => {
-    const reward = calculateIdleRewards(save.lastIdleClaimAt, save.clearedStages.length);
-    soundFx.buff();
-    setSave((prev) => ({
-      ...prev,
-      gold: prev.gold + reward.gold,
-      expPool: prev.expPool + reward.exp,
-      lastIdleClaimAt: Date.now(),
-    }));
-    setIdleNotice(`+${reward.gold.toLocaleString()} Gold · +${reward.exp.toLocaleString()} EXP`);
-    window.setTimeout(() => setIdleNotice(null), 2800);
+    const check = calculateIdleRewards(save.lastIdleClaimAt, save.clearedStages.length);
+    if (check.elapsedSec < IDLE_MIN_CLAIM_SEC) {
+      return;
+    }
+    const now = Date.now();
+    let claimed: { gold: number; exp: number } | null = null;
+    setSave((prev) => {
+      const reward = calculateIdleRewards(prev.lastIdleClaimAt, prev.clearedStages.length);
+      if (reward.elapsedSec < IDLE_MIN_CLAIM_SEC) return prev;
+      claimed = { gold: reward.gold, exp: reward.exp };
+      return {
+        ...prev,
+        gold: prev.gold + reward.gold,
+        expPool: prev.expPool + reward.exp,
+        lastIdleClaimAt: now,
+      };
+    });
+    if (claimed) {
+      const r = claimed as { gold: number; exp: number };
+      soundFx.buff('ui');
+      setIdleNotice(`+${r.gold.toLocaleString()} Gold · +${r.exp.toLocaleString()} EXP`);
+      window.setTimeout(() => setIdleNotice(null), 2800);
+    }
+  };
+
+  const handleUpdateHomeCustomization = (patch: Partial<HomeCustomizationState>) => {
+    setSave((prev) => {
+      const cur = prev.homeCustomization || { featuredRiderId: null, themeId: 'NIGHT_CITY' as const };
+      let nextFeatured = cur.featuredRiderId;
+      if (patch.featuredRiderId !== undefined) {
+        if (patch.featuredRiderId === null) {
+          nextFeatured = null;
+        } else if (
+          CHARACTER_MAP[patch.featuredRiderId] &&
+          !isCharLocked(patch.featuredRiderId) &&
+          prev.heroes[patch.featuredRiderId]?.unlocked
+        ) {
+          nextFeatured = patch.featuredRiderId;
+        }
+      }
+      return {
+        ...prev,
+        homeCustomization: {
+          themeId: patch.themeId ?? cur.themeId,
+          featuredRiderId: nextFeatured,
+        },
+      };
+    });
   };
 
   const handleLevelUp = (charId: string, levels: number) => {
@@ -1646,6 +1709,7 @@ export default function App() {
   const claimableMissionsCount = getTotalClaimableMissionsCount(save);
   const infiniteBossIn = save.infiniteFloor % 3 === 0 ? 0 : 3 - (save.infiniteFloor % 3);
   const isSpaceOpen = activePanel !== 'BATTLE' || showMythicEventModal;
+  const isRealmOpen = activePanel !== 'BATTLE' && activePanel !== 'HOME';
   const isInfinitePanelVisible =
     !isSpaceOpen &&
     (hoverInfiniteBtn || showInfiniteDetails) &&
@@ -1801,12 +1865,12 @@ export default function App() {
   const enterGameWithTransition = () => {
     triggerSceneTransition(
       {
-        subtitle: `PIXEL RIDER · INFINITE FLOOR ${save.infiniteFloor || 1}`,
-        durationMs: 1380,
+        subtitle: 'RIDER COMMAND CENTER',
+        durationMs: 1180,
       },
       () => {
         setShowAuthModal(false);
-        setActivePanel('BATTLE');
+        setActivePanel('HOME');
         setScreen('GAME');
       }
     );
@@ -1863,65 +1927,117 @@ export default function App() {
         </>
       ) : (
       <div className="relative w-full h-full overflow-hidden bg-[#090B10] text-[#F1EDE4]">
-      {/* LIVE FULL-SCREEN INFINITE MODE BATTLE ARENA (paused when hidden behind menus) */}
-      <div
-        className="w-full h-full"
-        data-sprite-paused={isSpaceOpen ? '1' : undefined}
-        style={isSpaceOpen ? { visibility: 'hidden', contentVisibility: 'hidden' } : undefined}
-      >
-        <BattleView
+      {/* RIDER COMMAND CENTER HOME LOBBY (Active when on HOME; BattleView is unmounted!) */}
+      {activePanel === 'HOME' && !showMythicEventModal && (
+        <HomeLobbyView
           save={save}
-          isOverlayOpen={isBattleSuspended}
-          isBackgroundMode={isMenuOverlayOpen}
-          onBattleVictory={handleBattleVictory}
-          onInfiniteDefeat={handleInfiniteDefeat}
-          onGoToTeam={() => handleOpenPanel('TEAM')}
-          onGoToHeroes={() => handleOpenPanel('HEROES')}
-          onGoToSummon={() => handleOpenPanel('SUMMON')}
-          onGoToModes={() => handleOpenPanel('MODES')}
-          onAutoAssignTeam={handleAutoAssignBestTeam}
-          onToggleHeroForm={handleToggleHeroForm}
-          onOpenGuide={() => {
-            soundFx.tap();
-            setShowStarterGuide(true);
+          claimableMissionsCount={claimableMissionsCount}
+          pendingFriendRequestCount={pendingFriendRequestCount}
+          rookieAllDone={rookieRoadmap.allDone}
+          patrolCapsules={patrolState.energyCapsules}
+          patrolMaxCapsules={patrolState.maxEnergyCapsules}
+          patrolIsRunning={patrolState.isPatrolling}
+          parallaxEnabled={effectiveGraphicsSettings.parallax}
+          isLockedByOverlay={isModeAlertOpen || activeModeBattle !== null || showMoreModal || showMissionsModal || showSettingsModal || showRedeemModal || showSoundSettings || showGraphicsSettings || showOnlineLeaderboard || showFriendsProfileModal || showPatrolModal || showStarterGuide}
+          onNavigateTab={(tab) => handleOpenPanel(tab)}
+          onOpenShop={(category) => {
+            setInitialShopCategory(category || 'FEATURED');
+            handleOpenPanel('SHOP');
           }}
-          onTransitionToStage={handleTransitionToStage}
-          onOpenEvent={MYTHIC_EVENT_DISABLED ? undefined : openMythicEventSpace}
-          onOpenMore={() => {
-            if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
+          onOpenModes={() => {
+            setInitialModeView('OVERVIEW');
+            handleOpenPanel('MODES');
+          }}
+          onOpenInfiniteBattle={() => handleOpenPanel('BATTLE')}
+          onOpenSummonBanner={(bannerId) => {
+            setInitialSummonBanner(bannerId);
+            handleOpenPanel('SUMMON');
+          }}
+          onOpenHeroDetails={(charId) => {
+            setFocusHeroId(charId);
+            handleOpenPanel('HEROES');
+          }}
+          onOpenMissions={() => setShowMissionsModal(true)}
+          onOpenPatrol={() => setShowPatrolModal(true)}
+          onOpenLeaderboard={() => openOnlineLeaderboard('ARENA')}
+          onOpenRedeem={() => setShowRedeemModal(true)}
+          onOpenProfile={() => openFriendsProfile(pendingFriendRequestCount > 0 ? 'FRIENDS' : 'CUSTOMIZE')}
+          onOpenGuide={() => setShowStarterGuide(true)}
+          onOpenSettings={() => {
             setShowMoreGuide(false);
             setConfirmResetMore(false);
-            setShowMoreModal(true);
+            setShowSettingsModal(true);
           }}
-          patrolSummary={{
-            energyCapsules: patrolState.energyCapsules,
-            maxEnergyCapsules: patrolState.maxEnergyCapsules,
-            syncPct: patrolState.syncPct,
-            isPatrolling: patrolState.isPatrolling,
+          onToggleSound={handleToggleMasterSound}
+          onClaimIdle={handleClaimIdle}
+          onUpdateHomeCustomization={handleUpdateHomeCustomization}
+          onOpenMythicEvent={MYTHIC_EVENT_DISABLED ? undefined : openMythicEventSpace}
+        />
+      )}
+
+      {/* LIVE FULL-SCREEN INFINITE MODE BATTLE ARENA (completely unmounted on HOME & menus) */}
+      {activePanel === 'BATTLE' && (
+        <div
+          className="w-full h-full"
+          data-sprite-paused={showMythicEventModal ? '1' : undefined}
+          style={showMythicEventModal ? { visibility: 'hidden', contentVisibility: 'hidden' } : undefined}
+        >
+          <BattleView
+            save={save}
+            isOverlayOpen={isBattleSuspended}
+            isBackgroundMode={isMenuOverlayOpen}
+            onBattleVictory={handleBattleVictory}
+            onInfiniteDefeat={handleInfiniteDefeat}
+            onGoToTeam={() => handleOpenPanel('TEAM')}
+            onGoToHeroes={() => handleOpenPanel('HEROES')}
+            onGoToSummon={() => handleOpenPanel('SUMMON')}
+            onGoToModes={() => handleOpenPanel('MODES')}
+            onAutoAssignTeam={handleAutoAssignBestTeam}
+            onToggleHeroForm={handleToggleHeroForm}
+            onOpenGuide={() => {
+              soundFx.tap();
+              setShowStarterGuide(true);
+            }}
+            onTransitionToStage={handleTransitionToStage}
+            onOpenEvent={MYTHIC_EVENT_DISABLED ? undefined : openMythicEventSpace}
+            onOpenMore={() => {
+              if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
+              setShowMoreGuide(false);
+              setConfirmResetMore(false);
+              setShowMoreModal(true);
+            }}
+            patrolSummary={{
+              energyCapsules: patrolState.energyCapsules,
+              maxEnergyCapsules: patrolState.maxEnergyCapsules,
+              syncPct: patrolState.syncPct,
+              isPatrolling: patrolState.isPatrolling,
+            }}
+            onOpenPatrol={() => {
+              if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
+              soundFx.tap();
+              setShowPatrolModal(true);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Idle Stage Transition Layer: strictly active only during Infinite Battle */}
+      {activePanel === 'BATTLE' && (
+        <SceneTransition
+          config={idleStageTransition}
+          zIndexClassName="z-[25]"
+          hidden={isSpaceOpen}
+          onMidpoint={() => {
+            const action = idleTransitionMidpointActionRef.current;
+            idleTransitionMidpointActionRef.current = null;
+            if (action) action();
           }}
-          onOpenPatrol={() => {
-            if (isModeAlertOpen || isModeGuideLocked || isRookieTutorialLocked) return;
-            soundFx.tap();
-            setShowPatrolModal(true);
+          onComplete={() => {
+            idleTransitionMidpointActionRef.current = null;
+            setIdleStageTransition(null);
           }}
         />
-      </div>
-
-      {/* Idle Stage Transition Layer: strictly above arena (z-0), behind HUD/dock (z-30), realm panels (z-40), and modals (z-50+) */}
-      <SceneTransition
-        config={idleStageTransition}
-        zIndexClassName="z-[25]"
-        hidden={isSpaceOpen}
-        onMidpoint={() => {
-          const action = idleTransitionMidpointActionRef.current;
-          idleTransitionMidpointActionRef.current = null;
-          if (action) action();
-        }}
-        onComplete={() => {
-          idleTransitionMidpointActionRef.current = null;
-          setIdleStageTransition(null);
-        }}
-      />
+      )}
 
       {/* SLIM CLEAN TOP HUD BAR */}
       {!isSpaceOpen && (
@@ -2089,8 +2205,12 @@ export default function App() {
             <span className="hidden sm:inline text-slate-400 text-[9px] md:text-[10px]">GEM</span>
             <button
               disabled={isRookieTeamLocked}
-              onClick={() => handleOpenPanel('SUMMON')}
-              aria-label="Open Summon"
+              onClick={() => {
+                setInitialShopCategory('GEM_CENTER');
+                handleOpenPanel('SHOP');
+              }}
+              aria-label="Open Gem Center"
+              title="ไปที่ GEM CENTER"
               className={`battle-hud-gem-plus w-4 h-4 md:w-5 md:h-5 bg-sky-600 text-white pixel-btn flex items-center justify-center ${
                 isRookieTeamLocked ? 'opacity-35 cursor-not-allowed' : 'hover:bg-sky-500 cursor-pointer'
               }`}
@@ -2255,8 +2375,8 @@ export default function App() {
       )}
 
       {/* DEDICATED FULL-SCREEN GENSHIN-STYLE REALM SPACES (HEROES / TEAM / BAG / SUMMON / MODES / CODEX) */}
-      {activePanel !== 'BATTLE' && (() => {
-        const spaceMeta = MENU_SPACE_META[activePanel];
+      {isRealmOpen && (() => {
+        const spaceMeta = MENU_SPACE_META[activePanel as MenuSpaceId];
         const activeDockItem = DOCK_ITEMS.find((d) => d.id === activePanel);
         const SpaceIcon = activeDockItem?.icon || Sparkles;
         return (
@@ -2277,139 +2397,157 @@ export default function App() {
               }}
             />
 
-            {/* Full-Width Top Navigation Bar */}
-            <header className="realm-header relative z-10 h-10 sm:h-12 px-2.5 sm:px-4 pl-safe pr-safe bg-[#070A14]/78 backdrop-blur-md border-b border-white/12 flex items-center justify-between gap-2 sm:gap-3 shrink-0 pt-safe">
-              {/* Left: Area Icon & Realm Title */}
-              <div className="flex items-center gap-2 min-w-0 shrink-0">
-                <div
-                  className={`realm-title-icon w-6 h-6 sm:w-7 sm:h-7 bg-gradient-to-br ${spaceMeta.iconBg} border border-white/25 flex items-center justify-center shrink-0 shadow-md`}
-                >
-                  <SpaceIcon className="w-3.5 h-3.5 text-white" />
-                </div>
-                <div className="realm-title-text min-w-0 hidden sm:block">
+            {/* Full-Width Top Navigation Bar (safe-area aware, zero status-bar overlap) */}
+            <header className="realm-header relative z-20 px-2 sm:px-3.5 pl-safe pr-safe pt-safe bg-[#060C1A]/94 backdrop-blur-md border-b border-sky-400/25 shrink-0 shadow-[0_2px_12px_rgba(0,0,0,0.45)]">
+              <div className="realm-header-inner flex items-center justify-between gap-1.5 sm:gap-2 min-h-[36px] sm:min-h-[44px] w-full">
+                {/* Left: Area Icon & Realm Title */}
+                <div className="flex items-center gap-2 min-w-0 shrink-0">
                   <div
-                    className={`text-xs font-bold tracking-wider truncate ${spaceMeta.accentText}`}
-                    style={{ fontFamily: 'var(--font-display)' }}
+                    className={`realm-title-icon w-6 h-6 sm:w-7 sm:h-7 bg-gradient-to-br ${spaceMeta.iconBg} border border-sky-300/45 flex items-center justify-center shrink-0 shadow-md`}
                   >
-                    {activePanel === 'MODES' && isModeGuideLocked && modeTut?.activeMode
-                      ? `MODE TUTORIAL · ${MODE_UNLOCK_MAP[modeTut.activeMode].title}`
-                      : spaceMeta.title}
+                    <SpaceIcon className="w-3.5 h-3.5 text-white" />
                   </div>
-                  <div className="hidden xl:block text-[10px] text-slate-400 truncate">
-                    {spaceMeta.subtitle}
+                  <div className="realm-title-text min-w-0 hidden xl:block">
+                    <div
+                      className={`text-xs font-bold tracking-wider truncate ${spaceMeta.accentText}`}
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      {activePanel === 'MODES' && isModeGuideLocked && modeTut?.activeMode
+                        ? `MODE TUTORIAL · ${MODE_UNLOCK_MAP[modeTut.activeMode].title}`
+                        : spaceMeta.title}
+                    </div>
+                    <div className="hidden 2xl:block text-[10px] text-slate-400 truncate">
+                      {spaceMeta.subtitle}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Center: Quick-Jump Area Tabs */}
-              <nav
-                aria-label="Game Spaces"
-                className="realm-nav flex-1 flex items-center justify-center sm:justify-start lg:justify-center gap-1 overflow-x-auto no-scrollbar min-w-0"
-              >
-                {DOCK_ITEMS.filter((item) => item.id !== 'BATTLE').map((item) => {
-                  const TabIcon = item.icon;
-                  const isTabActive = activePanel === item.id;
-                  const blocked =
-                    (isModeGuideLocked && item.id !== 'MODES') ||
-                    (isRookieTutorialLocked && rookieAllowedPanel !== null && item.id !== rookieAllowedPanel);
-                  return (
-                    <button
-                      key={item.id}
-                      disabled={blocked || isModeAlertOpen}
-                      onClick={() => handleOpenPanel(item.id)}
-                      title={item.label}
-                      className={`realm-tab-btn px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-bold flex items-center gap-1 sm:gap-1.5 border transition-colors shrink-0 whitespace-nowrap ${
-                        blocked || isModeAlertOpen
-                          ? 'opacity-30 cursor-not-allowed bg-transparent border-transparent text-slate-500'
-                          : isTabActive
-                            ? 'bg-[#EDE5D4] text-[#1D2230] border-amber-300 shadow-sm cursor-default'
-                            : 'bg-[#101629]/75 hover:bg-[#19223E] text-slate-200 border-white/10 cursor-pointer'
-                      }`}
-                    >
-                      {blocked ? <Lock className="w-3 h-3 shrink-0" /> : <TabIcon className="w-3.5 h-3.5 shrink-0" />}
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
+                {/* Center: Quick-Jump Area Tabs */}
+                <nav
+                  aria-label="Game Spaces"
+                  className="realm-nav flex-1 flex items-center justify-start lg:justify-center gap-1 overflow-x-auto no-scrollbar min-w-0 py-0.5"
+                >
+                  {DOCK_ITEMS.filter((item) => item.id !== 'BATTLE').map((item) => {
+                    const TabIcon = item.icon;
+                    const isTabActive = activePanel === item.id;
+                    const blocked =
+                      (isModeGuideLocked && item.id !== 'MODES') ||
+                      (isRookieTutorialLocked && rookieAllowedPanel !== null && item.id !== rookieAllowedPanel);
+                    return (
+                      <button
+                        key={item.id}
+                        disabled={blocked || isModeAlertOpen}
+                        onClick={() => handleOpenPanel(item.id)}
+                        title={item.label}
+                        className={`realm-tab-btn px-1.5 sm:px-2 lg:px-2.5 py-1 text-[10px] sm:text-[10.5px] lg:text-[11px] font-bold flex items-center gap-1 border transition-colors shrink-0 whitespace-nowrap ${
+                          blocked || isModeAlertOpen
+                            ? 'opacity-30 cursor-not-allowed bg-transparent border-transparent text-slate-500'
+                            : isTabActive
+                              ? 'bg-[#EAB308] text-[#081022] border-[#FDE047] shadow-[0_0_10px_rgba(234,179,8,0.35)] cursor-default'
+                              : 'bg-[#0C152B]/85 hover:bg-[#17284A] text-slate-200 border-sky-400/20 hover:border-sky-300/50 cursor-pointer'
+                        }`}
+                      >
+                        {blocked ? <Lock className="w-3 h-3 shrink-0" /> : <TabIcon className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
 
-              {/* Right: Resource Bar & Close Button */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <div className="realm-resources flex items-center gap-1.5 sm:gap-2 bg-[#0A0E1B]/90 border border-white/15 px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-mono tabular-nums whitespace-nowrap">
-                  {activePanel === 'SUMMON' && (
-                    <>
-                      {!MYTHIC_EVENT_DISABLED && (save.mythicEvent?.summonTickets || 0) > 0 && (
-                        <>
-                          <span className="inline-flex items-center gap-1 text-pink-300 font-bold">
-                            <Ticket className="w-3 h-3 text-pink-400" />
-                            <span>{save.mythicEvent?.summonTickets}</span>
-                          </span>
-                          <span className="w-[1px] h-3.5 bg-white/15" />
-                        </>
-                      )}
-                      <span className="hidden sm:inline-flex items-center gap-1 text-amber-200">
-                        <span className="text-amber-300">✦</span>
-                        <span>{save.starglitter}</span>
+                {/* Right: Resource Bar & Close Button */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="realm-resources flex items-center gap-1.5 bg-[#040812]/92 border border-sky-400/25 px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono tabular-nums whitespace-nowrap">
+                    {activePanel === 'SUMMON' && (
+                      <>
+                        {!MYTHIC_EVENT_DISABLED && (save.mythicEvent?.summonTickets || 0) > 0 && (
+                          <>
+                            <span className="inline-flex items-center gap-1 text-pink-300 font-bold">
+                              <Ticket className="w-3 h-3 text-pink-400" />
+                              <span>{save.mythicEvent?.summonTickets}</span>
+                            </span>
+                            <span className="w-[1px] h-3.5 bg-sky-400/20" />
+                          </>
+                        )}
+                        <span className="hidden sm:inline-flex items-center gap-1 text-amber-200">
+                          <span className="text-amber-300">✦</span>
+                          <span>{save.starglitter}</span>
+                        </span>
+                        <span className="hidden sm:block w-[1px] h-3.5 bg-sky-400/20" />
+                      </>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                      <ItemIcon id="gold" size={14} />
+                      {save.gold.toLocaleString()}
+                    </span>
+                    {!isModeGuideLocked && !isRookieTutorialLocked && (
+                      <button
+                        onClick={() => {
+                          setInitialShopCategory('GOLD_EXCHANGE');
+                          handleOpenPanel('SHOP');
+                        }}
+                        aria-label="ไปที่หน้าแลกเปลี่ยนทอง"
+                        title="ไปที่ GOLD EXCHANGE"
+                        className="w-4.5 h-4.5 sm:w-5 sm:h-5 bg-amber-500 hover:bg-amber-400 border border-amber-200/70 text-[#040914] flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3 stroke-[2.5]" />
+                      </button>
+                    )}
+                    <span className="w-[1px] h-3.5 bg-sky-400/20" />
+                    <span className="inline-flex items-center gap-1 text-sky-300 font-bold">
+                      <ItemIcon id="gem" size={14} />
+                      {save.gems.toLocaleString()}
+                    </span>
+                    {!isModeGuideLocked && !isRookieTutorialLocked && (
+                      <button
+                        onClick={() => {
+                          setInitialShopCategory('GEM_CENTER');
+                          handleOpenPanel('SHOP');
+                        }}
+                        aria-label="ไปที่ศูนย์เติมเพชร"
+                        title="ไปที่ GEM CENTER"
+                        className="w-4.5 h-4.5 sm:w-5 sm:h-5 bg-cyan-500 hover:bg-cyan-400 border border-cyan-200/70 text-[#040914] flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3 stroke-[2.5]" />
+                      </button>
+                    )}
+                  </div>
+
+                  {isModeGuideLocked || isRookieTutorialLocked ? (
+                    <div className="h-7 sm:h-8 px-2 py-1 bg-amber-950/80 border border-amber-400/60 text-amber-200 text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                      <Lock className="w-3.5 h-3.5 text-amber-300" />
+                      <span className="hidden md:inline">
+                        {isRookieSummonLocked
+                          ? 'สอนเล่น 1/2 · สุ่มตู้ Standard'
+                          : isRookieTeamLocked
+                            ? 'สอนเล่น 2/2 · จัดทีมให้ครบ'
+                            : 'กรุณาเรียนจบ Tutorial ก่อนออก'}
                       </span>
-                      <span className="hidden sm:block w-[1px] h-3.5 bg-white/15" />
-                    </>
-                  )}
-                  <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
-                    <ItemIcon id="gold" size={15} />
-                    {save.gold.toLocaleString()}
-                  </span>
-                  <span className="w-[1px] h-3.5 bg-white/15" />
-                  <span className="inline-flex items-center gap-1 text-sky-300 font-bold">
-                    <ItemIcon id="gem" size={15} />
-                    {save.gems.toLocaleString()}
-                  </span>
-                  {activePanel !== 'SUMMON' && !isModeGuideLocked && !isRookieTutorialLocked && (
+                      <span className="md:hidden">
+                        {isRookieSummonLocked ? '1/2' : isRookieTeamLocked ? '2/2' : 'Tutorial'}
+                      </span>
+                    </div>
+                  ) : (
                     <button
-                      onClick={() => handleOpenPanel('SUMMON')}
-                      aria-label="ไปที่การอธิษฐาน"
-                      title="ไปที่การอธิษฐาน"
-                      className="w-5 h-5 bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center cursor-pointer"
+                      onClick={() => handleOpenPanel('HOME')}
+                      aria-label="กลับหน้าหลัก Command Center"
+                      title="กลับหน้าหลัก Command Center"
+                      className="realm-close-btn w-7 h-7 sm:w-8 sm:h-8 bg-[#121F3B] hover:bg-rose-900/90 text-slate-100 border border-sky-400/40 hover:border-rose-400 flex items-center justify-center cursor-pointer shadow-md transition-colors shrink-0"
                     >
-                      <Plus className="w-3 h-3" />
+                      <X className="w-4 h-4 stroke-[2.5]" />
                     </button>
                   )}
                 </div>
-
-                {isModeGuideLocked || isRookieTutorialLocked ? (
-                  <div className="h-7 sm:h-8 px-2 py-1 bg-amber-950/80 border border-amber-400/60 text-amber-200 text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                    <Lock className="w-3.5 h-3.5 text-amber-300" />
-                    <span className="hidden md:inline">
-                      {isRookieSummonLocked
-                        ? 'สอนเล่น 1/2 · สุ่มตู้ Standard'
-                        : isRookieTeamLocked
-                          ? 'สอนเล่น 2/2 · จัดทีมให้ครบ'
-                          : 'กรุณาเรียนจบ Tutorial ก่อนออก'}
-                    </span>
-                    <span className="md:hidden">
-                      {isRookieSummonLocked ? '1/2' : isRookieTeamLocked ? '2/2' : 'Tutorial'}
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => handleOpenPanel('BATTLE')}
-                    aria-label="กลับสู่สนามรบ"
-                    title="กลับสู่สนามรบ"
-                    className="realm-close-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#EDE5D4] hover:bg-white text-[#1E222F] border-2 border-[#C8B899] flex items-center justify-center cursor-pointer shadow-md transition-colors shrink-0"
-                  >
-                    <X className="w-4 h-4 stroke-[2.5]" />
-                  </button>
-                )}
               </div>
             </header>
 
             {/* Full-Width Realm Workspace */}
             <main
-              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full max-w-[1440px] 2xl:max-w-[1640px] mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 pl-safe pr-safe pb-safe ${
-                activePanel === 'INVENTORY'
-                  ? 'realm-main-locked overflow-y-auto md:overflow-hidden'
+              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full mx-auto pl-safe pr-safe pb-safe ${
+                activePanel === 'INVENTORY' || activePanel === 'SHOP'
+                  ? 'realm-main-locked max-w-[1680px] 2xl:max-w-[2048px] px-1.5 sm:px-2.5 py-1.5 sm:py-2 overflow-hidden'
                   : activePanel === 'HEROES'
-                    ? 'overflow-y-auto lg:overflow-hidden'
-                    : 'overflow-y-auto'
+                    ? 'max-w-[1440px] 2xl:max-w-[1640px] px-2.5 sm:px-4 py-2 sm:py-2.5 overflow-y-auto lg:overflow-hidden'
+                    : 'max-w-[1440px] 2xl:max-w-[1640px] px-2.5 sm:px-4 py-2 sm:py-2.5 overflow-y-auto'
               }`}
             >
               {activePanel === 'MODES' && (
@@ -2531,6 +2669,14 @@ export default function App() {
                   onBatchSalvageRelics={handleBatchSalvageRelics}
                   onSynthesizeRelic={handleSynthesizeRelic}
                   onCraftResin={handleCraftResin}
+                />
+              )}
+
+              {activePanel === 'SHOP' && (
+                <ShopView
+                  save={save}
+                  initialCategory={initialShopCategory}
+                  onCategoryConsumed={() => setInitialShopCategory(undefined)}
                 />
               )}
 
@@ -2685,7 +2831,7 @@ export default function App() {
                       handleResetSave();
                       setConfirmResetMore(false);
                       setShowMoreModal(false);
-                      setActivePanel('BATTLE');
+                      setActivePanel('HOME');
                     }}
                     className="compact-modal-btn min-h-[42px] px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold pixel-btn cursor-pointer"
                   >
@@ -2846,7 +2992,10 @@ export default function App() {
                       playSound: false,
                     }
                   : {
-                      subtitle: MENU_SPACE_META[activePanel].transitionSubtitle,
+                      subtitle:
+                        activePanel === 'HOME'
+                          ? 'RIDER COMMAND CENTER'
+                          : MENU_SPACE_META[activePanel as MenuSpaceId].transitionSubtitle,
                       durationMs: 760,
                       playSound: false,
                     },

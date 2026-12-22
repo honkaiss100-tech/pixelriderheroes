@@ -8,6 +8,7 @@ import {
   Compass,
   Crown,
   Flame,
+  Infinity as InfinityIcon,
   LayoutGrid,
   Lock,
   ShieldAlert,
@@ -15,6 +16,7 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react';
+import modeInfiniteBanner from '../assets/images/mode_infinite_banner_1797935416327.jpg';
 import { getArenaLeague } from '../data/modesData';
 import { MODE_UNLOCK_MAP, isModeUnlocked } from '../data/modeUnlocks';
 import { AuthSession } from '../services/authService';
@@ -107,6 +109,9 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
     (sum, rec) => sum + (rec.NORMAL || 0) + (rec.HARD || 0) + (rec.DARK || 0),
     0
   );
+  const infiniteFloor = save.infiniteFloor || 1;
+  const infiniteBestFloor = save.infiniteBestFloor || 0;
+  const infiniteBossIn = infiniteFloor % 3 === 0 ? 0 : 3 - (infiniteFloor % 3);
 
   const modeCards: Array<{
     id: GameModeId;
@@ -421,6 +426,93 @@ export const ModesHubView: React.FC<ModesHubViewProps> = ({
       {/* Active Mode Content: OVERVIEW */}
       {selectedMode === 'OVERVIEW' && (
         <div className="space-y-6">
+          {/* Featured Core Mode: Infinite Idle Battle */}
+          {onGoToBattle && (
+            <section
+              aria-label="Infinite Idle Battle Mode"
+              className="relative overflow-hidden border-2 border-orange-400/65 bg-[#080E1E] shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
+            >
+              <div className="absolute inset-0 pointer-events-none">
+                <img
+                  src={modeInfiniteBanner}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-center opacity-55"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#050A16]/95 via-[#070E20]/80 to-[#060B18]/65" />
+              </div>
+
+              <div className="relative z-10 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-2 max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-orange-500/20 border border-orange-400/60 text-[10px] font-mono font-bold text-orange-300 uppercase">
+                      <InfinityIcon className="w-3.5 h-3.5" />
+                      IDLE / INFINITE BATTLE
+                    </span>
+                    <span className="text-[11px] font-mono text-emerald-300">
+                      เปิดตลอดเวลา
+                    </span>
+                    <span className="text-[11px] font-mono text-amber-200 tabular-nums">
+                      ชั้นปัจจุบัน FL {infiniteFloor} · Best FL {infiniteBestFloor}
+                    </span>
+                  </div>
+
+                  <h2
+                    className="text-lg sm:text-2xl font-bold text-white tracking-wide"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Infinite Idle Battle · ตะลุยด่านไม่สิ้นสุด
+                  </h2>
+
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                    ต่อสู้ต่อเนื่องไต่ชั้นไร้ขีดจำกัด ·{' '}
+                    <span className="text-rose-300 font-semibold">
+                      {infiniteBossIn === 0
+                        ? 'ชั้นนี้คือชั้นบอส!'
+                        : `อีก ${infiniteBossIn} ชั้นพบบอส`}
+                    </span>{' '}
+                    (หากแพ้จะรีเซ็ตกลับชั้น 1 โดยสถิติ Best Floor ยังคงอยู่)
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <span className="text-[10.5px] font-mono text-slate-300">รางวัล:</span>
+                    {(['commanderExp', 'exp', 'gold', 'gem'] as ItemIconId[]).map((itemId) => (
+                      <ItemIcon key={itemId} id={itemId} size={20} />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.tap();
+                      onGoToBattle();
+                    }}
+                    className="min-h-[46px] px-6 py-2.5 bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300 hover:brightness-110 text-[#090B14] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all whitespace-nowrap"
+                  >
+                    <Swords className="w-4 h-4 shrink-0" />
+                    <span>เข้าสู่ Infinite Battle</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
+                  {onOpenLeaderboard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.tap();
+                        onOpenLeaderboard('INFINITE');
+                      }}
+                      className="min-h-[34px] px-3 py-1 bg-[#0C1428]/90 hover:bg-[#172446] border border-amber-400/40 text-amber-200 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                      <span>อันดับ Infinite</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Unlocked / Playable Modes */}
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-2 px-0.5">

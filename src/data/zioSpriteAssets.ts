@@ -1,3 +1,7 @@
+import { AnimState } from '../types/game';
+
+export const ZIO_SPRITE_BASE_HEIGHT = 128;
+
 export interface ZioPoseAsset {
   key: string;
   file: string;
@@ -26,7 +30,7 @@ export interface ZioVfxAsset {
 export type ZioBasePoseKey =
   | 'zio_idle'
   | 'zio_run'
-  | 'zio_atk_melee'
+  | 'zio_dash'
   | 'zio_atk_sword'
   | 'zio_atk_gun'
   | 'zio_hurt'
@@ -42,6 +46,8 @@ export type ZioFinisherPoseKey =
   | 'zio_finisher_06_execution'
   | 'zio_finisher_07_impact'
   | 'zio_finisher_08_recovery';
+
+export type ZioAnyPoseKey = ZioBasePoseKey | ZioFinisherPoseKey;
 
 export type ZioVfxKey =
   | 'vfx_speed_lines'
@@ -70,102 +76,106 @@ export type ZioVfxKey =
 
 export const ZIO_ASSET_MANIFEST_URL = '/assets/zio/manifest.json';
 
+/**
+ * Crisp 128px-normalized base poses extracted directly from IMG_3146 & IMG_3147.
+ * All grounded poses share a consistent pixel scale anchored at the bottom-center boot pivot.
+ */
 export const ZIO_BASE_POSE_ASSETS: Record<ZioBasePoseKey, ZioPoseAsset> = {
   zio_idle: {
     key: 'zio_idle',
     file: '/assets/zio/poses/zio_idle.png',
     label: 'IDLE (WAIT)',
-    width: 40,
-    height: 64,
-    pivotX: 19,
-    pivotY: 63,
+    width: 72,
+    height: 128,
+    pivotX: 34,
+    pivotY: 127,
     airborne: false,
-    sourceBox: [85, 95, 260, 356],
-    sourceBodyBox: [98, 101, 254, 351],
+    sourceBox: [153, 153, 279, 379],
+    sourceBodyBox: [153, 153, 279, 379],
   },
   zio_run: {
     key: 'zio_run',
     file: '/assets/zio/poses/zio_run.png',
-    label: 'RUN / DASH',
-    width: 52,
-    height: 60,
-    pivotX: 39,
-    pivotY: 59,
+    label: 'RUN',
+    width: 99,
+    height: 117,
+    pivotX: 36,
+    pivotY: 116,
     airborne: false,
-    sourceBox: [320, 105, 575, 356],
-    sourceBodyBox: [367, 115, 568, 350],
+    sourceBox: [440, 171, 617, 378],
+    sourceBodyBox: [440, 171, 617, 378],
   },
-  zio_atk_melee: {
-    key: 'zio_atk_melee',
-    file: '/assets/zio/poses/zio_atk_melee.png',
-    label: 'ATK 1 (MELEE)',
-    width: 57,
-    height: 63,
-    pivotX: 21,
-    pivotY: 62,
+  zio_dash: {
+    key: 'zio_dash',
+    file: '/assets/zio/poses/zio_dash.png',
+    label: 'DASH / DODGE',
+    width: 122,
+    height: 108,
+    pivotX: 46,
+    pivotY: 107,
     airborne: false,
-    sourceBox: [640, 100, 922, 356],
-    sourceBodyBox: [652, 106, 878, 351],
+    sourceBox: [112, 494, 333, 684],
+    sourceBodyBox: [112, 494, 333, 684],
   },
   zio_atk_sword: {
     key: 'zio_atk_sword',
     file: '/assets/zio/poses/zio_atk_sword.png',
-    label: 'ATK 2 (SWORD MODE)',
-    width: 74,
-    height: 60,
-    pivotX: 37,
-    pivotY: 59,
+    label: 'SWORD MODE',
+    width: 138,
+    height: 123,
+    pivotX: 53,
+    pivotY: 122,
     airborne: false,
-    sourceBox: [975, 108, 1278, 356],
-    sourceBodyBox: [981, 116, 1271, 351],
+    sourceBox: [713, 162, 956, 379],
+    sourceBodyBox: [713, 162, 956, 379],
   },
   zio_atk_gun: {
     key: 'zio_atk_gun',
     file: '/assets/zio/poses/zio_atk_gun.png',
     label: 'GUN MODE',
-    width: 65,
-    height: 62,
-    pivotX: 22,
-    pivotY: 61,
+    width: 99,
+    height: 121,
+    pivotX: 38,
+    pivotY: 120,
     airborne: false,
-    sourceBox: [62, 440, 386, 696],
-    sourceBodyBox: [68, 448, 320, 691],
+    sourceBox: [1040, 165, 1215, 379],
+    sourceBodyBox: [1040, 165, 1215, 379],
   },
   zio_hurt: {
     key: 'zio_hurt',
     file: '/assets/zio/poses/zio_hurt.png',
     label: 'HURT',
-    width: 50,
-    height: 66,
-    pivotX: 20,
-    pivotY: 65,
+    width: 100,
+    height: 129,
+    pivotX: 57,
+    pivotY: 128,
     airborne: false,
-    sourceBox: [410, 428, 616, 696],
-    sourceBodyBox: [415, 435, 609, 690],
+    sourceBox: [428, 457, 605, 684],
+    sourceBodyBox: [428, 457, 605, 684],
   },
   zio_prep: {
     key: 'zio_prep',
     file: '/assets/zio/poses/zio_prep.png',
     label: 'FINISH TIME (PREP)',
-    width: 39,
-    height: 65,
-    pivotX: 19,
-    pivotY: 64,
+    width: 70,
+    height: 124,
+    pivotX: 35,
+    pivotY: 123,
     airborne: false,
-    sourceBox: [710, 432, 896, 696],
-    sourceBodyBox: [717, 440, 867, 691],
+    sourceBox: [755, 466, 878, 685],
+    sourceBodyBox: [755, 466, 878, 685],
   },
   zio_time_break: {
     key: 'zio_time_break',
     file: '/assets/zio/poses/zio_time_break.png',
     label: 'TIME BREAK (KICK)',
-    width: 68,
-    height: 54,
-    pivotX: 34,
-    pivotY: 27,
+    width: 103,
+    height: 99,
+    pivotX: 52,
+    pivotY: 50,
     airborne: true,
-    sourceBox: [964, 422, 1300, 696],
-    sourceBodyBox: [970, 429, 1238, 637],
+    sourceBox: [383, 460, 564, 634],
+    sourceBodyBox: [383, 460, 564, 634],
   },
 };
 
@@ -173,98 +183,98 @@ export const ZIO_FINISHER_POSE_ASSETS: Record<ZioFinisherPoseKey, ZioPoseAsset> 
   zio_finisher_01_activation: {
     key: 'zio_finisher_01_activation',
     file: '/assets/zio/finisher/zio_finisher_01_activation.png',
-    label: '01 FINISH TIME ACTIVATION',
-    width: 40,
-    height: 64,
-    pivotX: 19,
-    pivotY: 63,
+    label: '01 RIDEWATCH SPIN',
+    width: 69,
+    height: 126,
+    pivotX: 36,
+    pivotY: 125,
     airborne: false,
-    sourceBox: [82, 95, 262, 356],
-    sourceBodyBox: [98, 101, 252, 351],
+    sourceBox: [142, 155, 265, 378],
+    sourceBodyBox: [142, 155, 265, 378],
   },
   zio_finisher_02_rotation: {
     key: 'zio_finisher_02_rotation',
     file: '/assets/zio/finisher/zio_finisher_02_rotation.png',
-    label: '02 ZIKU-DRIVER ROTATION',
-    width: 43,
-    height: 64,
-    pivotX: 21,
-    pivotY: 63,
+    label: '02 CLOCK CROUCH',
+    width: 121,
+    height: 98,
+    pivotX: 56,
+    pivotY: 97,
     airborne: false,
-    sourceBox: [405, 96, 608, 356],
-    sourceBodyBox: [422, 102, 588, 351],
+    sourceBox: [418, 184, 631, 357],
+    sourceBodyBox: [418, 184, 631, 357],
   },
   zio_finisher_03_ready: {
     key: 'zio_finisher_03_ready',
     file: '/assets/zio/finisher/zio_finisher_03_ready.png',
-    label: '03 TIME BREAK READY',
-    width: 44,
-    height: 57,
-    pivotX: 21,
-    pivotY: 56,
-    airborne: false,
-    sourceBox: [726, 122, 932, 356],
-    sourceBodyBox: [751, 130, 924, 353],
+    label: '03 HIGH LEAP',
+    width: 85,
+    height: 118,
+    pivotX: 43,
+    pivotY: 59,
+    airborne: true,
+    sourceBox: [744, 155, 893, 364],
+    sourceBodyBox: [744, 155, 893, 364],
   },
   zio_finisher_04_takeoff: {
     key: 'zio_finisher_04_takeoff',
     file: '/assets/zio/finisher/zio_finisher_04_takeoff.png',
-    label: '04 TAKEOFF',
-    width: 50,
-    height: 61,
-    pivotX: 25,
-    pivotY: 31,
+    label: '04 KICK CHARGE',
+    width: 96,
+    height: 114,
+    pivotX: 48,
+    pivotY: 57,
     airborne: true,
-    sourceBox: [1032, 85, 1266, 356],
-    sourceBodyBox: [1065, 91, 1260, 330],
+    sourceBox: [1030, 151, 1205, 352],
+    sourceBodyBox: [1030, 151, 1205, 352],
   },
   zio_finisher_05_charge: {
     key: 'zio_finisher_05_charge',
     file: '/assets/zio/finisher/zio_finisher_05_charge.png',
-    label: '05 TIME BREAK CHARGE',
-    width: 52,
-    height: 63,
-    pivotX: 26,
-    pivotY: 32,
+    label: '05 KICK WINDUP',
+    width: 90,
+    height: 96,
+    pivotX: 45,
+    pivotY: 48,
     airborne: true,
-    sourceBox: [74, 420, 290, 696],
-    sourceBodyBox: [81, 427, 283, 671],
+    sourceBox: [89, 451, 247, 624],
+    sourceBodyBox: [89, 451, 247, 624],
   },
   zio_finisher_06_execution: {
     key: 'zio_finisher_06_execution',
     file: '/assets/zio/finisher/zio_finisher_06_execution.png',
-    label: '06 TIME BREAK EXECUTION',
-    width: 65,
-    height: 54,
-    pivotX: 33,
-    pivotY: 27,
+    label: '06 TIME BREAK KICK',
+    width: 103,
+    height: 99,
+    pivotX: 52,
+    pivotY: 50,
     airborne: true,
-    sourceBox: [322, 430, 658, 696],
-    sourceBodyBox: [377, 437, 630, 645],
+    sourceBox: [383, 460, 564, 634],
+    sourceBodyBox: [383, 460, 564, 634],
   },
   zio_finisher_07_impact: {
     key: 'zio_finisher_07_impact',
     file: '/assets/zio/finisher/zio_finisher_07_impact.png',
-    label: '07 IMPACT',
-    width: 49,
-    height: 53,
-    pivotX: 25,
-    pivotY: 27,
-    airborne: true,
-    sourceBox: [692, 428, 1010, 696],
-    sourceBodyBox: [701, 436, 890, 643],
+    label: '07 LANDING',
+    width: 82,
+    height: 97,
+    pivotX: 42,
+    pivotY: 96,
+    airborne: false,
+    sourceBox: [772, 500, 917, 671],
+    sourceBodyBox: [772, 500, 917, 671],
   },
   zio_finisher_08_recovery: {
     key: 'zio_finisher_08_recovery',
     file: '/assets/zio/finisher/zio_finisher_08_recovery.png',
-    label: '08 LANDING / RECOVERY',
-    width: 44,
-    height: 48,
-    pivotX: 22,
-    pivotY: 47,
+    label: '08 VICTORY (IWAE!)',
+    width: 55,
+    height: 128,
+    pivotX: 26,
+    pivotY: 127,
     airborne: false,
-    sourceBox: [1034, 496, 1272, 696],
-    sourceBodyBox: [1081, 504, 1260, 693],
+    sourceBox: [1089, 448, 1186, 674],
+    sourceBodyBox: [1089, 448, 1186, 674],
   },
 };
 
@@ -284,7 +294,7 @@ export const ZIO_VFX_ASSETS: Record<ZioVfxKey, ZioVfxAsset> = {
     key: 'vfx_melee_impact',
     file: '/assets/zio/vfx/vfx_melee_impact.png',
     label: 'Melee Fist Impact Starburst',
-    sourcePose: 'zio_atk_melee',
+    sourcePose: 'zio_atk_sword',
     width: 21,
     height: 21,
     anchorDx: 26,
@@ -527,7 +537,6 @@ export const ZIO_VFX_ASSETS: Record<ZioVfxKey, ZioVfxAsset> = {
 export interface ZioVfxLayerRef {
   key: ZioVfxKey;
   z: 'behind' | 'front';
-  /** Optional extra offset in native px relative to manifest anchorDx/anchorDy */
   dx?: number;
   dy?: number;
   opacity?: number;
@@ -538,16 +547,13 @@ export interface ZioTimeBreakStage {
   stageCode: string;
   title: string;
   subtitle: string;
-  pose: ZioFinisherPoseKey;
+  pose: ZioAnyPoseKey;
   durationMs: number;
   hitStopMs?: number;
   shake?: boolean;
   cue?: 'sparkle' | 'hit' | 'ultimate';
-  /** Horizontal offset in vw relative to arena center */
   offsetXvw: number;
-  /** Vertical offset in px relative to grounded baseline */
   offsetYpx: number;
-  /** Independent VFX layers composited over/under the clean body sprite */
   vfx: ZioVfxLayerRef[];
 }
 
@@ -555,127 +561,312 @@ export const ZIO_TIME_BREAK_SEQUENCE: ZioTimeBreakStage[] = [
   {
     id: 'zio-tb-01',
     stageCode: '01',
-    title: '01 · FINISH TIME',
-    subtitle: 'RIDEWATCH ACTIVATION',
+    title: '01 · RIDEWATCH',
+    subtitle: 'FINISH TIME READY',
     pose: 'zio_finisher_01_activation',
-    durationMs: 360,
+    durationMs: 700,
     cue: 'ultimate',
-    offsetXvw: -19,
+    offsetXvw: 0,
     offsetYpx: 0,
-    vfx: [{ key: 'vfx_wrist_spark', z: 'front' }],
+    vfx: [],
   },
   {
     id: 'zio-tb-02',
     stageCode: '02',
-    title: '02 · ZIKU-DRIVER',
-    subtitle: '360° ROTATION',
+    title: '02 · CLOCK CROUCH',
+    subtitle: 'TEMPORAL LOCK',
     pose: 'zio_finisher_02_rotation',
-    durationMs: 420,
+    durationMs: 650,
     cue: 'sparkle',
-    offsetXvw: -18,
+    offsetXvw: 0,
     offsetYpx: 0,
-    vfx: [{ key: 'vfx_driver_spin_arcs', z: 'front' }],
+    vfx: [],
   },
   {
     id: 'zio-tb-03',
     stageCode: '03',
-    title: '03 · TIME BREAK READY',
-    subtitle: 'HOLD & COIL',
+    title: '03 · HIGH LEAP',
+    subtitle: 'CAMERA TILT-UP',
     pose: 'zio_finisher_03_ready',
-    durationMs: 360,
+    durationMs: 520,
+    cue: 'sparkle',
     offsetXvw: -16,
-    offsetYpx: 0,
-    vfx: [{ key: 'vfx_ready_aura', z: 'behind' }],
+    offsetYpx: -88,
+    vfx: [],
   },
   {
     id: 'zio-tb-04',
     stageCode: '04',
-    title: '04 · TAKEOFF',
-    subtitle: 'LAUNCH ASCENT',
+    title: '04 · KICK CHARGE',
+    subtitle: 'LOW-ANGLE TRACK',
     pose: 'zio_finisher_04_takeoff',
-    durationMs: 280,
-    cue: 'sparkle',
+    durationMs: 420,
     offsetXvw: -10,
-    offsetYpx: -62,
-    vfx: [
-      { key: 'vfx_takeoff_streaks', z: 'behind' },
-      { key: 'vfx_clock_circle_large', z: 'behind', dx: 0, dy: 0, opacity: 0.72 },
-    ],
+    offsetYpx: -96,
+    vfx: [],
   },
   {
     id: 'zio-tb-05',
     stageCode: '05',
-    title: '05 · TIME BREAK CHARGE',
-    subtitle: 'CLOCK RESONANCE',
-    pose: 'zio_finisher_05_charge',
-    durationMs: 290,
-    offsetXvw: -2,
-    offsetYpx: -84,
-    vfx: [
-      { key: 'vfx_charge_trail', z: 'behind' },
-      { key: 'vfx_clock_circle_large', z: 'behind', opacity: 0.88 },
-    ],
+    title: '05 · TIME BREAK',
+    subtitle: 'DIAGONAL DIVE',
+    pose: 'zio_time_break',
+    durationMs: 480,
+    cue: 'hit',
+    offsetXvw: 0,
+    offsetYpx: -48,
+    vfx: [],
   },
   {
     id: 'zio-tb-06',
     stageCode: '06',
-    title: '06 · TIME BREAK',
-    subtitle: 'FLYING RIDER KICK!',
+    title: '06 · IMPACT',
+    subtitle: 'キック!',
     pose: 'zio_finisher_06_execution',
-    durationMs: 340,
-    cue: 'hit',
-    offsetXvw: 7,
-    offsetYpx: -50,
-    vfx: [
-      { key: 'vfx_clock_circle_large', z: 'behind', dx: -4, dy: -2, opacity: 0.82 },
-      { key: 'vfx_katakana_kick_upper', z: 'front' },
-      { key: 'vfx_katakana_kick_lower', z: 'front' },
-      { key: 'vfx_kick_flare_exec', z: 'front' },
-    ],
+    durationMs: 520,
+    hitStopMs: 90,
+    shake: true,
+    cue: 'ultimate',
+    offsetXvw: 8,
+    offsetYpx: -34,
+    vfx: [],
   },
   {
     id: 'zio-tb-07',
     stageCode: '07',
-    title: '07 · IMPACT',
-    subtitle: 'TEMPORAL BURST!',
+    title: '07 · LANDING',
+    subtitle: 'TIME RESET',
     pose: 'zio_finisher_07_impact',
-    durationMs: 420,
-    hitStopMs: 140,
-    shake: true,
-    cue: 'ultimate',
-    offsetXvw: 11,
-    offsetYpx: -42,
-    vfx: [
-      { key: 'vfx_shockwave_ring', z: 'behind' },
-      { key: 'vfx_impact_starburst', z: 'front' },
-      { key: 'vfx_katakana_kick_impact', z: 'front' },
-      { key: 'vfx_katakana_kiku_impact', z: 'front' },
-    ],
+    durationMs: 480,
+    offsetXvw: 18,
+    offsetYpx: 0,
+    vfx: [],
   },
   {
     id: 'zio-tb-08',
     stageCode: '08',
-    title: '08 · RECOVERY',
-    subtitle: 'TIME BREAK LANDING',
+    title: '08 · IWAE!',
+    subtitle: 'VICTORY STANCE',
     pose: 'zio_finisher_08_recovery',
-    durationMs: 480,
-    offsetXvw: -11,
+    durationMs: 550,
+    offsetXvw: 18,
     offsetYpx: 0,
-    vfx: [{ key: 'vfx_landing_dust', z: 'behind' }],
+    vfx: [],
   },
 ];
 
 export const ZIO_BASE_POSE_PAIRED_VFX: Record<ZioBasePoseKey, ZioVfxKey[]> = {
   zio_idle: [],
-  zio_run: ['vfx_speed_lines'],
-  zio_atk_melee: ['vfx_melee_impact'],
-  zio_atk_sword: ['vfx_sword_slash'],
-  zio_atk_gun: ['vfx_gun_muzzle', 'vfx_gun_projectile'],
-  zio_hurt: ['vfx_hurt_spark'],
-  zio_prep: ['vfx_driver_ring_prep'],
-  zio_time_break: ['vfx_clock_circle_large', 'vfx_katakana_kick_single', 'vfx_time_break_impact_sheet1'],
+  zio_run: [],
+  zio_dash: [],
+  zio_atk_sword: [],
+  zio_atk_gun: [],
+  zio_hurt: [],
+  zio_prep: [],
+  zio_time_break: [],
+};
+
+export const ZIO_ALL_POSE_ASSETS: Record<ZioAnyPoseKey, ZioPoseAsset> = {
+  ...ZIO_BASE_POSE_ASSETS,
+  ...ZIO_FINISHER_POSE_ASSETS,
 };
 
 export const ZIO_BASE_POSE_LIST: ZioPoseAsset[] = Object.values(ZIO_BASE_POSE_ASSETS);
 export const ZIO_FINISHER_POSE_LIST: ZioPoseAsset[] = Object.values(ZIO_FINISHER_POSE_ASSETS);
 export const ZIO_VFX_LIST: ZioVfxAsset[] = Object.values(ZIO_VFX_ASSETS);
+
+// =============================================================================
+// Runtime PNG Sprite & VFX Cache
+// =============================================================================
+
+export interface ZioCachedCanvasPair {
+  normal: HTMLCanvasElement;
+  flash: HTMLCanvasElement;
+  tint: HTMLCanvasElement;
+  width: number;
+  height: number;
+}
+
+const zioPoseCache = new Map<ZioAnyPoseKey, ZioCachedCanvasPair>();
+const zioPoseLoading = new Set<ZioAnyPoseKey>();
+const zioVfxCache = new Map<ZioVfxKey, HTMLCanvasElement>();
+const zioVfxLoading = new Set<ZioVfxKey>();
+const zioLoadListeners = new Set<() => void>();
+let zioPreloadStarted = false;
+
+function notifyZioListeners(): void {
+  zioLoadListeners.forEach((fn) => fn());
+}
+
+function buildZioPairFromImage(img: HTMLImageElement): ZioCachedCanvasPair | null {
+  if (typeof document === 'undefined') return null;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (w <= 0 || h <= 0) return null;
+
+  const normal = document.createElement('canvas');
+  normal.width = w;
+  normal.height = h;
+  const nCtx = normal.getContext('2d');
+  if (!nCtx) return null;
+  nCtx.imageSmoothingEnabled = false;
+  nCtx.drawImage(img, 0, 0, w, h);
+
+  const flash = document.createElement('canvas');
+  flash.width = w;
+  flash.height = h;
+  const fCtx = flash.getContext('2d');
+  if (!fCtx) return null;
+  fCtx.imageSmoothingEnabled = false;
+  fCtx.drawImage(img, 0, 0, w, h);
+  fCtx.globalCompositeOperation = 'source-in';
+  fCtx.fillStyle = '#FCE7F3';
+  fCtx.fillRect(0, 0, w, h);
+  fCtx.globalCompositeOperation = 'source-over';
+
+  const tint = document.createElement('canvas');
+  tint.width = w;
+  tint.height = h;
+  const tCtx = tint.getContext('2d');
+  if (!tCtx) return null;
+  tCtx.imageSmoothingEnabled = false;
+  tCtx.drawImage(img, 0, 0, w, h);
+  tCtx.globalCompositeOperation = 'source-in';
+  tCtx.fillStyle = '#EC4899';
+  tCtx.fillRect(0, 0, w, h);
+  tCtx.globalCompositeOperation = 'source-over';
+
+  return { normal, flash, tint, width: w, height: h };
+}
+
+function loadZioPose(poseKey: ZioAnyPoseKey): void {
+  if (typeof window === 'undefined' || zioPoseCache.has(poseKey) || zioPoseLoading.has(poseKey)) {
+    return;
+  }
+  const asset = ZIO_ALL_POSE_ASSETS[poseKey];
+  if (!asset) return;
+  zioPoseLoading.add(poseKey);
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    const built = buildZioPairFromImage(img);
+    if (built) {
+      zioPoseCache.set(poseKey, built);
+      notifyZioListeners();
+    }
+    zioPoseLoading.delete(poseKey);
+  };
+  img.onerror = () => {
+    zioPoseLoading.delete(poseKey);
+  };
+  img.src = asset.file;
+}
+
+function loadZioVfx(vfxKey: ZioVfxKey): void {
+  if (typeof window === 'undefined' || zioVfxCache.has(vfxKey) || zioVfxLoading.has(vfxKey)) {
+    return;
+  }
+  const asset = ZIO_VFX_ASSETS[vfxKey];
+  if (!asset) return;
+  zioVfxLoading.add(vfxKey);
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    if (typeof document !== 'undefined') {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (w > 0 && h > 0) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cCtx = c.getContext('2d');
+        if (cCtx) {
+          cCtx.imageSmoothingEnabled = false;
+          cCtx.drawImage(img, 0, 0, w, h);
+          zioVfxCache.set(vfxKey, c);
+          notifyZioListeners();
+        }
+      }
+    }
+    zioVfxLoading.delete(vfxKey);
+  };
+  img.onerror = () => {
+    zioVfxLoading.delete(vfxKey);
+  };
+  img.src = asset.file;
+}
+
+const COMBAT_PRELOAD_POSES: ZioAnyPoseKey[] = [
+  'zio_idle',
+  'zio_run',
+  'zio_dash',
+  'zio_atk_sword',
+  'zio_atk_gun',
+  'zio_hurt',
+  'zio_prep',
+  'zio_time_break',
+  'zio_finisher_01_activation',
+  'zio_finisher_03_ready',
+  'zio_finisher_04_takeoff',
+  'zio_finisher_06_execution',
+  'zio_finisher_07_impact',
+  'zio_finisher_08_recovery',
+];
+
+export function preloadZioCombatSprites(): void {
+  if (zioPreloadStarted || typeof window === 'undefined') return;
+  zioPreloadStarted = true;
+  COMBAT_PRELOAD_POSES.forEach(loadZioPose);
+}
+
+export function getZioPoseCanvases(poseKey: ZioAnyPoseKey): ZioCachedCanvasPair | null {
+  const existing = zioPoseCache.get(poseKey);
+  if (existing) return existing;
+  preloadZioCombatSprites();
+  loadZioPose(poseKey);
+  return null;
+}
+
+export function getZioVfxCanvas(vfxKey: ZioVfxKey): HTMLCanvasElement | null {
+  const existing = zioVfxCache.get(vfxKey);
+  if (existing) return existing;
+  preloadZioCombatSprites();
+  loadZioVfx(vfxKey);
+  return null;
+}
+
+export function subscribeZioSpritesLoaded(listener: () => void): () => void {
+  preloadZioCombatSprites();
+  zioLoadListeners.add(listener);
+  return () => {
+    zioLoadListeners.delete(listener);
+  };
+}
+
+/**
+ * Maps game AnimState to Kamen Rider Zi-O Base Form's crisp 128px extracted sprites.
+ */
+export function mapAnimStateToZioPose(anim: AnimState, frame: number): ZioAnyPoseKey {
+  const f = frame % 4;
+  switch (anim) {
+    case 'IDLE':
+      return 'zio_idle';
+    case 'VICTORY':
+      return 'zio_finisher_08_recovery';
+    case 'RUN':
+      return 'zio_run';
+    case 'DASH':
+      return 'zio_dash';
+    case 'ATTACK':
+      return f < 2 ? 'zio_atk_sword' : 'zio_atk_gun';
+    case 'SLASH':
+      return 'zio_atk_sword';
+    case 'SKILL':
+      return f < 2 ? 'zio_prep' : 'zio_finisher_01_activation';
+    case 'FINISHER':
+      return 'zio_time_break';
+    case 'DAMAGE':
+    default:
+      return 'zio_hurt';
+  }
+}

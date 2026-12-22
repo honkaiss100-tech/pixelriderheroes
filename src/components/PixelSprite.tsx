@@ -3,6 +3,8 @@ import { isEvoltoBlackHoleBoss, subscribeEvoltoSpritesLoaded } from '../data/evo
 import { subscribeGhostSpritesLoaded } from '../data/ghostSpriteAssets';
 import { subscribeDriveSpritesLoaded } from '../data/driveSpriteAssets';
 import { subscribeBladeSpritesLoaded } from '../data/bladeHdAssets';
+import { subscribeZioSpritesLoaded } from '../data/zioSpriteAssets';
+import { subscribeFourzeSpritesLoaded } from '../data/fourzeSpriteAssets';
 import { AnimState, CharacterDefinition, EnemyDefinition, RiderFormMode, SpriteMode } from '../types/game';
 import { drawCharacterPixelFrame, drawEnemyPixelFrame } from '../utils/pixelSpriteRenderer';
 import { registerSpriteTicker } from '../utils/spriteTicker';
@@ -65,6 +67,8 @@ const PixelSpriteInner: React.FC<PixelSpriteProps> = ({
     const unsubGhost = character?.id === 'PR-018' && formMode !== 'FINAL' ? subscribeGhostSpritesLoaded(render) : undefined;
     const unsubDrive = character?.id === 'PR-008' && formMode !== 'FINAL' ? subscribeDriveSpritesLoaded(render) : undefined;
     const unsubBlade = character?.id === 'PR-006' && formMode !== 'FINAL' ? subscribeBladeSpritesLoaded(render) : undefined;
+    const unsubZio = character?.id === 'PR-003' && formMode !== 'FINAL' ? subscribeZioSpritesLoaded(render) : undefined;
+    const unsubFourze = character?.id === 'PR-010' && formMode !== 'FINAL' ? subscribeFourzeSpritesLoaded(render) : undefined;
     const unsubTicker = registerSpriteTicker(canvas, effectiveFps, anim === 'IDLE', () => {
       frame = (frame + 1) % 4;
       render();
@@ -75,6 +79,8 @@ const PixelSpriteInner: React.FC<PixelSpriteProps> = ({
       if (unsubGhost) unsubGhost();
       if (unsubDrive) unsubDrive();
       if (unsubBlade) unsubBlade();
+      if (unsubZio) unsubZio();
+      if (unsubFourze) unsubFourze();
     };
   }, [character, enemy, mode, anim, size, effectiveFps, customImageUrl, formMode]);
 

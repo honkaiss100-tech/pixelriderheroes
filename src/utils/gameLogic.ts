@@ -24,6 +24,7 @@ import {
   GachaRates,
   GameModeId,
   HeroProgress,
+  HomeThemeId,
   PlayerSaveState,
   Rarity,
   ResearchTechId,
@@ -226,6 +227,10 @@ export function createInitialSaveState(): PlayerSaveState {
       titleId: 'title-rookie',
       bio: 'พร้อมร่วมศึกข้ามมิติกับเหล่าไรเดอร์!',
       showcaseCharIds: [],
+    },
+    homeCustomization: {
+      featuredRiderId: null,
+      themeId: 'NIGHT_CITY',
     },
     gold: 2000,
     gems: 1800, // Starter Gems for first 10x tutorial wish + 1x wish
@@ -587,6 +592,21 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
               .slice(0, 3)
           : cleanTeamIds.filter((id): id is string => Boolean(id)).slice(0, 3),
       },
+      homeCustomization: (() => {
+        const raw = parsed.homeCustomization;
+        const validThemes: HomeThemeId[] = ['NIGHT_CITY', 'CYBER_CORE', 'GOLDEN_DAWN'];
+        const themeId: HomeThemeId =
+          raw?.themeId && validThemes.includes(raw.themeId) ? raw.themeId : 'NIGHT_CITY';
+        const candidateId = raw?.featuredRiderId;
+        const featuredRiderId =
+          candidateId &&
+          CHARACTER_MAP[candidateId] &&
+          !isCharLocked(candidateId) &&
+          Boolean(mergedHeroes[candidateId]?.unlocked)
+            ? candidateId
+            : null;
+        return { featuredRiderId, themeId };
+      })(),
       patrol: normalizePatrolState(
         parsed.patrol,
         getCommanderLevel({
@@ -757,6 +777,8 @@ export function calculateBaseOfflineProduction(base: BaseProgressState) {
 
   return { elapsedSec, maxHours, exp, researchData, gearAlloy, energy, gold };
 }
+
+export const IDLE_MIN_CLAIM_SEC = 60;
 
 export function calculateIdleRewards(lastClaimAt: number, clearedCount: number) {
   const elapsedSec = Math.max(0, Math.min(60 * 60 * 8, Math.floor((Date.now() - lastClaimAt) / 1000)));

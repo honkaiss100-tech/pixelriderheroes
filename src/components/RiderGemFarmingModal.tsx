@@ -157,7 +157,7 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
         role="dialog"
         aria-label="ฟาร์มเจมไรเดอร์ (Rider Gem Farming)"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-5xl max-h-[94vh] bg-gradient-to-b from-[#0E1E30] via-[#0B1626] to-[#08101C] border-2 border-[#D4AF5A] shadow-[0_0_45px_rgba(34,211,238,0.22),0_24px_60px_rgba(0,0,0,0.92)] flex flex-col overflow-hidden rounded-sm"
+        className="relative w-full max-w-5xl max-h-[calc(100dvh-1rem)] bg-gradient-to-b from-[#0E1E30] via-[#0B1626] to-[#08101C] border-2 border-[#D4AF5A] shadow-[0_0_45px_rgba(34,211,238,0.22),0_24px_60px_rgba(0,0,0,0.92)] flex flex-col overflow-hidden rounded-sm"
       >
         {/* Top Metallic Ribbon Header */}
         <div className="relative px-3 sm:px-5 py-2.5 sm:py-3 bg-gradient-to-r from-[#0B1D31] via-[#133252] to-[#0B1D31] border-b-2 border-[#D4AF5A]/80 flex items-center justify-between gap-2 shrink-0">

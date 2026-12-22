@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Pause, Play } from 'lucide-react';
 import {
+  ZIO_ALL_POSE_ASSETS,
   ZIO_ASSET_MANIFEST_URL,
   ZIO_BASE_POSE_ASSETS,
   ZIO_BASE_POSE_LIST,
   ZIO_BASE_POSE_PAIRED_VFX,
-  ZIO_FINISHER_POSE_ASSETS,
   ZIO_FINISHER_POSE_LIST,
   ZIO_TIME_BREAK_SEQUENCE,
   ZIO_VFX_ASSETS,
@@ -17,7 +17,7 @@ import {
 } from '../data/zioSpriteAssets';
 import { soundFx } from '../utils/soundFx';
 
-const PREVIEW_SCALE = 2; // crisp integer nearest-neighbor zoom matching native pixels
+const PREVIEW_SCALE = 1; // crisp nearest-neighbor preview for 128px master sprites
 
 const CHECKER_BG: React.CSSProperties = {
   backgroundImage:
@@ -112,7 +112,7 @@ export const ZioSpriteLabPanel: React.FC = () => {
   }, [playing, section, stageIdx]);
 
   const currentStage = ZIO_TIME_BREAK_SEQUENCE[stageIdx] ?? ZIO_TIME_BREAK_SEQUENCE[0];
-  const currentFinisherPose = ZIO_FINISHER_POSE_ASSETS[currentStage.pose];
+  const currentFinisherPose = ZIO_ALL_POSE_ASSETS[currentStage.pose];
 
   const activeFinisherVfx = currentStage.vfx.filter((layer) => {
     const cat = ZIO_VFX_ASSETS[layer.key]?.category;
@@ -159,7 +159,7 @@ export const ZioSpriteLabPanel: React.FC = () => {
           alt={asset.label}
           className="max-w-none"
           style={{
-            width: Math.min(120, asset.width * 2),
+            width: Math.min(112, asset.width),
             height: 'auto',
             imageRendering: 'pixelated',
           }}
@@ -180,7 +180,7 @@ export const ZioSpriteLabPanel: React.FC = () => {
     <div className="pt-2 border-t border-pink-500/35 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11px] font-mono font-bold text-pink-300 tracking-wide">
-          ZI-O BASE FORM · APPROVED PNG SPRITES & VFX (64PX NATIVE)
+          ZI-O BASE FORM · CRISP PNG SPRITES (128PX MASTER)
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {(['FINISHER', 'POSES', 'VFX', 'EXPORTS'] as const).map((tab) => (
@@ -363,7 +363,7 @@ export const ZioSpriteLabPanel: React.FC = () => {
         <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[#090612] border border-pink-500/35 px-2.5 py-2 text-[10px] font-mono">
             <span className="text-slate-200">
-              16 Transparent Character Poses · 23 Independent VFX PNGs · Nearest-Neighbor (Ex-Aid 64px Scale)
+              16 Transparent Character Poses · Nearest-Neighbor (128px Master, Ex-Aid Scale)
             </span>
             <a
               href={ZIO_ASSET_MANIFEST_URL}
