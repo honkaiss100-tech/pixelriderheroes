@@ -63,6 +63,7 @@ const ROUSE_CARDS = [
     short: 'KICK',
     name: 'KICK LOCUST',
     effectLabel: 'KICK POWER',
+    imageUrl: '/assets/aistudio/IMG_3255_436dbad7.jpeg',
     color: '#FACC15',
     glow: 'rgba(250,204,21,0.85)',
     bg: 'linear-gradient(155deg, rgba(66,44,8,0.88) 0%, rgba(16,24,48,0.92) 60%, rgba(10,16,34,0.95) 100%)',
@@ -75,6 +76,7 @@ const ROUSE_CARDS = [
     short: 'THUNDER',
     name: 'THUNDER DEER',
     effectLabel: 'LIGHTNING ENERGY',
+    imageUrl: '/assets/aistudio/IMG_3256_479a8e00.jpeg',
     color: '#38BDF8',
     glow: 'rgba(56,189,248,0.9)',
     bg: 'linear-gradient(155deg, rgba(12,52,92,0.9) 0%, rgba(14,24,52,0.92) 55%, rgba(62,48,8,0.82) 100%)',
@@ -87,6 +89,7 @@ const ROUSE_CARDS = [
     short: 'MACH',
     name: 'MACH JAGUAR',
     effectLabel: 'ACCELERATION',
+    imageUrl: '/assets/aistudio/IMG_3257_a21bb5c7.jpeg',
     color: '#22D3EE',
     glow: 'rgba(34,211,238,0.95)',
     bg: 'linear-gradient(155deg, rgba(8,68,84,0.9) 0%, rgba(10,24,50,0.92) 60%, rgba(14,116,144,0.78) 100%)',
@@ -417,13 +420,14 @@ const SpatialRouseCard: React.FC<{
   const isDissolving = passProgress > 0.01;
   const visibleOpacity = isDissolving
     ? Math.max(0, 1 - passProgress * 1.45)
-    : clamp01(appear) * 0.9;
+    : clamp01(appear) * 0.96;
   if (visibleOpacity <= 0.01) return null;
 
   const hoverY = Math.sin(timeSec * 3.8 + index * 1.3) * 5;
   const scale = isDissolving
     ? lerp(1.16, 1.55, easeOutCubic(passProgress))
     : lerp(0.6, 1.0, easeOutCubic(appear));
+  const sheenX = ((timeSec * 0.65 + index * 0.34) % 1) * 180 - 40;
 
   return (
     <div
@@ -435,48 +439,41 @@ const SpatialRouseCard: React.FC<{
         opacity: visibleOpacity,
       }}
     >
-      {/* Translucent Rouse Card Energy Body */}
+      {/* Authentic Rouse Card Energy Projection */}
       <div
-        className="relative w-[clamp(66px,10.5vw,108px)] aspect-[2/3] rounded-[6px] border-2 flex flex-col justify-between p-1.5 sm:p-2 overflow-hidden"
+        className="relative w-[clamp(76px,11.8vw,122px)] aspect-[5/7] rounded-[6px] border-2 overflow-hidden"
         style={{
-          background: card.bg,
+          backgroundColor: '#0A1224',
           borderColor: isDissolving ? '#FFFFFF' : card.color,
-          boxShadow: `0 0 ${isDissolving ? 34 : 20}px ${card.glow}, inset 0 0 18px ${card.glow}`,
+          boxShadow: `0 0 ${isDissolving ? 38 : 24}px ${card.glow}, inset 0 0 14px ${card.glow}`,
         }}
       >
-        {/* Top corner rank */}
-        <div className="flex items-center justify-between leading-none font-mono font-black text-[10px] sm:text-xs">
-          <span style={{ color: card.color }}>♠{card.rank}</span>
-          <span className="text-[8px] sm:text-[9px] text-white/90">{card.short}</span>
-        </div>
-
-        {/* Luminous Center Spade Crest */}
-        <div className="flex-1 flex items-center justify-center relative">
-          <svg
-            viewBox="0 0 64 72"
-            className="w-[62%] h-auto"
-            style={{ filter: `drop-shadow(0 0 10px ${card.glow})` }}
-          >
-            <path
-              d="M32 4 C27 17 6 29 6 44 C6 54 14 59 21 59 C25 59 28 57 30 54 L25 68 L39 68 L34 54 C36 57 39 59 43 59 C50 59 58 54 58 44 C58 29 37 17 32 4 Z"
-              fill={isDissolving ? '#FFFFFF' : card.color}
-              opacity="0.92"
-            />
-          </svg>
-        </div>
-
-        {/* Bottom Card Identity */}
-        <div className="text-center border-t border-white/25 pt-1 leading-tight">
-          <div className="text-[7px] sm:text-[9px] font-mono font-bold text-white tracking-wider truncate">
-            {card.name}
-          </div>
-          <div
-            className="text-[6px] sm:text-[7px] font-mono font-bold tracking-widest"
-            style={{ color: card.color }}
-          >
-            {card.effectLabel}
-          </div>
-        </div>
+        <img
+          src={card.imageUrl}
+          alt={card.name}
+          draggable={false}
+          className="w-full h-full object-fill select-none"
+          style={{
+            filter: isDissolving
+              ? 'brightness(1.38) contrast(1.08)'
+              : 'brightness(1.04) contrast(1.05)',
+          }}
+        />
+        {/* Subtle holographic energy sheen */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `linear-gradient(125deg, transparent ${sheenX - 24}%, rgba(255,255,255,0.28) ${sheenX}%, transparent ${sheenX + 24}%)`,
+            mixBlendMode: 'screen',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            boxShadow: `inset 0 0 16px ${card.glow}`,
+            backgroundColor: isDissolving ? 'rgba(255,255,255,0.28)' : 'transparent',
+          }}
+        />
       </div>
 
       {/* Activation Ring & Dissolve Shards when Blade passes through! */}
@@ -930,7 +927,16 @@ export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
     const safetyTimer = window.setTimeout(() => {
       if (active) setAssetsReady(true);
     }, 1500);
-    preloadBladeFinisherAssets().then(() => {
+    const cardPreloads = ROUSE_CARDS.map(
+      (c) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+          img.src = c.imageUrl;
+        })
+    );
+    Promise.all([preloadBladeFinisherAssets(), ...cardPreloads]).then(() => {
       if (!active) return;
       window.clearTimeout(safetyTimer);
       setAssetsReady(true);
@@ -1519,28 +1525,30 @@ export const BladeUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
               }}
             >
               <div
-                className="w-[clamp(80px,13vw,138px)] aspect-[2/3] rounded-[7px] border-2 flex flex-col justify-between p-2"
+                className="relative w-[clamp(92px,14.5vw,154px)] aspect-[5/7] rounded-[8px] border-2 overflow-hidden"
                 style={{
-                  background: activeScanCard.bg,
+                  backgroundColor: '#0A1224',
                   borderColor: '#FFFFFF',
-                  boxShadow: `0 0 30px ${activeScanCard.glow}, 0 0 60px ${activeScanCard.glow}`,
+                  boxShadow: `0 0 32px ${activeScanCard.glow}, 0 0 60px ${activeScanCard.glow}`,
                 }}
               >
-                <span
-                  className="font-mono font-black text-xs sm:text-base"
-                  style={{ color: activeScanCard.color }}
-                >
-                  ♠{activeScanCard.rank}
-                </span>
-                <div className="text-center font-black text-xs sm:text-lg tracking-wider text-white">
-                  {activeScanCard.short}!
-                </div>
+                <img
+                  src={activeScanCard.imageUrl}
+                  alt={activeScanCard.name}
+                  draggable={false}
+                  className="w-full h-full object-fill select-none"
+                  style={{
+                    filter: `brightness(${lerp(1.02, 1.24, Math.sin(frame.cardScanLocalP * Math.PI))}) contrast(1.05)`,
+                  }}
+                />
+                {/* Energy scan gloss sweep across card face */}
                 <div
-                  className="text-[7px] sm:text-[10px] font-mono font-bold text-center tracking-wider"
-                  style={{ color: activeScanCard.color }}
-                >
-                  {activeScanCard.name}
-                </div>
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background: `linear-gradient(120deg, transparent ${lerp(-35, 95, frame.cardScanLocalP)}%, rgba(255,255,255,0.55) ${lerp(-15, 115, frame.cardScanLocalP)}%, transparent ${lerp(5, 135, frame.cardScanLocalP)}%)`,
+                    mixBlendMode: 'screen',
+                  }}
+                />
               </div>
             </div>
 

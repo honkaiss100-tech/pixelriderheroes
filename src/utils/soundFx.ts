@@ -2721,6 +2721,1619 @@ class SoundFxEngine {
       fallbackToUltimateSynth: true,
     });
   }
+
+  // ---- KAMEN RIDER HIBIKI: AUTHENTIC TAIKO & ONI CEREMONIAL AUDIO ----
+  private hibikiBus: GainNode | null = null;
+  private hibikiBusFadeTimer: number | null = null;
+  private hibikiSaturationCurve: Float32Array<ArrayBuffer> | null = null;
+
+  private getHibikiSaturationCurve(): Float32Array<ArrayBuffer> {
+    if (this.hibikiSaturationCurve) return this.hibikiSaturationCurve;
+    const samples = 256;
+    const buf = new ArrayBuffer(samples * 4);
+    const curve = new Float32Array(buf);
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = Math.tanh(x * 1.9);
+    }
+    this.hibikiSaturationCurve = curve;
+    return curve;
+  }
+
+  private getHibikiBus(ctx: AudioContext): GainNode {
+    if (!this.hibikiBus || this.hibikiBus.context !== ctx) {
+      this.hibikiBus = ctx.createGain();
+      this.hibikiBus.gain.setValueAtTime(1, ctx.currentTime);
+      this.hibikiBus.connect(this.getOutputBus(ctx));
+    }
+    return this.hibikiBus;
+  }
+
+  private prepareHibikiBus(ctx: AudioContext): GainNode {
+    if (this.hibikiBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.hibikiBusFadeTimer);
+      this.hibikiBusFadeTimer = null;
+    }
+    const bus = this.getHibikiBus(ctx);
+    const now = ctx.currentTime;
+    try {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(1, now);
+    } catch {
+      // Ignore gain scheduling issues
+    }
+    return bus;
+  }
+
+  stopHibikiAudio(fadeMs = 180): void {
+    const bus = this.hibikiBus;
+    const ctx = this.ctx;
+    if (!bus || !ctx) return;
+    const now = ctx.currentTime;
+    const dur = Math.max(0.02, fadeMs / 1000);
+    try {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value || 1), now);
+      bus.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    } catch {
+      // Ignore fade errors
+    }
+    if (this.hibikiBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.hibikiBusFadeTimer);
+    }
+    if (typeof window !== 'undefined') {
+      this.hibikiBusFadeTimer = window.setTimeout(() => {
+        this.hibikiBusFadeTimer = null;
+        if (this.hibikiBus === bus) {
+          try {
+            bus.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
+          this.hibikiBus = null;
+        }
+      }, fadeMs + 60);
+    }
+  }
+
+  taikoBeat(options?: {
+    intensity?: number;
+    pitch?: 'DEEP' | 'LOW' | 'MID' | 'HIGH' | 'RIM';
+    pan?: number;
+    flame?: boolean;
+  }): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+
+    const bus = this.prepareHibikiBus(ctx);
+    const now = ctx.currentTime;
+    const intensity = Math.max(0.2, Math.min(1.4, options?.intensity ?? 0.9));
+    const pitch = options?.pitch ?? 'LOW';
+    const panVal = Math.max(-0.85, Math.min(0.85, options?.pan ?? 0));
+
+    let outNode: AudioNode = bus;
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(panVal, now);
+      panner.connect(bus);
+      outNode = panner;
+    }
+
+    const masterGain = Math.min(0.95, effective * intensity * 0.58);
+
+    // Authentic wooden rim ("KA!") strike
+    if (pitch === 'RIM') {
+      const clickOsc = ctx.createOscillator();
+      clickOsc.type = 'triangle';
+      clickOsc.frequency.setValueAtTime(1480, now);
+      clickOsc.frequency.exponentialRampToValueAtTime(620, now + 0.045);
+
+      const clickOsc2 = ctx.createOscillator();
+      clickOsc2.type = 'sine';
+      clickOsc2.frequency.setValueAtTime(2520, now);
+      clickOsc2.frequency.exponentialRampToValueAtTime(1180, now + 0.032);
+
+      const rimGain = ctx.createGain();
+      rimGain.gain.setValueAtTime(0.0001, now);
+      rimGain.gain.linearRampToValueAtTime(masterGain * 0.42, now + 0.002);
+      rimGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+
+      clickOsc.connect(rimGain);
+      clickOsc2.connect(rimGain);
+      rimGain.connect(outNode);
+      clickOsc.start(now);
+      clickOsc2.start(now);
+      clickOsc.stop(now + 0.08);
+      clickOsc2.stop(now + 0.08);
+
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = this.getNoiseBuffer(ctx);
+      const nFilt = ctx.createBiquadFilter();
+      nFilt.type = 'bandpass';
+      nFilt.frequency.setValueAtTime(2200, now);
+      nFilt.Q.setValueAtTime(2.6, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, now);
+      nGain.gain.linearRampToValueAtTime(masterGain * 0.5, now + 0.0015);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      nSrc.connect(nFilt);
+      nFilt.connect(nGain);
+      nGain.connect(outNode);
+      nSrc.start(now, Math.random() * 0.4);
+      nSrc.stop(now + 0.06);
+      return;
+    }
+
+    const params =
+      pitch === 'DEEP'
+        ? { fStart: 148, fEnd: 48, decay: 0.78, overtone: 1.54, snapFreq: 720, snapDur: 0.065 }
+        : pitch === 'LOW'
+          ? { fStart: 176, fEnd: 58, decay: 0.56, overtone: 1.58, snapFreq: 900, snapDur: 0.055 }
+          : pitch === 'MID'
+            ? { fStart: 222, fEnd: 78, decay: 0.39, overtone: 1.62, snapFreq: 1180, snapDur: 0.042 }
+            : { fStart: 278, fEnd: 108, decay: 0.28, overtone: 1.66, snapFreq: 1480, snapDur: 0.036 };
+
+    // 1) Main membrane body tone with gentle warm saturation
+    const bodyOsc = ctx.createOscillator();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(params.fStart, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(params.fEnd, now + Math.min(0.16, params.decay * 0.38));
+
+    const bodyShaper = ctx.createWaveShaper();
+    bodyShaper.curve = this.getHibikiSaturationCurve();
+
+    const bodyLp = ctx.createBiquadFilter();
+    bodyLp.type = 'lowpass';
+    bodyLp.frequency.setValueAtTime(pitch === 'DEEP' ? 360 : 520, now);
+    bodyLp.frequency.exponentialRampToValueAtTime(140, now + params.decay * 0.85);
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.linearRampToValueAtTime(masterGain * 1.12, now + 0.005);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + params.decay);
+
+    bodyOsc.connect(bodyShaper);
+    bodyShaper.connect(bodyLp);
+    bodyLp.connect(bodyGain);
+    bodyGain.connect(outNode);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + params.decay + 0.04);
+
+    // 2) Authentic circular membrane shell overtone (Bessel ratio ~1.58x)
+    const modeOsc = ctx.createOscillator();
+    modeOsc.type = 'triangle';
+    modeOsc.frequency.setValueAtTime(params.fStart * params.overtone, now);
+    modeOsc.frequency.exponentialRampToValueAtTime(params.fEnd * params.overtone, now + params.decay * 0.45);
+    const modeGain = ctx.createGain();
+    modeGain.gain.setValueAtTime(0.0001, now);
+    modeGain.gain.linearRampToValueAtTime(masterGain * 0.28, now + 0.004);
+    modeGain.gain.exponentialRampToValueAtTime(0.0001, now + params.decay * 0.56);
+    modeOsc.connect(modeGain);
+    modeGain.connect(outNode);
+    modeOsc.start(now);
+    modeOsc.stop(now + params.decay * 0.62);
+
+    // 3) Wooden bachi striking stretched hide transient
+    const snapSrc = ctx.createBufferSource();
+    snapSrc.buffer = this.getNoiseBuffer(ctx);
+    const snapFilt = ctx.createBiquadFilter();
+    snapFilt.type = 'bandpass';
+    snapFilt.frequency.setValueAtTime(params.snapFreq, now);
+    snapFilt.frequency.exponentialRampToValueAtTime(params.snapFreq * 0.52, now + params.snapDur);
+    snapFilt.Q.setValueAtTime(1.4, now);
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.0001, now);
+    snapGain.gain.linearRampToValueAtTime(masterGain * 0.52, now + 0.002);
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, now + params.snapDur + 0.015);
+    snapSrc.connect(snapFilt);
+    snapFilt.connect(snapGain);
+    snapGain.connect(outNode);
+    snapSrc.start(now, Math.random() * 0.5);
+    snapSrc.stop(now + params.snapDur + 0.03);
+
+    // 4) Optional sacred flame whoosh accent trailing off blazing bachi
+    if (options?.flame) {
+      const fSrc = ctx.createBufferSource();
+      fSrc.buffer = this.getNoiseBuffer(ctx);
+      const fFilt = ctx.createBiquadFilter();
+      fFilt.type = 'bandpass';
+      fFilt.frequency.setValueAtTime(520, now);
+      fFilt.frequency.exponentialRampToValueAtTime(1600, now + 0.09);
+      fFilt.frequency.exponentialRampToValueAtTime(340, now + 0.24);
+      fFilt.Q.setValueAtTime(0.9, now);
+      const fGain = ctx.createGain();
+      fGain.gain.setValueAtTime(0.0001, now);
+      fGain.gain.linearRampToValueAtTime(masterGain * 0.16, now + 0.018);
+      fGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+      fSrc.connect(fFilt);
+      fFilt.connect(fGain);
+      fGain.connect(outNode);
+      fSrc.start(now, Math.random() * 0.5);
+      fSrc.stop(now + 0.28);
+    }
+  }
+
+  taikoOnsaChime(options?: { baseFreq?: number; duration?: number; volume?: number }): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+
+    const bus = this.prepareHibikiBus(ctx);
+    const now = ctx.currentTime;
+    const baseFreq = options?.baseFreq ?? 392; // G4 tuning fork resonance
+    const dur = options?.duration ?? 1.45;
+    const vol = Math.min(0.45, effective * (options?.volume ?? 0.24));
+
+    // Tuning fork fundamental + pure slightly-detuned twin + soft metallic 2.75x partial
+    const partials: Array<{ ratio: number; gain: number; decayMul: number }> = [
+      { ratio: 1.0, gain: 0.65, decayMul: 1.0 },
+      { ratio: 1.003, gain: 0.42, decayMul: 0.92 },
+      { ratio: 2.0, gain: 0.22, decayMul: 0.62 },
+      { ratio: 2.756, gain: 0.12, decayMul: 0.35 },
+    ];
+
+    partials.forEach((p) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * p.ratio, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol * p.gain, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur * p.decayMul);
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now);
+      osc.stop(now + dur * p.decayMul + 0.04);
+    });
+  }
+
+  taikoRisingCall(durationSec = 0.68): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+
+    const bus = this.prepareHibikiBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.65, effective * 0.36);
+
+    // Deep rising ceremonial sub-resonance swell
+    const drone = ctx.createOscillator();
+    drone.type = 'sawtooth';
+    drone.frequency.setValueAtTime(64, now);
+    drone.frequency.exponentialRampToValueAtTime(142, now + durationSec);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(180, now);
+    filt.frequency.exponentialRampToValueAtTime(680, now + durationSec);
+    filt.Q.setValueAtTime(2.8, now);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.55, now + durationSec * 0.78);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.05);
+
+    drone.connect(filt);
+    filt.connect(g);
+    g.connect(bus);
+    drone.start(now);
+    drone.stop(now + durationSec + 0.08);
+
+    // Accelerating soft air flame swirl
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const nFilt = ctx.createBiquadFilter();
+    nFilt.type = 'bandpass';
+    nFilt.frequency.setValueAtTime(260, now);
+    nFilt.frequency.exponentialRampToValueAtTime(1450, now + durationSec);
+    nFilt.Q.setValueAtTime(1.6, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.0001, now);
+    nGain.gain.linearRampToValueAtTime(vol * 0.42, now + durationSec * 0.85);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.04);
+    nSrc.connect(nFilt);
+    nFilt.connect(nGain);
+    nGain.connect(bus);
+    nSrc.start(now, Math.random() * 0.5);
+    nSrc.stop(now + durationSec + 0.08);
+  }
+
+  taikoPurificationBurst(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+
+    const bus = this.prepareHibikiBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.95, effective * 0.65);
+
+    // 1) Massive Grand O-daiko impact sub-drop
+    this.taikoBeat({ pitch: 'DEEP', intensity: 1.35, flame: true });
+
+    // 2) Secondary resonant membrane boom
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(118, now);
+    subOsc.frequency.exponentialRampToValueAtTime(34, now + 0.92);
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime(vol * 1.1, now + 0.01);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+    subOsc.connect(subGain);
+    subGain.connect(bus);
+    subOsc.start(now);
+    subOsc.stop(now + 1.3);
+
+    // 3) Ceremonial temple gong / bonsho purification ring (inharmonic warm bell ratios)
+    const gongFreqs = [
+      { f: 146.8, g: 0.34, d: 1.9 },
+      { f: 220.0, g: 0.24, d: 1.65 },
+      { f: 293.7, g: 0.18, d: 1.45 },
+      { f: 412.0, g: 0.11, d: 1.15 },
+      { f: 587.3, g: 0.09, d: 0.92 },
+    ];
+    gongFreqs.forEach((p) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.f, now);
+      osc.frequency.exponentialRampToValueAtTime(p.f * 0.992, now + p.d);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol * p.g, now + 0.016);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.d);
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now);
+      osc.stop(now + p.d + 0.05);
+    });
+
+    // 4) Sacred purifying flame shockwave sweep (organic roar, no laser!)
+    const fSrc = ctx.createBufferSource();
+    fSrc.buffer = this.getNoiseBuffer(ctx);
+    const fFilt = ctx.createBiquadFilter();
+    fFilt.type = 'lowpass';
+    fFilt.frequency.setValueAtTime(3200, now);
+    fFilt.frequency.exponentialRampToValueAtTime(220, now + 1.15);
+    const fGain = ctx.createGain();
+    fGain.gain.setValueAtTime(0.0001, now);
+    fGain.gain.linearRampToValueAtTime(vol * 0.58, now + 0.012);
+    fGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+    fSrc.connect(fFilt);
+    fFilt.connect(fGain);
+    fGain.connect(bus);
+    fSrc.start(now, Math.random() * 0.5);
+    fSrc.stop(now + 1.25);
+  }
+
+  // =========================================================================
+  // KAMEN RIDER KABUTO — ZECTER MECHANICAL & CLOCK UP AUDIO ENGINE
+  // (No dedicated MP3 voice files exist in repo; high-precision Web Audio SFX
+  // routed through a cancellable bus so mute/skip/unmount always cuts cleanly.)
+  // =========================================================================
+  private kabutoBus: GainNode | null = null;
+  private kabutoBusFadeTimer: number | null = null;
+
+  private getKabutoBus(ctx: AudioContext): GainNode {
+    if (!this.kabutoBus || this.kabutoBus.context !== ctx) {
+      this.kabutoBus = ctx.createGain();
+      this.kabutoBus.gain.setValueAtTime(1, ctx.currentTime);
+      this.kabutoBus.connect(this.getOutputBus(ctx));
+    }
+    return this.kabutoBus;
+  }
+
+  private prepareKabutoBus(ctx: AudioContext): GainNode {
+    if (this.kabutoBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.kabutoBusFadeTimer);
+      this.kabutoBusFadeTimer = null;
+    }
+    const bus = this.getKabutoBus(ctx);
+    const now = ctx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+    bus.gain.linearRampToValueAtTime(1, now + 0.012);
+    return bus;
+  }
+
+  stopKabutoAudio(fadeMs = 140): void {
+    const bus = this.kabutoBus;
+    if (!bus) return;
+    const ctx = bus.context as AudioContext;
+    const now = ctx.currentTime;
+    try {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+      bus.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.02, fadeMs / 1000));
+    } catch {
+      // ignore if context closed
+    }
+    if (this.kabutoBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.kabutoBusFadeTimer);
+    }
+    if (typeof window !== 'undefined') {
+      this.kabutoBusFadeTimer = window.setTimeout(() => {
+        this.kabutoBusFadeTimer = null;
+        if (this.kabutoBus === bus) {
+          try {
+            bus.disconnect();
+          } catch {
+            // ignore
+          }
+          this.kabutoBus = null;
+        }
+      }, fadeMs + 40);
+    }
+  }
+
+  kabutoBootSettle(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.32, effective * 0.18);
+
+    // Subtle crisp metallic settle + distant cool air hush
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(980, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.06);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    osc.connect(g);
+    g.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  kabutoButtonTone(step: 1 | 2 | 3): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.55, effective * 0.34);
+
+    // Mechanical tactile switch snap
+    const click = ctx.createOscillator();
+    click.type = 'square';
+    click.frequency.setValueAtTime(1650 + step * 280, now);
+    click.frequency.exponentialRampToValueAtTime(420, now + 0.032);
+    const cG = ctx.createGain();
+    cG.gain.setValueAtTime(0.0001, now);
+    cG.gain.linearRampToValueAtTime(vol * 0.52, now + 0.002);
+    cG.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+    click.connect(cG);
+    cG.connect(bus);
+    click.start(now);
+    click.stop(now + 0.05);
+
+    // Rising electronic Zecter confirmation tone ("ONE! -> TWO! -> THREE!")
+    const freqs: Record<1 | 2 | 3, number> = { 1: 523.25, 2: 659.25, 3: 783.99 };
+    const base = freqs[step];
+    const tone = ctx.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(base, now + 0.008);
+    tone.frequency.exponentialRampToValueAtTime(base * 1.015, now + 0.16);
+    const harmonic = ctx.createOscillator();
+    harmonic.type = 'sine';
+    harmonic.frequency.setValueAtTime(base * 2.0, now + 0.008);
+
+    const tG = ctx.createGain();
+    tG.gain.setValueAtTime(0.0001, now);
+    tG.gain.linearRampToValueAtTime(vol * 0.72, now + 0.014);
+    tG.gain.exponentialRampToValueAtTime(0.0001, now + (step === 3 ? 0.28 : 0.19));
+
+    const hG = ctx.createGain();
+    hG.gain.setValueAtTime(0.0001, now);
+    hG.gain.linearRampToValueAtTime(vol * 0.34, now + 0.012);
+    hG.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+    tone.connect(tG);
+    tG.connect(bus);
+    harmonic.connect(hG);
+    hG.connect(bus);
+    tone.start(now + 0.006);
+    tone.stop(now + 0.32);
+    harmonic.start(now + 0.006);
+    harmonic.stop(now + 0.2);
+  }
+
+  kabutoZecterHornFlip(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.62, effective * 0.42);
+
+    // Metallic sliding lever clack + double lock latch
+    [0, 0.085].forEach((offset, idx) => {
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = this.getNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 1900 : 3200, now + offset);
+      bp.Q.setValueAtTime(3.6, now + offset);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.linearRampToValueAtTime(vol * (idx === 0 ? 0.72 : 1.0), now + offset + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.07);
+      nSrc.connect(bp);
+      bp.connect(g);
+      g.connect(bus);
+      nSrc.start(now + offset, Math.random() * 0.3);
+      nSrc.stop(now + offset + 0.09);
+    });
+
+    // Crisp electric cyan lock chime
+    [880, 1318.5].forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + 0.085);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + 0.085);
+      g.gain.linearRampToValueAtTime(vol * (idx === 0 ? 0.38 : 0.25), now + 0.095);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now + 0.085);
+      osc.stop(now + 0.46);
+    });
+  }
+
+  kabutoRiderKickCharge(durationSec = 0.72): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.55, effective * 0.36);
+
+    // High-precision rising tachyon electric current hum
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + durationSec);
+
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(420, now);
+    filt.frequency.exponentialRampToValueAtTime(3400, now + durationSec);
+    filt.Q.setValueAtTime(4.2, now);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.48, now + durationSec * 0.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.06);
+
+    osc.connect(filt);
+    filt.connect(g);
+    g.connect(bus);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.08);
+  }
+
+  kabutoClockUp(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.75, effective * 0.5);
+
+    // Iconic time-dilation sub drop (world slows suddenly)
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(190, now);
+    sub.frequency.exponentialRampToValueAtTime(40, now + 0.55);
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.0001, now);
+    sG.gain.linearRampToValueAtTime(vol * 0.95, now + 0.015);
+    sG.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+    sub.connect(sG);
+    sG.connect(bus);
+    sub.start(now);
+    sub.stop(now + 0.72);
+
+    // Crystalline shimmering high-frequency freeze chord
+    [1046.5, 1567.98, 2093.0].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, now + idx * 0.018);
+      o.frequency.exponentialRampToValueAtTime(f * 0.975, now + 0.62);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + idx * 0.018);
+      g.gain.linearRampToValueAtTime(vol * (0.28 - idx * 0.05), now + 0.03 + idx * 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+      o.connect(g);
+      g.connect(bus);
+      o.start(now + idx * 0.018);
+      o.stop(now + 0.72);
+    });
+
+    // Air suction reverse-whoosh
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const nFilt = ctx.createBiquadFilter();
+    nFilt.type = 'bandpass';
+    nFilt.frequency.setValueAtTime(3800, now);
+    nFilt.frequency.exponentialRampToValueAtTime(340, now + 0.42);
+    nFilt.Q.setValueAtTime(1.8, now);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.45, now + 0.02);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+    nSrc.connect(nFilt);
+    nFilt.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.5);
+  }
+
+  kabutoTimeTick(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.24, effective * 0.14);
+
+    // Delicate suspended crystalline watch tick during Silent Counter pause
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(2480, now);
+    o.frequency.exponentialRampToValueAtTime(1420, now + 0.035);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    o.connect(g);
+    g.connect(bus);
+    o.start(now);
+    o.stop(now + 0.065);
+  }
+
+  kabutoHighSpeedSnap(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.65, effective * 0.42);
+
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(900, now);
+    bp.frequency.exponentialRampToValueAtTime(4800, now + 0.16);
+    bp.Q.setValueAtTime(2.2, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.72, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    nSrc.connect(bp);
+    bp.connect(g);
+    g.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.24);
+  }
+
+  kabutoCounterImpact(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.92, effective * 0.68);
+
+    // 1) Razor-sharp instantaneous electric whip-crack
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1400, now);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.9, now + 0.003);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    nSrc.connect(hp);
+    hp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.32);
+
+    // 2) Deep focused kinetic kick punch
+    const punch = ctx.createOscillator();
+    punch.type = 'sine';
+    punch.frequency.setValueAtTime(185, now);
+    punch.frequency.exponentialRampToValueAtTime(36, now + 0.34);
+    const pG = ctx.createGain();
+    pG.gain.setValueAtTime(0.0001, now);
+    pG.gain.linearRampToValueAtTime(vol * 1.15, now + 0.005);
+    pG.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    punch.connect(pG);
+    pG.connect(bus);
+    punch.start(now);
+    punch.stop(now + 0.45);
+
+    // 3) Electric cyan harmonic ring
+    const ring = ctx.createOscillator();
+    ring.type = 'triangle';
+    ring.frequency.setValueAtTime(1480, now);
+    ring.frequency.exponentialRampToValueAtTime(420, now + 0.24);
+    const rG = ctx.createGain();
+    rG.gain.setValueAtTime(0.0001, now);
+    rG.gain.linearRampToValueAtTime(vol * 0.38, now + 0.004);
+    rG.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    ring.connect(rG);
+    rG.connect(bus);
+    ring.start(now);
+    ring.stop(now + 0.3);
+  }
+
+  kabutoClockOver(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.62, effective * 0.4);
+
+    // Crisp upward time-restore sweep (exact inverse of Clock Up)
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.26);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.48, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+    osc.connect(g);
+    g.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.36);
+
+    // Mechanical disengage click
+    const cl = ctx.createOscillator();
+    cl.type = 'triangle';
+    cl.frequency.setValueAtTime(1820, now + 0.04);
+    cl.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+    const cG = ctx.createGain();
+    cG.gain.setValueAtTime(0.0001, now + 0.04);
+    cG.gain.linearRampToValueAtTime(vol * 0.55, now + 0.044);
+    cG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    cl.connect(cG);
+    cG.connect(bus);
+    cl.start(now + 0.04);
+    cl.stop(now + 0.12);
+  }
+
+  kabutoExplosion(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.88, effective * 0.62);
+
+    // Deep distant tokusatsu pyrotechnic boom behind Kabuto
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(98, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.9);
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.0001, now);
+    sG.gain.linearRampToValueAtTime(vol * 0.95, now + 0.015);
+    sG.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+    sub.connect(sG);
+    sG.connect(bus);
+    sub.start(now);
+    sub.stop(now + 1.1);
+
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, now);
+    lp.frequency.exponentialRampToValueAtTime(160, now + 1.1);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.72, now + 0.02);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+    nSrc.connect(lp);
+    lp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 1.25);
+  }
+
+  kabutoHeavenlyChime(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKabutoBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.42, effective * 0.24);
+
+    // Calm noble single crystalline fifth resonance ("Path of Heaven")
+    [523.25, 783.99, 1046.5].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, now + idx * 0.055);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + idx * 0.055);
+      g.gain.linearRampToValueAtTime(vol * (0.45 - idx * 0.1), now + idx * 0.055 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 1.35);
+      o.connect(g);
+      g.connect(bus);
+      o.start(now + idx * 0.055);
+      o.stop(now + idx * 0.055 + 1.4);
+    });
+  }
+
+  // ---- DEN-O SWORD FORM EXTREME SLASH (Cancellable Audio Engine) ----
+  private denoBus: GainNode | null = null;
+  private denoBusFadeTimer: number | null = null;
+
+  private getDenOBus(ctx: AudioContext): GainNode {
+    if (!this.denoBus || this.denoBus.context !== ctx) {
+      this.denoBus = ctx.createGain();
+      this.denoBus.gain.setValueAtTime(1, ctx.currentTime);
+      this.denoBus.connect(this.getOutputBus(ctx));
+    }
+    return this.denoBus;
+  }
+
+  private prepareDenOBus(ctx: AudioContext): GainNode {
+    if (this.denoBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.denoBusFadeTimer);
+      this.denoBusFadeTimer = null;
+    }
+    const bus = this.getDenOBus(ctx);
+    const now = ctx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(1, now);
+    return bus;
+  }
+
+  stopDenOAudio(fadeMs = 140): void {
+    const bus = this.denoBus;
+    if (!bus) return;
+    const ctx = bus.context as AudioContext;
+    const now = ctx.currentTime;
+    try {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+      bus.gain.exponentialRampToValueAtTime(0.0001, now + fadeMs / 1000);
+    } catch {
+      // ignore
+    }
+    if (this.denoBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.denoBusFadeTimer);
+    }
+    if (typeof window !== 'undefined') {
+      this.denoBusFadeTimer = window.setTimeout(() => {
+        this.denoBusFadeTimer = null;
+        if (this.denoBus === bus) {
+          try {
+            bus.disconnect();
+          } catch {
+            // ignore
+          }
+          this.denoBus = null;
+        }
+      }, fadeMs + 40);
+    }
+  }
+
+  denoPassScan(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.75, effective * 0.48);
+
+    // Quick metallic card-swipe across Den-O belt scanner
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 3.2;
+    bp.frequency.setValueAtTime(1200, now);
+    bp.frequency.exponentialRampToValueAtTime(4200, now + 0.16);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.55, now + 0.02);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    nSrc.connect(bp);
+    bp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.25);
+
+    // Dual ascending rail-scanner chirp
+    [740, 1108.73].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(f, now + 0.08 + idx * 0.065);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2600;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + 0.08 + idx * 0.065);
+      g.gain.linearRampToValueAtTime(vol * 0.34, now + 0.086 + idx * 0.065);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18 + idx * 0.065);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(bus);
+      o.start(now + 0.08 + idx * 0.065);
+      o.stop(now + 0.21 + idx * 0.065);
+    });
+  }
+
+  denoFullChargeChime(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.82, effective * 0.56);
+
+    // Punchy electric train-horn inspired power chord
+    [329.63, 440, 659.25].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = idx === 0 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f * 0.96, now + idx * 0.025);
+      o.frequency.exponentialRampToValueAtTime(f, now + idx * 0.025 + 0.08);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2200, now);
+      lp.frequency.exponentialRampToValueAtTime(900, now + 0.45);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + idx * 0.025);
+      g.gain.linearRampToValueAtTime(vol * (0.42 - idx * 0.08), now + idx * 0.025 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(bus);
+      o.start(now + idx * 0.025);
+      o.stop(now + 0.56);
+    });
+  }
+
+  denoSwordCharge(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.76, effective * 0.5);
+
+    // Rising crimson aura energy flow up the DenGasher rail
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(160, now);
+    o.frequency.exponentialRampToValueAtTime(980, now + 0.72);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 2.4;
+    bp.frequency.setValueAtTime(420, now);
+    bp.frequency.exponentialRampToValueAtTime(3200, now + 0.72);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.5, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+    o.connect(bp);
+    bp.connect(g);
+    g.connect(bus);
+    o.start(now);
+    o.stop(now + 0.9);
+  }
+
+  denoBladeDetach(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.86, effective * 0.6);
+
+    // Crisp metallic unlatch snap
+    const cl = ctx.createOscillator();
+    cl.type = 'triangle';
+    cl.frequency.setValueAtTime(1680, now);
+    cl.frequency.exponentialRampToValueAtTime(460, now + 0.09);
+    const cG = ctx.createGain();
+    cG.gain.setValueAtTime(0.0001, now);
+    cG.gain.linearRampToValueAtTime(vol * 0.85, now + 0.004);
+    cG.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    cl.connect(cG);
+    cG.connect(bus);
+    cl.start(now);
+    cl.stop(now + 0.16);
+
+    // Red aura tether ignition whip
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.9;
+    bp.frequency.setValueAtTime(600, now + 0.03);
+    bp.frequency.exponentialRampToValueAtTime(2800, now + 0.28);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now + 0.03);
+    nG.gain.linearRampToValueAtTime(vol * 0.72, now + 0.06);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    nSrc.connect(bp);
+    bp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now + 0.03, Math.random() * 0.4);
+    nSrc.stop(now + 0.4);
+  }
+
+  denoBladeWhoosh(pitch = 1): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.78, effective * 0.52);
+
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.8;
+    bp.frequency.setValueAtTime(520 * pitch, now);
+    bp.frequency.exponentialRampToValueAtTime(2400 * pitch, now + 0.12);
+    bp.frequency.exponentialRampToValueAtTime(480 * pitch, now + 0.32);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.85, now + 0.05);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    nSrc.connect(bp);
+    bp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.39);
+
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(290 * pitch, now);
+    o.frequency.exponentialRampToValueAtTime(840 * pitch, now + 0.11);
+    o.frequency.exponentialRampToValueAtTime(220 * pitch, now + 0.3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.32, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    o.connect(g);
+    g.connect(bus);
+    o.start(now);
+    o.stop(now + 0.36);
+  }
+
+  denoExtremeImpact(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.95, effective * 0.7);
+
+    // Sharp razor cross-slash metallic ring
+    const ring = ctx.createOscillator();
+    ring.type = 'sawtooth';
+    ring.frequency.setValueAtTime(1640, now);
+    ring.frequency.exponentialRampToValueAtTime(340, now + 0.32);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.Q.value = 2.0;
+    hp.frequency.setValueAtTime(2100, now);
+    const rG = ctx.createGain();
+    rG.gain.setValueAtTime(0.0001, now);
+    rG.gain.linearRampToValueAtTime(vol * 0.55, now + 0.005);
+    rG.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    ring.connect(hp);
+    hp.connect(rG);
+    rG.connect(bus);
+    ring.start(now);
+    ring.stop(now + 0.4);
+
+    // Heavy low impact punch
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(165, now);
+    sub.frequency.exponentialRampToValueAtTime(34, now + 0.38);
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.0001, now);
+    sG.gain.linearRampToValueAtTime(vol * 1.1, now + 0.006);
+    sG.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+    sub.connect(sG);
+    sG.connect(bus);
+    sub.start(now);
+    sub.stop(now + 0.5);
+
+    // Crisp noise crack
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'highpass';
+    lp.frequency.value = 1100;
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.85, now + 0.004);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    nSrc.connect(lp);
+    lp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.32);
+  }
+
+  denoBladeLock(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.8, effective * 0.55);
+
+    // Crisp twin metallic lock clack
+    [0, 0.06].forEach((offset, idx) => {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(idx === 0 ? 1120 : 1960, now + offset);
+      o.frequency.exponentialRampToValueAtTime(idx === 0 ? 380 : 620, now + offset + 0.08);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.linearRampToValueAtTime(vol * 0.72, now + offset + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.11);
+      o.connect(g);
+      g.connect(bus);
+      o.start(now + offset);
+      o.stop(now + offset + 0.13);
+    });
+  }
+
+  denoExplosion(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareDenOBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.9, effective * 0.64);
+
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(108, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.85);
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.0001, now);
+    sG.gain.linearRampToValueAtTime(vol * 0.96, now + 0.015);
+    sG.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+    sub.connect(sG);
+    sG.connect(bus);
+    sub.start(now);
+    sub.stop(now + 1.05);
+
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2400, now);
+    lp.frequency.exponentialRampToValueAtTime(160, now + 1.05);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.72, now + 0.02);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+    nSrc.connect(lp);
+    lp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 1.2);
+  }
+
+  // ---- KIVA DARKNESS MOON BREAK (Cancellable Gothic Audio Engine) ----
+  private kivaBus: GainNode | null = null;
+  private kivaBusFadeTimer: number | null = null;
+
+  private getKivaBus(ctx: AudioContext): GainNode {
+    if (!this.kivaBus || this.kivaBus.context !== ctx) {
+      this.kivaBus = ctx.createGain();
+      this.kivaBus.gain.setValueAtTime(1, ctx.currentTime);
+      this.kivaBus.connect(this.getOutputBus(ctx));
+    }
+    return this.kivaBus;
+  }
+
+  private prepareKivaBus(ctx: AudioContext): GainNode {
+    if (this.kivaBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.kivaBusFadeTimer);
+      this.kivaBusFadeTimer = null;
+    }
+    const bus = this.getKivaBus(ctx);
+    const now = ctx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(1, now);
+    return bus;
+  }
+
+  stopKivaAudio(fadeMs = 150): void {
+    const bus = this.kivaBus;
+    if (!bus) return;
+    const ctx = bus.context as AudioContext;
+    const now = ctx.currentTime;
+    try {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+      bus.gain.exponentialRampToValueAtTime(0.0001, now + fadeMs / 1000);
+    } catch {
+      // ignore
+    }
+    if (this.kivaBusFadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.kivaBusFadeTimer);
+    }
+    if (typeof window !== 'undefined') {
+      this.kivaBusFadeTimer = window.setTimeout(() => {
+        this.kivaBusFadeTimer = null;
+        if (this.kivaBus === bus) {
+          try {
+            bus.disconnect();
+          } catch {
+            // ignore
+          }
+          this.kivaBus = null;
+        }
+      }, fadeMs + 40);
+    }
+  }
+
+  kivaNightfallAmbient(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.48, effective * 0.28);
+
+    // Subtle Gothic minor organ/cello low fifth (D2 + A2)
+    [73.42, 110.0, 146.83].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = idx === 0 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f, now);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(idx === 0 ? 280 : 420, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol * (idx === 0 ? 0.42 : 0.24), now + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(bus);
+      o.start(now);
+      o.stop(now + 2.7);
+    });
+  }
+
+  kivaFuestleWhistle(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.7, effective * 0.44);
+
+    // Iconic eerie high silver whistle trill ("Fuestle!")
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1174.66, now);
+    o.frequency.linearRampToValueAtTime(1318.51, now + 0.14);
+    o.frequency.linearRampToValueAtTime(1567.98, now + 0.28);
+    o.frequency.linearRampToValueAtTime(1479.98, now + 0.56);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 18;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 16;
+    lfo.connect(lfoG);
+    lfoG.connect(o.frequency);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.55, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+    o.connect(g);
+    g.connect(bus);
+    lfo.start(now);
+    o.start(now);
+    lfo.stop(now + 0.68);
+    o.stop(now + 0.68);
+  }
+
+  kivaWakeUpPulse(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.8, effective * 0.54);
+
+    // Deep vampiric chime + crimson resonance
+    [220, 261.63, 329.63].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = idx === 0 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f, now + idx * 0.03);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1600, now);
+      lp.frequency.exponentialRampToValueAtTime(480, now + 0.62);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + idx * 0.03);
+      g.gain.linearRampToValueAtTime(vol * (0.44 - idx * 0.1), now + idx * 0.03 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(bus);
+      o.start(now + idx * 0.03);
+      o.stop(now + 0.74);
+    });
+  }
+
+  kivaChainsRelease(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.85, effective * 0.56);
+
+    // Staggered metallic Catena chain clatter & snap
+    [0, 0.11, 0.21, 0.34, 0.44].forEach((delay, idx) => {
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = this.getNoiseBuffer(ctx);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.Q.value = 4.5;
+      hp.frequency.setValueAtTime(2600 + (idx % 3) * 850, now + delay);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + delay);
+      g.gain.linearRampToValueAtTime(vol * (0.55 + (idx === 4 ? 0.3 : 0)), now + delay + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.12);
+      nSrc.connect(hp);
+      hp.connect(g);
+      g.connect(bus);
+      nSrc.start(now + delay, Math.random() * 0.4);
+      nSrc.stop(now + delay + 0.15);
+
+      const cl = ctx.createOscillator();
+      cl.type = 'triangle';
+      cl.frequency.setValueAtTime(1420 + idx * 240, now + delay);
+      cl.frequency.exponentialRampToValueAtTime(520, now + delay + 0.09);
+      const cG = ctx.createGain();
+      cG.gain.setValueAtTime(0.0001, now + delay);
+      cG.gain.linearRampToValueAtTime(vol * 0.38, now + delay + 0.004);
+      cG.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.11);
+      cl.connect(cG);
+      cG.connect(bus);
+      cl.start(now + delay);
+      cl.stop(now + delay + 0.12);
+    });
+  }
+
+  kivaHellsGateOpen(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.84, effective * 0.58);
+
+    // Heavy Gothic stone/armor hinge opening + crimson energy bloom
+    const sub = ctx.createOscillator();
+    sub.type = 'sawtooth';
+    sub.frequency.setValueAtTime(92, now);
+    sub.frequency.exponentialRampToValueAtTime(52, now + 0.65);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(520, now);
+    lp.frequency.exponentialRampToValueAtTime(1800, now + 0.25);
+    lp.frequency.exponentialRampToValueAtTime(320, now + 0.72);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.68, now + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+    sub.connect(lp);
+    lp.connect(g);
+    g.connect(bus);
+    sub.start(now);
+    sub.stop(now + 0.82);
+  }
+
+  kivaMoonAscend(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.7, effective * 0.45);
+
+    // Leaping wind + bat flock flutter upward
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(320, now);
+    bp.frequency.exponentialRampToValueAtTime(2200, now + 0.55);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol * 0.7, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+    nSrc.connect(bp);
+    bp.connect(g);
+    g.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.76);
+  }
+
+  kivaDarknessImpact(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.95, effective * 0.7);
+
+    // Heavy Gothic bell-like strike + kinetic bass impact
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(160, now);
+    sub.frequency.exponentialRampToValueAtTime(30, now + 0.5);
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.0001, now);
+    sG.gain.linearRampToValueAtTime(vol * 1.15, now + 0.005);
+    sG.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+    sub.connect(sG);
+    sG.connect(bus);
+    sub.start(now);
+    sub.stop(now + 0.65);
+
+    // Cathedral toll harmonic
+    [293.66, 440, 880].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      o.type = idx === 0 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f, now);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol * (0.34 - idx * 0.08), now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(bus);
+      o.start(now);
+      o.stop(now + 0.95);
+    });
+
+    // Crisp shatter noise crack
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 950;
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.85, now + 0.004);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    nSrc.connect(hp);
+    hp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 0.38);
+  }
+
+  kivaSealClose(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.72, effective * 0.46);
+
+    [0, 0.09].forEach((offset, idx) => {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(idx === 0 ? 1280 : 880, now + offset);
+      o.frequency.exponentialRampToValueAtTime(idx === 0 ? 420 : 280, now + offset + 0.11);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.linearRampToValueAtTime(vol * 0.65, now + offset + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.14);
+      o.connect(g);
+      g.connect(bus);
+      o.start(now + offset);
+      o.stop(now + offset + 0.16);
+    });
+  }
+
+  kivaExplosion(): void {
+    const effective = this.getEffectiveVolume('ultimate');
+    if (effective <= 0.001) return;
+    const ctx = this.ensureContext('ultimate');
+    if (!ctx) return;
+    const bus = this.prepareKivaBus(ctx);
+    const now = ctx.currentTime;
+    const vol = Math.min(0.88, effective * 0.62);
+
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(102, now);
+    sub.frequency.exponentialRampToValueAtTime(26, now + 0.92);
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.0001, now);
+    sG.gain.linearRampToValueAtTime(vol * 0.94, now + 0.015);
+    sG.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+    sub.connect(sG);
+    sG.connect(bus);
+    sub.start(now);
+    sub.stop(now + 1.1);
+
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.getNoiseBuffer(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, now);
+    lp.frequency.exponentialRampToValueAtTime(150, now + 1.1);
+    const nG = ctx.createGain();
+    nG.gain.setValueAtTime(0.0001, now);
+    nG.gain.linearRampToValueAtTime(vol * 0.72, now + 0.02);
+    nG.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+    nSrc.connect(lp);
+    lp.connect(nG);
+    nG.connect(bus);
+    nSrc.start(now, Math.random() * 0.4);
+    nSrc.stop(now + 1.25);
+  }
 }
 
 export const soundFx = new SoundFxEngine();
