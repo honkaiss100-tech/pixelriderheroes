@@ -12,6 +12,7 @@ import {
 } from './CutsceneEffects';
 import { PixelSprite } from './PixelSprite';
 import { OooImpactVfx } from './OooImpactVfx';
+import { computeOooCameraState, NEUTRAL_OOO_CAMERA, OooCameraState } from '../utils/oooCameraRig';
 
 export type OooUltimatePhase = 'SCAN' | 'RINGS' | 'CUTIN' | 'STRIKE' | 'IMPACT';
 
@@ -136,6 +137,85 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
   const trackRef = useRef<CutsceneTrackController | null>(null);
   const audioPlayingRef = useRef(false);
 
+  // Scoped 2.5D virtual camera DOM refs (driven strictly by audio master clock; zero extra React re-renders)
+  const bgGridRef = useRef<HTMLDivElement | null>(null);
+  const floorRef = useRef<HTMLDivElement | null>(null);
+  const particlesRef = useRef<HTMLDivElement | null>(null);
+  const scanStageRef = useRef<HTMLDivElement | null>(null);
+  const ringsStageRef = useRef<HTMLDivElement | null>(null);
+  const ring1Ref = useRef<HTMLDivElement | null>(null);
+  const ring2Ref = useRef<HTMLDivElement | null>(null);
+  const ring3Ref = useRef<HTMLDivElement | null>(null);
+  const strikeStageRef = useRef<HTMLDivElement | null>(null);
+  const cutinFaceRef = useRef<HTMLDivElement | null>(null);
+  const cutinBeltRef = useRef<HTMLDivElement | null>(null);
+  const strikeRing1Ref = useRef<SVGEllipseElement | null>(null);
+  const strikeRing2Ref = useRef<SVGEllipseElement | null>(null);
+  const strikeRing3Ref = useRef<SVGEllipseElement | null>(null);
+  const chargeGlowRef = useRef<HTMLDivElement | null>(null);
+  const impactBoostRef = useRef<HTMLDivElement | null>(null);
+
+  const applyCameraDom = (cam: OooCameraState) => {
+    const worldT = `perspective(${Math.round(cam.perspectivePx)}px) translate3d(${cam.panX.toFixed(2)}%, ${cam.panY.toFixed(2)}%, 0) translate3d(${cam.shakeX.toFixed(1)}px, ${cam.shakeY.toFixed(1)}px, 0) scale(${cam.scale.toFixed(4)}) rotateX(${cam.tiltXDeg.toFixed(2)}deg) rotate(${cam.rollDeg.toFixed(2)}deg)`;
+
+    if (scanStageRef.current) scanStageRef.current.style.transform = worldT;
+    if (ringsStageRef.current) ringsStageRef.current.style.transform = worldT;
+    if (strikeStageRef.current) strikeStageRef.current.style.transform = worldT;
+
+    if (bgGridRef.current) {
+      bgGridRef.current.style.transform = `translate3d(${cam.bgParallaxX.toFixed(1)}px, ${cam.bgParallaxY.toFixed(1)}px, 0) scale(1.08)`;
+    }
+    if (floorRef.current) {
+      floorRef.current.style.transform = `translate3d(0, ${cam.floorShiftY.toFixed(1)}px, 0) perspective(380px) rotateX(62deg)`;
+    }
+    if (particlesRef.current) {
+      particlesRef.current.style.transform = `translate3d(${cam.particleParallaxX.toFixed(1)}px, ${cam.particleParallaxY.toFixed(1)}px, 0)`;
+    }
+
+    // Scoped cut-in artwork push-in (diagonal banner remains stationary and sharp!)
+    if (cutinFaceRef.current) {
+      cutinFaceRef.current.style.transform = `translate3d(${cam.cutinFaceX.toFixed(1)}px, 0, 0) scale(${cam.cutinFaceScale.toFixed(3)})`;
+    }
+    if (cutinBeltRef.current) {
+      cutinBeltRef.current.style.transform = `translate3d(${cam.cutinBeltX.toFixed(1)}px, 0, 0) scale(${cam.cutinBeltScale.toFixed(3)})`;
+    }
+
+    // Phase D: Depth-scaled Core Medal rings aligned with flight path
+    const applyRing = (el: HTMLDivElement | null, idx: 0 | 1 | 2) => {
+      if (!el) return;
+      const sc = cam.ringDepthScale[idx] + cam.ringPulse[idx] * 0.14;
+      const sx = cam.ringShiftX[idx];
+      const sy = cam.ringShiftY[idx];
+      el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) rotate(-16deg) scale(${sc.toFixed(3)})`;
+      if (cam.ringPulse[idx] > 0.02) {
+        el.style.filter = `brightness(${(1 + cam.ringPulse[idx] * 0.55).toFixed(2)})`;
+      } else {
+        el.style.filter = '';
+      }
+    };
+    applyRing(ring1Ref.current, 0);
+    applyRing(ring2Ref.current, 1);
+    applyRing(ring3Ref.current, 2);
+
+    // Phase E: Traversal pulses on the 3 perspective rings during TaToBa Kick
+    const applyStrikeRing = (el: SVGEllipseElement | null, idx: 0 | 1 | 2) => {
+      if (!el) return;
+      const p = cam.ringPulse[idx];
+      el.setAttribute('stroke-width', (6 + p * 7).toFixed(2));
+      el.setAttribute('stroke-opacity', (0.85 + p * 0.15).toFixed(2));
+    };
+    applyStrikeRing(strikeRing1Ref.current, 0);
+    applyStrikeRing(strikeRing2Ref.current, 1);
+    applyStrikeRing(strikeRing3Ref.current, 2);
+
+    if (chargeGlowRef.current) {
+      chargeGlowRef.current.style.opacity = cam.chargePeakGlow.toFixed(3);
+    }
+    if (impactBoostRef.current) {
+      impactBoostRef.current.style.opacity = cam.impactFlashBoost.toFixed(3);
+    }
+  };
+
   const resolvedTargets = useMemo(
     () =>
       targetEnemies && targetEnemies.length > 0 ? targetEnemies.slice(0, 3) : [FALLBACK_CUTSCENE_ENEMY],
@@ -180,6 +260,7 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
   const finishOnce = (keepExplosionTail = false) => {
     if (completedRef.current) return;
     completedRef.current = true;
+    applyCameraDom(NEUTRAL_OOO_CAMERA);
     fadeOutAndReleaseAudio(keepExplosionTail ? Math.round(1400 * scale) : 260);
     onComplete();
   };
@@ -325,6 +406,9 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
           return;
         }
 
+        // Drive scoped 2.5D virtual camera directly from the audio master clock (trackMs)
+        applyCameraDom(computeOooCameraState(trackMs, showExplosionInCutscene));
+
         rafId = window.requestAnimationFrame(tick);
       };
 
@@ -332,6 +416,7 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
 
       return () => {
         if (rafId) window.cancelAnimationFrame(rafId);
+        applyCameraDom(NEUTRAL_OOO_CAMERA);
         fadeOutAndReleaseAudio(240);
       };
     }
@@ -441,22 +526,25 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
       role="dialog"
       aria-label={`${character.title} Ultimate Finisher`}
       className={`fixed inset-0 z-[80] overflow-hidden select-none flex flex-col justify-between bg-[#07070D] ${
-        phase === 'STRIKE' || phase === 'IMPACT' ? 'animate-arena-shake' : ''
+        !hasRealOooAudio && (phase === 'STRIKE' || phase === 'IMPACT') ? 'animate-arena-shake' : ''
       }`}
     >
-      {/* Tri-Color Medal Aura Grid Backdrop */}
+      {/* Tri-Color Medal Aura Grid Backdrop (multi-layer parallax driven by audio camera) */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-30"
+        ref={bgGridRef}
+        className="absolute inset-0 pointer-events-none opacity-30 will-change-transform"
         style={{
           backgroundImage:
             'linear-gradient(to right, rgba(250,204,21,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,197,94,0.16) 1px, transparent 1px)',
           backgroundSize: '32px 32px',
+          transformOrigin: 'center center',
         }}
       />
 
-      {/* Perspective Arena Floor */}
+      {/* Perspective Arena Floor (shifts vertically on High Leap for heroic 2.5D altitude) */}
       <div
-        className="absolute inset-x-0 bottom-0 h-[28%] pointer-events-none opacity-60"
+        ref={floorRef}
+        className="absolute inset-x-0 bottom-0 h-[28%] pointer-events-none opacity-60 will-change-transform"
         style={{
           backgroundImage: isPuToTyra
             ? 'linear-gradient(to right, rgba(168,85,247,0.34) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.24) 1px, transparent 1px)'
@@ -467,8 +555,8 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
         }}
       />
 
-      {/* Rising Taka-Red / Tora-Gold / Batta-Green Pixel Particles */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      {/* Rising Taka-Red / Tora-Gold / Batta-Green Pixel Particles (foreground parallax layer) */}
+      <div ref={particlesRef} className="absolute inset-0 pointer-events-none overflow-hidden will-change-transform">
         {MEDAL_PARTICLES.map((p) => (
           <span
             key={p.id}
@@ -484,6 +572,28 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
           />
         ))}
       </div>
+
+      {/* Synchronized Charge Peak Aura Overlay (peaks precisely at 6.50s audio max RMS) */}
+      <div
+        ref={chargeGlowRef}
+        className="absolute inset-0 pointer-events-none z-10"
+        style={{
+          opacity: 0,
+          background:
+            'radial-gradient(circle at 42% 52%, rgba(250,204,21,0.30) 0%, rgba(239,68,68,0.16) 40%, rgba(34,197,94,0.14) 68%, transparent 100%)',
+        }}
+      />
+
+      {/* Synchronized Impact Flash Overlay (peaks precisely at 9.70s impact & 10.50s explosion) */}
+      <div
+        ref={impactBoostRef}
+        className="absolute inset-0 pointer-events-none z-[45]"
+        style={{
+          opacity: 0,
+          background:
+            'radial-gradient(circle at 44% 52%, rgba(255,255,255,0.65) 0%, rgba(250,204,21,0.28) 38%, rgba(239,68,68,0.18) 65%, transparent 100%)',
+        }}
+      />
 
       {/* Top Audio Mute & Skip Controls */}
       <div className="absolute top-2.5 right-3 z-50 flex items-center gap-2">
@@ -536,7 +646,11 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
             </span>
           </div>
 
-          <div className="relative z-20 flex-1 min-h-0 flex items-center justify-center gap-4 sm:gap-10 px-4">
+          <div
+            ref={scanStageRef}
+            className="relative z-20 flex-1 min-h-0 flex items-center justify-center gap-4 sm:gap-10 px-4 will-change-transform"
+            style={{ transformOrigin: '42% 52%' }}
+          >
             {/* OOO Holding / Sweeping O Scanner / Charging */}
             <div className="relative flex flex-col items-center">
               <div
@@ -690,12 +804,17 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
             <span className="text-amber-300 pr-24">O · O · O RINGS</span>
           </div>
 
-          <div className="relative z-20 flex-1 min-h-0 flex items-center justify-center overflow-hidden px-4">
-            {/* Three Giant Glowing Core Medal Rings Aligned Toward Impact */}
+          <div
+            ref={ringsStageRef}
+            className="relative z-20 flex-1 min-h-0 flex items-center justify-center overflow-hidden px-4 will-change-transform"
+            style={{ transformOrigin: '48% 48%' }}
+          >
+            {/* Three Giant Glowing Core Medal Rings Aligned Toward Impact (2.5D perspective depth scaled by camera rig) */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               {/* Ring 1: Red (Taka) */}
               <div
-                className={`absolute rounded-full border-4 sm:border-[5px] transition-all duration-300 ${
+                ref={ring1Ref}
+                className={`absolute rounded-full border-4 sm:border-[5px] transition-[width,height,left,top] duration-300 will-change-transform ${
                   ringsStep === 'AIM' ? 'w-28 h-44 sm:w-36 sm:h-56' : 'w-24 h-36 sm:w-32 sm:h-48'
                 }`}
                 style={{
@@ -708,7 +827,8 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
               />
               {/* Ring 2: Yellow (Tora) */}
               <div
-                className={`absolute rounded-full border-4 sm:border-[5px] transition-all duration-300 ${
+                ref={ring2Ref}
+                className={`absolute rounded-full border-4 sm:border-[5px] transition-[width,height,left,top] duration-300 will-change-transform ${
                   ringsStep === 'AIM' ? 'w-28 h-44 sm:w-36 sm:h-56' : 'w-24 h-36 sm:w-32 sm:h-48'
                 }`}
                 style={{
@@ -721,7 +841,8 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
               />
               {/* Ring 3: Green (Batta) */}
               <div
-                className={`absolute rounded-full border-4 sm:border-[5px] transition-all duration-300 ${
+                ref={ring3Ref}
+                className={`absolute rounded-full border-4 sm:border-[5px] transition-[width,height,left,top] duration-300 will-change-transform ${
                   ringsStep === 'AIM' ? 'w-28 h-44 sm:w-36 sm:h-56' : 'w-24 h-36 sm:w-32 sm:h-48'
                 }`}
                 style={{
@@ -809,15 +930,20 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
                 <span className="text-[11px] font-bold text-amber-200 tracking-wider">SEIYA!! · SCANNING CHARGE</span>
                 <span className="text-[10px] font-bold text-emerald-300 tracking-widest">KAMEN RIDER OOO</span>
               </div>
-              <div className="absolute left-[3%] sm:left-[7%] top-[2%] w-[56vw] sm:w-[430px] max-w-[460px] h-[64%] sm:h-[70%] animate-ult-portrait landscape-cutscene-face-panel">
-                <RiderCinemaPanelCanvas
-                  character={character}
-                  formMode={formMode}
-                  customImageUrl={customImageUrl}
-                  variant="FACE"
-                  accentPrimary={accentPrimary}
-                  accentSecondary={accentSecondary}
-                />
+              <div
+                ref={cutinFaceRef}
+                className="absolute left-[3%] sm:left-[7%] top-[2%] w-[56vw] sm:w-[430px] max-w-[460px] h-[64%] sm:h-[70%] landscape-cutscene-face-panel will-change-transform"
+              >
+                <div className="w-full h-full animate-ult-portrait">
+                  <RiderCinemaPanelCanvas
+                    character={character}
+                    formMode={formMode}
+                    customImageUrl={customImageUrl}
+                    variant="FACE"
+                    accentPrimary={accentPrimary}
+                    accentSecondary={accentSecondary}
+                  />
+                </div>
               </div>
             </div>
 
@@ -861,7 +987,10 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
                 </div>
               </div>
 
-              <div className="absolute right-[2%] sm:right-[5%] bottom-[2%] w-[72vw] sm:w-[540px] max-w-[560px] h-[62%] sm:h-[68%] landscape-cutscene-beltfoot-panel">
+              <div
+                ref={cutinBeltRef}
+                className="absolute right-[2%] sm:right-[5%] bottom-[2%] w-[72vw] sm:w-[540px] max-w-[560px] h-[62%] sm:h-[68%] landscape-cutscene-beltfoot-panel will-change-transform"
+              >
                 <RiderCinemaPanelCanvas
                   character={character}
                   formMode={formMode}
@@ -938,48 +1067,57 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
          =================================================================== */}
       {(phase === 'STRIKE' || phase === 'IMPACT') && (
         <div className="relative z-20 flex-1 flex items-center justify-center px-4 sm:px-10 overflow-hidden">
-          {/* 3 Core Medal Rings Slanted Along the Rider Kick Path */}
-          <svg
-            viewBox="0 0 800 420"
-            className="absolute inset-0 w-full h-full pointer-events-none opacity-85"
-            preserveAspectRatio="none"
+          {/* World-space camera wrapper (keeps HUD popups & bottom banner stationary and crisp!) */}
+          <div
+            ref={strikeStageRef}
+            className="absolute inset-0 flex items-center justify-center will-change-transform"
+            style={{ transformOrigin: '44% 52%' }}
           >
-            {/* Tri-color Beam Path */}
-            <path d="M 60 35 L 540 275" stroke="#EF4444" strokeWidth="22" strokeOpacity="0.22" />
-            <path d="M 75 55 L 555 290" stroke="#FACC15" strokeWidth="14" strokeOpacity="0.28" />
-            <path d="M 90 75 L 570 305" stroke="#22C55E" strokeWidth="10" strokeOpacity="0.32" />
-            {/* Perspective O · O · O Core Rings */}
-            <ellipse
-              cx="235"
-              cy="125"
-              rx="28"
-              ry="62"
-              transform="rotate(-22 235 125)"
-              fill="none"
-              stroke="#EF4444"
-              strokeWidth="6"
-            />
-            <ellipse
-              cx="340"
-              cy="178"
-              rx="28"
-              ry="62"
-              transform="rotate(-22 340 178)"
-              fill="none"
-              stroke="#FACC15"
-              strokeWidth="6"
-            />
-            <ellipse
-              cx="445"
-              cy="232"
-              rx="28"
-              ry="62"
-              transform="rotate(-22 445 232)"
-              fill="none"
-              stroke="#22C55E"
-              strokeWidth="6"
-            />
-          </svg>
+            {/* 3 Core Medal Rings Slanted Along the Rider Kick Path */}
+            <svg
+              viewBox="0 0 800 420"
+              className="absolute inset-0 w-full h-full pointer-events-none opacity-85"
+              preserveAspectRatio="none"
+            >
+              {/* Tri-color Beam Path */}
+              <path d="M 60 35 L 540 275" stroke="#EF4444" strokeWidth="22" strokeOpacity="0.22" />
+              <path d="M 75 55 L 555 290" stroke="#FACC15" strokeWidth="14" strokeOpacity="0.28" />
+              <path d="M 90 75 L 570 305" stroke="#22C55E" strokeWidth="10" strokeOpacity="0.32" />
+              {/* Perspective O · O · O Core Rings */}
+              <ellipse
+                ref={strikeRing1Ref}
+                cx="235"
+                cy="125"
+                rx="28"
+                ry="62"
+                transform="rotate(-22 235 125)"
+                fill="none"
+                stroke="#EF4444"
+                strokeWidth="6"
+              />
+              <ellipse
+                ref={strikeRing2Ref}
+                cx="340"
+                cy="178"
+                rx="28"
+                ry="62"
+                transform="rotate(-22 340 178)"
+                fill="none"
+                stroke="#FACC15"
+                strokeWidth="6"
+              />
+              <ellipse
+                ref={strikeRing3Ref}
+                cx="445"
+                cy="232"
+                rx="28"
+                ry="62"
+                transform="rotate(-22 445 232)"
+                fill="none"
+                stroke="#22C55E"
+                strokeWidth="6"
+              />
+            </svg>
 
           {/* Tri-Color Speed Streaks */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -1104,8 +1242,9 @@ export const OooUltimateCutscene: React.FC<OooUltimateCutsceneProps> = ({
               )}
             </div>
           )}
+          </div>
 
-          {/* Comic Hit Popups */}
+          {/* Comic Hit Popups (stationary outside world-camera transform) */}
           {phase === 'STRIKE' &&
             strikeHit &&
             OOO_HIT_POPUPS.map((pop) => (
