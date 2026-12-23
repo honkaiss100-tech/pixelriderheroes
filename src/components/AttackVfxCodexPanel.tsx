@@ -9,7 +9,6 @@ import {
   AttackVfxPhase,
   AttackVfxType,
   CINEMATIC_RIDER_ORDER,
-  isCinematicRider,
   resolveAttackPalette,
   resolveRiderAttackPalette,
 } from '../data/attackVfxSpec';
@@ -25,7 +24,7 @@ import {
   AttackVfxPreviewMode,
   PixelAttackVfxStage,
 } from './PixelAttackVfx';
-import { UltimateCutscene } from './UltimateCutscene';
+import { hasCinematicUltimate, UltimateCutscene } from './UltimateCutscene';
 
 interface AttackVfxCodexPanelProps {
   searchQuery?: string;
@@ -93,7 +92,7 @@ export const AttackVfxCodexPanel: React.FC<AttackVfxCodexPanelProps> = ({ search
 
   const activeRiderForm = useMemo(() => getRiderFormDef(activeRider.id), [activeRider.id]);
   const effectiveForm: RiderFormMode = activeRiderForm ? formMode : 'BASE';
-  const hasCutscene = isCinematicRider(activeRider.id);
+  const hasCutscene = hasCinematicUltimate(activeRider.id);
 
   const targetEnemy = useMemo(() => {
     const entry = CODEX_ENEMIES.find((e) => e.category === 'MONSTER') || CODEX_ENEMIES[0];
@@ -288,7 +287,7 @@ export const AttackVfxCodexPanel: React.FC<AttackVfxCodexPanelProps> = ({ search
                 >
                   {CHARACTERS.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {isCinematicRider(c.id) ? '★ ' : ''}
+                      {hasCinematicUltimate(c.id) ? '★ ' : ''}
                       {c.name} ({c.rarity})
                     </option>
                   ))}

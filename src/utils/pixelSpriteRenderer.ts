@@ -60,6 +60,7 @@ import { RYUKI_ANIM_SPRITES, RyukiAnimPose } from '../data/ryukiAnimSprites';
 import { OOO_ANIM_SPRITES, OooAnimPose } from '../data/oooAnimSprites';
 import { ZEZTZ_ANIM_SPRITES, ZeztzAnimPose } from '../data/zeztzAnimSprites';
 import { W_ANIM_SPRITES, WAnimPose } from '../data/wAnimSprites';
+import { getWCjBattleFrame, W_CJ_POSE } from '../data/wCjAssets';
 import {
   W_FINISHER_SPRITES,
   W_FX_SPRITES,
@@ -3118,9 +3119,114 @@ export function drawCharacterPixelFrame(
   }
 
   // =========================================================================
-  // PATH A1-W: Authentic 10-Pose Animation Sprites for Kamen Rider W (PR-016)
+  // PATH A1-W: Crisp Series-Accurate CycloneJoker Sprites (PR-016, IMG_3385)
   // =========================================================================
-  if (char.id === 'PR-016') {
+  if (char.id === 'PR-016' && formMode !== 'FINAL') {
+    const cjIdx =
+      mode === 'FULL_BODY' || anim === 'IDLE'
+        ? W_CJ_POSE.IDLE
+        : anim === 'VICTORY'
+          ? W_CJ_POSE.VICTORY_POINT
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? W_CJ_POSE.RUN
+              : W_CJ_POSE.JUMP_LAUNCH
+            : anim === 'DASH'
+              ? W_CJ_POSE.AIR_CHARGE
+              : anim === 'ATTACK'
+                ? f < 2
+                  ? W_CJ_POSE.GUARD_STANCE
+                  : W_CJ_POSE.SIDE_KICK
+                : anim === 'SLASH'
+                  ? W_CJ_POSE.SIDE_KICK
+                  : anim === 'SKILL'
+                    ? f < 2
+                      ? W_CJ_POSE.DRIVER_RING
+                      : W_CJ_POSE.CROUCH_WIND
+                    : anim === 'FINISHER'
+                      ? f < 2
+                        ? W_CJ_POSE.KICK_DIVE_1
+                        : W_CJ_POSE.KICK_DIVE_2
+                      : W_CJ_POSE.RECOVER_KNEEL;
+
+    const cjEntry = getWCjBattleFrame(cjIdx);
+    if (cjEntry) {
+      ctx.imageSmoothingEnabled = false;
+      const maxH = Math.round(height * (mode === 'FULL_BODY' ? 0.90 : 0.86));
+      const maxW = Math.round(
+        width * (anim === 'ATTACK' || anim === 'SLASH' || anim === 'FINISHER' ? 0.96 : 0.90)
+      );
+      const scaleFit = Math.min(maxW / cjEntry.width, maxH / cjEntry.height);
+      const drawW = Math.max(12, Math.round(cjEntry.width * scaleFit));
+      const drawH = Math.max(12, Math.round(cjEntry.height * scaleFit));
+      const groundY = Math.round(height * (mode === 'FULL_BODY' ? 0.94 : 0.92));
+
+      const bobY =
+        anim === 'IDLE'
+          ? f === 1 || f === 2
+            ? -Math.max(1, Math.round(px * 0.45))
+            : 0
+          : anim === 'RUN'
+            ? f % 2 === 0
+              ? -Math.max(1, Math.round(px * 0.8))
+              : 0
+            : anim === 'VICTORY'
+              ? f % 2 === 0
+                ? -Math.max(1, Math.round(px * 0.9))
+                : 0
+              : anim === 'FINISHER'
+                ? -Math.max(3, Math.round(height * 0.06)) + (f % 2 === 0 ? -2 : 1)
+                : 0;
+
+      const shakeX =
+        anim === 'DAMAGE'
+          ? f % 2 === 0
+            ? -Math.max(2, Math.round(px * 1.4))
+            : Math.max(1, Math.round(px * 0.6))
+          : anim === 'DASH'
+            ? f % 2 === 0
+              ? 3
+              : 1
+            : 0;
+
+      const drawX = Math.round((width - drawW) / 2) + shakeX;
+      const drawY = Math.max(1, groundY - drawH + bobY);
+
+      // Ground shadow
+      ctx.fillStyle = anim === 'FINISHER' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.48)';
+      const shadowW = Math.round(Math.min(width * 0.72, Math.max(drawW * 0.56, width * 0.34)));
+      ctx.fillRect(
+        Math.round((width - shadowW) / 2),
+        groundY - Math.max(2, Math.round(px * 0.8)),
+        shadowW,
+        Math.max(3, Math.round(px * 1.15))
+      );
+
+      // Dual Cyclone (green left) / Joker (purple right) dash afterimage ghost
+      if (mode === 'BATTLE' && anim === 'DASH') {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(cjEntry.tintGreen, drawX - Math.round(width * 0.14), drawY, drawW, drawH);
+        ctx.globalAlpha = 0.22;
+        ctx.drawImage(cjEntry.tintPurple, drawX - Math.round(width * 0.06), drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // Subtle green/purple pixel accents on Skill / Finisher / Victory
+      if (mode === 'BATTLE' && (anim === 'SKILL' || anim === 'FINISHER' || anim === 'VICTORY')) {
+        const shift = f % 2;
+        ctx.fillStyle = '#22C55E';
+        ctx.fillRect(Math.round(width * 0.18), groundY - 3, Math.round(width * 0.30), 2);
+        ctx.fillRect(Math.max(0, drawX - 2), Math.round(drawY + drawH * 0.22 - shift * 3), 2, Math.round(drawH * 0.40));
+        ctx.fillStyle = '#A855F7';
+        ctx.fillRect(Math.round(width * 0.52), groundY - 3, Math.round(width * 0.30), 2);
+        ctx.fillRect(Math.min(width - 2, drawX + drawW), Math.round(drawY + drawH * 0.22 + shift * 3), 2, Math.round(drawH * 0.40));
+      }
+
+      ctx.drawImage(isDamageFlash ? cjEntry.flash : cjEntry.normal, drawX, drawY, drawW, drawH);
+      return;
+    }
+
     const pose: WAnimPose =
       mode === 'FULL_BODY' || anim === 'IDLE'
         ? 'IDLE'
