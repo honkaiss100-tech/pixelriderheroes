@@ -21,11 +21,20 @@ import { resolveEnemyKit } from '../data/enemySkillSystem';
 import {
   getRelicMainStatPool,
   getSignatureRiderLabel,
+  getSignatureSetIdForChar,
   normalizeRelicItem,
+  RELIC_SET_MAP,
   RELIC_SETS,
   RELIC_SLOT_META,
   RELIC_STAT_LABELS,
 } from '../data/relics';
+import {
+  getRiderEra,
+  getRiderEraLabel,
+  matchesRiderSearch,
+  RiderEraFilter,
+  RPG_UI,
+} from '../styles/rpgTokens';
 import { RIDER_RELIC_VISUALS } from '../data/relicPixelArt';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
 import {
@@ -76,8 +85,10 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const [section, setSection] = useState<CodexSection>('RIDERS');
   const [search, setSearch] = useState('');
   const [riderRarityFilter, setRiderRarityFilter] = useState<'ALL' | 'EVENT' | Rarity>('ALL');
+  const [riderEraFilter, setRiderEraFilter] = useState<RiderEraFilter>('ALL');
   const [riderRoleFilter, setRiderRoleFilter] = useState<'ALL' | RiderRole>('ALL');
   const [riderElementFilter, setRiderElementFilter] = useState<'ALL' | ElementType>('ALL');
+  const [riderDetailTab, setRiderDetailTab] = useState<'PROFILE' | 'FORMS' | 'SKILLS' | 'TECH' | 'EQUIP' | 'ANIM'>('PROFILE');
   const [bossTierFilter, setBossTierFilter] = useState<'ALL' | 'FINAL_BOSS' | 'MINI_BOSS'>('ALL');
   const commanderLevel = getCommanderLevel(save);
 
@@ -116,6 +127,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const filteredRiders = useMemo(
     () =>
       CHARACTERS.filter((c) => {
+        if (riderEraFilter !== 'ALL' && getRiderEra(c) !== riderEraFilter) return false;
         if (riderRarityFilter === 'EVENT') {
           if (!c.isLimited) return false;
         } else if (riderRarityFilter !== 'ALL' && c.rarity !== riderRarityFilter) {
@@ -123,19 +135,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
         }
         if (riderRoleFilter !== 'ALL' && c.role !== riderRoleFilter) return false;
         if (riderElementFilter !== 'ALL' && c.element !== riderElementFilter) return false;
-        if (!q) return true;
-        const form = getRiderFormDef(c.id);
-        const elMeta = ELEMENT_META[c.element];
-        return (
-          c.name.toLowerCase().includes(q) ||
-          c.title.toLowerCase().includes(q) ||
-          c.element.toLowerCase().includes(q) ||
-          elMeta.labelTh.toLowerCase().includes(q) ||
-          c.role.toLowerCase().includes(q) ||
-          (form?.formName.toLowerCase().includes(q) ?? false)
-        );
+        return matchesRiderSearch(c, q, [ELEMENT_META[c.element].labelTh]);
       }),
-    [riderRarityFilter, riderRoleFilter, riderElementFilter, q]
+    [riderEraFilter, riderRarityFilter, riderRoleFilter, riderElementFilter, q]
   );
 
   const filteredBosses = useMemo(
@@ -197,9 +199,9 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
   const effectiveRiderSkills = getEffectiveSkills(activeRider, effectivePreviewForm);
 
   return (
-    <div className="codex-root space-y-4 min-w-0 w-full pixelated">
+    <div className={`${RPG_UI.shell} codex-root space-y-3 sm:space-y-4 min-w-0 w-full pixelated`}>
       {/* Header Banner */}
-      <section className="codex-header bg-[#0B0E1A]/95 pixel-frame border-cyan-500/70 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 min-w-0">
+      <section className={`codex-header ${RPG_UI.panelCyan} p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 min-w-0`}>
         <div>
           <div className="text-[10px] font-mono tracking-widest text-cyan-300 uppercase">
             PIXEL RIDER ARCHIVE · CHRONICLE ENCYCLOPEDIA
@@ -287,7 +289,23 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
       {section === 'RIDERS' && (
         <div className="codex-split-grid grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 min-w-0">
           {/* Left Rider Roster */}
-          <div className="codex-left-col lg:col-span-5 bg-[#0B0E1A] pixel-frame p-2 sm:p-3 space-y-1.5 sm:space-y-2.5 min-w-0 overflow-hidden">
+          <div className={`codex-left-col lg:col-span-5 ${RPG_UI.panel} p-2 sm:p-3 space-y-1.5 sm:space-y-2 min-w-0 overflow-hidden`}>
+            <div className="codex-filter-row flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+              {(['ALL', 'HEISEI', 'REIWA', 'SPECIAL'] as const).map((era) => (
+                <button
+                  key={era}
+                  onClick={() => {
+                    soundFx.tap();
+                    setRiderEraFilter(era);
+                  }}
+                  className={`${RPG_UI.filterBtnBase} min-h-[24px] px-2 text-[9.5px] ${
+                    riderEraFilter === era ? RPG_UI.filterBtnActiveCyan : RPG_UI.filterBtnIdle
+                  }`}
+                >
+                  {era}
+                </button>
+              ))}
+            </div>
             <div className="codex-filter-row flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               {(['ALL', 'EVENT', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
                 <button
@@ -616,6 +634,153 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                 </div>
               </div>
             </div>
+
+            {/* Unified 6 Rider Detail Sub-Tabs */}
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-cyan-500/20 pb-2">
+              {(
+                [
+                  { id: 'PROFILE', label: 'Profile' },
+                  { id: 'FORMS', label: 'Forms' },
+                  { id: 'SKILLS', label: 'Skills' },
+                  { id: 'TECH', label: 'Driver Tech' },
+                  { id: 'EQUIP', label: 'Equipment' },
+                  { id: 'ANIM', label: 'Animations' },
+                ] as const
+              ).map((dt) => (
+                <button
+                  key={dt.id}
+                  onClick={() => {
+                    soundFx.tap();
+                    setRiderDetailTab(dt.id);
+                  }}
+                  className={`${RPG_UI.filterBtnBase} min-h-[28px] px-2.5 text-[10px] shrink-0 ${
+                    riderDetailTab === dt.id ? RPG_UI.filterBtnActive : RPG_UI.filterBtnIdle
+                  }`}
+                >
+                  {dt.label}
+                </button>
+              ))}
+            </div>
+
+            {riderDetailTab === 'EQUIP' && (() => {
+              const sigSetId = getSignatureSetIdForChar(activeRider.id);
+              const sigSet = sigSetId ? RELIC_SET_MAP[sigSetId] : null;
+              return (
+                <div className={`${RPG_UI.subSurface} p-3 space-y-2 text-xs`}>
+                  <div className="text-[11px] font-mono font-bold text-cyan-300">
+                    SIGNATURE GEAR &amp; RELIC SET
+                  </div>
+                  {sigSet ? (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-amber-300">{sigSet.name}</strong>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {sigSet.riderSeries} · Owned {ownedCountBySet[sigSet.id] || 0} pcs
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        <strong className="text-cyan-200">2-Pc:</strong> {sigSet.twoPieceDesc}
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        <strong className="text-purple-200">4-Pc:</strong> {sigSet.fourPieceDesc}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-slate-400">No dedicated signature relic set assigned.</div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {riderDetailTab === 'FORMS' && (
+              <div className={`${RPG_UI.subSurface} p-3 space-y-2 text-xs`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold text-amber-300">
+                    ERA: {getRiderEraLabel(activeRider)} · BASE vs FINAL FORM
+                  </span>
+                  {activeRiderForm && (
+                    <div className="flex gap-1">
+                      {(['BASE', 'FINAL'] as RiderFormMode[]).map((fm) => (
+                        <button
+                          key={fm}
+                          onClick={() => {
+                            soundFx.tap();
+                            setPreviewForm(fm);
+                          }}
+                          className={`${RPG_UI.filterBtnBase} min-h-[24px] px-2 text-[9.5px] ${
+                            previewForm === fm ? RPG_UI.filterBtnActive : RPG_UI.filterBtnIdle
+                          }`}
+                        >
+                          {fm}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {activeRiderForm ? (
+                  <div className="text-[11px] text-slate-200 space-y-1">
+                    <div><strong className="text-amber-300">{activeRiderForm.formName}</strong> [{activeRiderForm.badgeLabel}]</div>
+                    <div className="font-mono text-cyan-200 tabular-nums">
+                      HP +{activeRiderForm.statBonus.hpPct}% · ATK +{activeRiderForm.statBonus.atkPct}% · DEF +{activeRiderForm.statBonus.defPct}% · SPD +{activeRiderForm.statBonus.spdAdd}
+                    </div>
+                    <div className="text-slate-300">{activeRiderForm.lore}</div>
+                  </div>
+                ) : (
+                  <div className="text-slate-400">Uses Base Form kit ({activeRider.title}).</div>
+                )}
+              </div>
+            )}
+
+            {riderDetailTab === 'TECH' && (() => {
+              const bp = resolveRiderBuffProfile(activeRider, effectivePreviewForm);
+              return (
+                <div className={`${RPG_UI.subSurface} p-3 space-y-1.5 text-xs`}>
+                  <div className="text-[11px] font-mono font-bold text-purple-300">
+                    DRIVER TECH · PASSIVE &amp; BUFF PROFILE
+                  </div>
+                  <div className="text-slate-200">
+                    Passive: <strong className="text-amber-200">{effectiveRiderSkills.passiveSkill?.name || bp.passive}</strong>
+                  </div>
+                  <div className="text-[11px] text-slate-300 leading-relaxed">
+                    {effectiveRiderSkills.passiveSkill?.description || 'Integrated with shared Combat System 3.1 engine.'}
+                  </div>
+                  {bp.activeBuffs.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {bp.activeBuffs.map((id) => (
+                        <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#0B0E1A] border border-white/15 text-[10px] font-mono text-cyan-200">
+                          <BuffIcon id={id} size={14} /> {BUFF_MAP[id].riderName}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {riderDetailTab === 'ANIM' && (
+              <div className={`${RPG_UI.subSurface} p-3 space-y-2 text-xs`}>
+                <div className="text-[11px] font-mono font-bold text-cyan-300">ANIMATION LAB PREVIEW</div>
+                <div className="flex flex-wrap gap-1">
+                  {(['IDLE', 'RUN', 'ATTACK', 'SLASH', 'DASH', 'SKILL', 'FINISHER', 'DAMAGE', 'VICTORY'] as AnimState[]).map((a) => (
+                    <button
+                      key={a}
+                      onClick={() => {
+                        soundFx.tap();
+                        setPreviewAnim(a);
+                      }}
+                      className={`${RPG_UI.filterBtnBase} min-h-[26px] px-2 text-[9.5px] ${
+                        previewAnim === a ? RPG_UI.filterBtnActiveCyan : RPG_UI.filterBtnIdle
+                      }`}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[10.5px] font-mono text-slate-400">
+                  Active clip: <strong className="text-white">{previewAnim}</strong> · Form: <strong className="text-amber-300">{effectivePreviewForm}</strong>
+                </div>
+              </div>
+            )}
 
             {/* Base Stats Lv.1 */}
             <div className="shrink-0 grid grid-cols-4 gap-2 text-center font-mono tabular-nums">

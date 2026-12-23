@@ -51,6 +51,7 @@ import {
   upgradeRelicToLevel,
 } from './data/relics';
 import {
+  CombatSettingsState,
   CommanderProfileState,
   EquipSlot,
   EquipmentItem,
@@ -1401,6 +1402,13 @@ export default function App() {
     });
   };
 
+  const handleUpdateCombatSettings = (nextSettings: CombatSettingsState) => {
+    setSave((prev) => ({
+      ...prev,
+      combatSettings: nextSettings,
+    }));
+  };
+
   const handleCompleteMutekiHenshin = () => {
     setSave((prev) => {
       const existingMuteki = prev.heroes['PR-020M'] || {
@@ -1994,6 +2002,7 @@ export default function App() {
             onGoToModes={() => handleOpenPanel('MODES')}
             onAutoAssignTeam={handleAutoAssignBestTeam}
             onToggleHeroForm={handleToggleHeroForm}
+            onUpdateCombatSettings={handleUpdateCombatSettings}
             onOpenGuide={() => {
               soundFx.tap();
               setShowStarterGuide(true);
@@ -2605,6 +2614,7 @@ export default function App() {
                 <TeamView
                   save={save}
                   tutorialStep={save.tutorialStep}
+                  onUpdateCombatSettings={handleUpdateCombatSettings}
                   onUpdateTeam={(nextTeam) =>
                     setSave((prev) => {
                       const cleanTeam = sanitizeTeamMutualExclusion(nextTeam);
@@ -3063,6 +3073,7 @@ export default function App() {
       {activeModeBattle && (
         <ModeBattleModal
           save={save}
+          onUpdateCombatSettings={handleUpdateCombatSettings}
           config={{
             ...activeModeBattle,
             onFinish: (res) => {

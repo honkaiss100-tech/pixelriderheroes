@@ -2960,52 +2960,29 @@ export function drawCharacterPixelFrame(
         ctx.restore();
       }
 
-      // Spectral Dash / Run afterimage
-      if (mode === 'BATTLE' && (anim === 'RUN' || anim === 'DASH')) {
-        drawAnchoredVfx('vfx_dash_afterimage', anim === 'DASH' ? 0.72 : 0.48, f % 2 === 0 ? -4 : -1, 0);
-        if (anim === 'DASH') {
-          ctx.save();
-          ctx.globalAlpha = 0.26;
-          ctx.drawImage(ghostCanvases.tint, drawX - Math.round(width * 0.14), drawY, drawW, drawH);
-          ctx.restore();
-        }
+      // Spectral Dash / Finisher orange afterimage trail (clean tint silhouette)
+      if (mode === 'BATTLE' && (anim === 'DASH' || anim === 'FINISHER')) {
+        ctx.save();
+        ctx.globalAlpha = anim === 'FINISHER' ? 0.34 : 0.26;
+        ctx.drawImage(
+          ghostCanvases.tint,
+          drawX - Math.round(width * (anim === 'FINISHER' ? 0.16 : 0.12)),
+          drawY + (anim === 'FINISHER' ? -Math.round(height * 0.04) : 0),
+          drawW,
+          drawH
+        );
+        ctx.restore();
       }
 
-      // Back VFX for Finisher Kick
-      if (mode === 'BATTLE' && anim === 'FINISHER') {
-        drawAnchoredVfx('vfx_kick_flame_sheet1', 0.94, f % 2 === 0 ? 1 : -1, 0);
-      }
-
-      // Main crisp nearest-neighbor body sprite
+      // Main crisp nearest-neighbor body sprite (new IMG_3397 sprites include built-in crisp FX)
       ctx.drawImage(ghostCanvases.normal, drawX, drawY, drawW, drawH);
 
       // Hit-flash tint on DAMAGE
-      if (anim === 'DAMAGE') {
-        if (f % 2 === 0) {
-          ctx.save();
-          ctx.globalAlpha = 0.45;
-          ctx.drawImage(ghostCanvases.flash, drawX, drawY, drawW, drawH);
-          ctx.restore();
-        }
-        if (mode === 'BATTLE') {
-          drawAnchoredVfx('vfx_hurt_spikes', 0.92);
-        }
-      }
-
-      // Front combat VFX matched cleanly to Gan Gun Saber Blade/Gun & Ghost Driver prep
-      if (mode === 'BATTLE' && anim === 'ATTACK' && f >= 1) {
-        drawAnchoredVfx('vfx_blade_slash', f === 2 ? 0.98 : 0.72);
-      }
-      if (mode === 'BATTLE' && anim === 'SLASH') {
-        if (f < 2) {
-          drawAnchoredVfx('vfx_blade_slash', f === 1 ? 0.96 : 0.65);
-        } else {
-          drawAnchoredVfx('vfx_gun_muzzle', 0.98);
-          drawAnchoredVfx('vfx_gun_projectile', 0.98, f === 3 ? 10 : 2, 0);
-        }
-      }
-      if (mode === 'BATTLE' && anim === 'SKILL') {
-        drawAnchoredVfx('vfx_prep_rings', f % 2 === 0 ? 0.96 : 0.78, 0, f % 2 === 0 ? -1 : 1);
+      if (anim === 'DAMAGE' && f % 2 === 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.drawImage(ghostCanvases.flash, drawX, drawY, drawW, drawH);
+        ctx.restore();
       }
 
       return;

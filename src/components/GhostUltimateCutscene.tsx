@@ -2,18 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FastForward, Flame, Volume2, VolumeX } from 'lucide-react';
 import {
   GHOST_AUDIO_CONFIG,
-  GHOST_COMBAT_POSE_ASSETS,
-  GHOST_FINISHER_POSE_ASSETS,
-  GHOST_OMEGA_DRIVE_SEQUENCE,
-  GHOST_VFX_ASSETS,
-  GhostPoseAsset,
-  GhostVfxLayerRef,
+  GHOST_HD_POSE_ASSETS,
+  GhostHdPoseAsset,
 } from '../data/ghostSpriteAssets';
-import {
-  FinisherTimelineStep,
-  getTotalTimelineDurationMs,
-  useFinisherTimeline,
-} from '../utils/finisherTimeline';
 import { soundFx } from '../utils/soundFx';
 import { FALLBACK_CUTSCENE_ENEMY, PixelExplosionEffect } from './CutsceneEffects';
 import { PixelSprite } from './PixelSprite';
@@ -21,68 +12,114 @@ import { UltimateCutsceneProps } from './UltimateCutscene';
 
 const GHOST_EMBLEM_URL = '/assets/emblems/17_ghost.png';
 
-// Phase 1 runs FIRST (0.0–0.8s), then fullscreen Phase 2 Cut-In (0.8–1.55s), then Phases 3–6 (1.55–5.0s)
-const PHASE_1_STAGE = GHOST_OMEGA_DRIVE_SEQUENCE[0];
-const ACTION_STAGES = GHOST_OMEGA_DRIVE_SEQUENCE.slice(1);
-const CUTIN_DURATION_MS = 750;
-const ACTOR_SCALE = 3; // crisp integer nearest-neighbor scale matching Ex-Aid 64px height -> ~192px
+type GhostPhaseId =
+  | 'PHASE_01A_FLASH'
+  | 'PHASE_01B_CUTIN'
+  | 'PHASE_02_ACTIVATION'
+  | 'PHASE_03_LEAP'
+  | 'PHASE_04_PREP'
+  | 'PHASE_05A_KICK_DIVE'
+  | 'PHASE_05B_KICK_IMPACT'
+  | 'PHASE_06_IMPACT_FINISH'
+  | 'PHASE_07_LANDING'
+  | 'PHASE_08_COMPLETE';
 
-const PHASE_1_MS = PHASE_1_STAGE.durationMs;
-const ACTION_STEPS: FinisherTimelineStep[] = ACTION_STAGES.map((stage) => ({
-  id: stage.id,
-  durationMs: stage.durationMs,
-  hitStopMs: stage.hitStopMs,
-  shake: stage.shake,
-  cue: stage.cue,
-}));
+interface GhostPhaseTiming {
+  id: GhostPhaseId;
+  phaseNumber: string;
+  label: string;
+  banner: string;
+  durationMs: number;
+  hitStopMs?: number;
+  cue?: 'driver' | 'charge' | 'kick' | 'impact' | 'finish';
+}
+
+const GHOST_TIMELINE_PHASES: GhostPhaseTiming[] = [
+  { id: 'PHASE_01A_FLASH', phaseNumber: '01', label: 'DRIVER ACTIVATE', banner: 'ORE EYECON — OPEN!', durationMs: 420, cue: 'driver' },
+  { id: 'PHASE_01B_CUTIN', phaseNumber: '01', label: 'FINISHER CUT-IN', banner: 'ORE OMEGA DRIVE!', durationMs: 740, cue: 'charge' },
+  { id: 'PHASE_02_ACTIVATION', phaseNumber: '02', label: 'ENERGY ACTIVATION', banner: 'SPIRITUAL CHARGE', durationMs: 560 },
+  { id: 'PHASE_03_LEAP', phaseNumber: '03', label: 'LEAP', banner: 'SPIRIT FLOAT ASCENT', durationMs: 520 },
+  { id: 'PHASE_04_PREP', phaseNumber: '04', label: 'OMEGA DRIVE PREP', banner: 'EYECON EMBLEM LOCK', durationMs: 520 },
+  { id: 'PHASE_05A_KICK_DIVE', phaseNumber: '05', label: 'OMEGA DRIVE', banner: 'ORE OMEGA DRIVE!', durationMs: 300, cue: 'kick' },
+  { id: 'PHASE_05B_KICK_IMPACT', phaseNumber: '05', label: 'SIGNATURE RIDER KICK', banner: 'ORE OMEGA DRIVE!', durationMs: 360, hitStopMs: 130, cue: 'impact' },
+  { id: 'PHASE_06_IMPACT_FINISH', phaseNumber: '06', label: 'IMPACT & FINISH', banner: 'OMEGA BURST!', durationMs: 700, cue: 'finish' },
+  { id: 'PHASE_07_LANDING', phaseNumber: '07', label: 'LANDING', banner: 'TOUCHDOWN', durationMs: 480 },
+  { id: 'PHASE_08_COMPLETE', phaseNumber: '08', label: 'FINISHER COMPLETE', banner: 'OMEGA DRIVE COMPLETE', durationMs: 580 },
+];
+
+const TOTAL_BASE_MS = GHOST_TIMELINE_PHASES.reduce(
+  (sum, p) => sum + p.durationMs + (p.hitStopMs ?? 0),
+  0
+);
 
 export function getGhostUltimateDurationMs(speedMultiplier = 1): number {
   const scale = speedMultiplier >= 2 ? 0.62 : 1;
-  return (
-    Math.round((PHASE_1_MS + CUTIN_DURATION_MS) * scale) +
-    getTotalTimelineDurationMs(ACTION_STEPS, speedMultiplier)
-  );
+  return Math.round(TOTAL_BASE_MS * scale);
 }
 
-// Rising pixel spiritual particles (deep spectral black / orange / amber / golden white)
-const SOUL_PARTICLES = Array.from({ length: 28 }, (_, i) => ({
+// Precomputed deterministic pixel embers (avoids per-frame allocation)
+const SOUL_PARTICLES = Array.from({ length: 24 }, (_, i) => ({
   id: i,
-  leftPct: ((i * 17 + 5) % 92) + 4,
-  delayMs: (i * 115) % 1200,
+  leftPct: ((i * 19 + 7) % 90) + 5,
+  delayMs: (i * 105) % 1100,
   sizePx: i % 4 === 0 ? 8 : i % 2 === 0 ? 6 : 4,
-  color:
-    i % 4 === 0
-      ? '#FEF3C7'
-      : i % 3 === 0
-        ? '#FDBA74'
-        : i % 2 === 0
-          ? '#F97316'
-          : '#EA580C',
+  color: i % 4 === 0 ? '#FFF7ED' : i % 3 === 0 ? '#FDBA74' : i % 2 === 0 ? '#F97316' : '#EA580C',
 }));
 
-// Impact sparks bursting outward from Ghost Eye shockwave
-const IMPACT_SPARKS = Array.from({ length: 14 }, (_, i) => {
-  const angle = (i / 14) * Math.PI * 2;
+const IMPACT_SPARKS = Array.from({ length: 16 }, (_, i) => {
+  const angle = (i / 16) * Math.PI * 2;
+  const dist = 96 + (i % 3) * 34;
   return {
     id: i,
-    tx: Math.round(Math.cos(angle) * (105 + (i % 3) * 32)),
-    ty: Math.round(Math.sin(angle) * (88 + (i % 2) * 28)),
+    tx: Math.round(Math.cos(angle) * dist),
+    ty: Math.round(Math.sin(angle) * dist * 0.78),
     color: i % 3 === 0 ? '#FFF7ED' : i % 2 === 0 ? '#FDBA74' : '#F97316',
-    size: i % 3 === 0 ? 10 : 7,
+    size: i % 4 === 0 ? 10 : 6,
   };
 });
 
+// Precomputed right-leg charging particles for Phase 02
+const LEG_CHARGE_PIXELS = [
+  { dx: 10, dy: -46, size: 6, color: '#FFF7ED', delay: 0 },
+  { dx: 26, dy: -36, size: 8, color: '#FDBA74', delay: 90 },
+  { dx: 34, dy: -16, size: 6, color: '#F97316', delay: 160 },
+  { dx: 14, dy: -10, size: 8, color: '#FB923C', delay: 40 },
+  { dx: 22, dy: -28, size: 6, color: '#FEF3C7', delay: 130 },
+  { dx: 40, dy: -26, size: 4, color: '#FDBA74', delay: 210 },
+];
+
+// Precomputed ground landing debris for Phase 07
+const LANDING_PIXELS = [
+  { dx: -54, dy: -6, size: 8, color: '#FDBA74' },
+  { dx: -34, dy: -14, size: 6, color: '#F97316' },
+  { dx: 36, dy: -10, size: 8, color: '#FB923C' },
+  { dx: 58, dy: -6, size: 6, color: '#FEF3C7' },
+  { dx: -16, dy: -8, size: 6, color: '#FFF7ED' },
+  { dx: 18, dy: -12, size: 6, color: '#EA580C' },
+];
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * Math.max(0, Math.min(1, t));
+}
+
+function easeOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function easeInOutQuad(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+}
+
 /**
- * Full-bleed nearest-neighbor canvas close-up directly from Ghost's extracted PNGs.
- * Eliminates tiny rectangular boxes, blur, and aspect-ratio stretching.
+ * High-detail nearest-neighbor close-up canvas for Phase 01 diagonal cut-in.
+ * Draws directly from Ghost's new IMG_3397 / IMG_3398 HD pixel-art cutouts.
  */
-const GhostFullBleedCloseup: React.FC<{
-  variant: 'HELMET' | 'DRIVER';
-  className?: string;
-}> = ({ variant, className = '' }) => {
+const GhostHdCloseupCanvas: React.FC<{ variant: 'HELMET' | 'DRIVER' }> = ({ variant }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const canvasW = variant === 'HELMET' ? 420 : 540;
-  const canvasH = 290;
+  const canvasW = variant === 'HELMET' ? 460 : 540;
+  const canvasH = 300;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -90,33 +127,33 @@ const GhostFullBleedCloseup: React.FC<{
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const srcFile =
+    const src =
       variant === 'HELMET'
-        ? GHOST_COMBAT_POSE_ASSETS.ghost_idle.file
-        : GHOST_FINISHER_POSE_ASSETS.ghost_finisher_01_driver.file;
-    const pulseFile = GHOST_VFX_ASSETS.vfx_driver_pulse.file;
-
+        ? GHOST_HD_POSE_ASSETS.idle.file
+        : GHOST_HD_POSE_ASSETS.fin_01_eyecon_pull.file;
     const img = new Image();
-    img.src = srcFile;
-    const pulseImg = new Image();
-    if (variant === 'DRIVER') pulseImg.src = pulseFile;
+    img.src = src;
 
-    let frame = 0;
+    let rafId = 0;
     let alive = true;
+    const startMs = performance.now();
 
-    const draw = () => {
+    const draw = (now: number) => {
       if (!alive) return;
+      const elapsed = now - startMs;
+      const frame = Math.floor(elapsed / 95) % 8;
+
       ctx.clearRect(0, 0, canvasW, canvasH);
       ctx.imageSmoothingEnabled = false;
 
-      // Spectral pixel speed streaks behind the close-up
-      const streakCols = ['#EA580C', '#F97316', '#FDBA74', '#FEF3C7'];
+      // Retro pixel speed lines
+      const streakCols = ['#9A3412', '#EA580C', '#F97316', '#FDBA74'];
       for (let i = 0; i < 8; i++) {
-        const sy = 14 + i * 35;
-        const sx = ((frame * 34 + i * 57) % (canvasW + 80)) - 140;
+        const sy = 12 + i * 36;
+        const sx = ((elapsed * 0.65 + i * 87) % (canvasW + 180)) - 180;
         ctx.fillStyle = streakCols[i % streakCols.length];
         ctx.globalAlpha = 0.28;
-        ctx.fillRect(sx, sy, 140 + (i % 3) * 55, 6);
+        ctx.fillRect(Math.round(sx), sy, 130 + (i % 3) * 48, 6);
       }
       ctx.globalAlpha = 1;
 
@@ -124,28 +161,25 @@ const GhostFullBleedCloseup: React.FC<{
         const iw = img.naturalWidth;
         const ih = img.naturalHeight;
 
-        // Exact aspect-preserved nearest-neighbor crop coordinates measured on 41x64 / 45x64 PNGs
+        // Tight crop isolating helmet/eyes on IDLE or Driver/Ore Eyecon on EYECON PULL
         const crop =
           variant === 'HELMET'
-            ? { sx: 2, sy: 0, sw: Math.min(39, iw - 2), sh: Math.min(30, ih) }
-            : { sx: 2, sy: 24, sw: Math.min(41, iw - 2), sh: Math.min(28, ih - 24) };
+            ? { sx: Math.round(iw * 0.14), sy: 0, sw: Math.round(iw * 0.72), sh: Math.round(ih * 0.44) }
+            : { sx: Math.round(iw * 0.04), sy: Math.round(ih * 0.24), sw: Math.round(iw * 0.90), sh: Math.round(ih * 0.50) };
 
-        const scale = Math.min((canvasW * 0.92) / crop.sw, (canvasH * 0.94) / crop.sh);
-        const intScale = Math.max(4, Math.floor(scale));
-        const rw = crop.sw * intScale;
-        const rh = crop.sh * intScale;
+        const fitScale = Math.min((canvasW * 0.96) / crop.sw, (canvasH * 0.96) / crop.sh);
+        const rw = Math.round(crop.sw * fitScale);
+        const rh = Math.round(crop.sh * fitScale);
+        const driftX = variant === 'HELMET' ? Math.round(Math.sin(elapsed * 0.008) * 6) : Math.round(-Math.sin(elapsed * 0.008) * 6);
         const rx =
           variant === 'HELMET'
-            ? Math.round((canvasW - rw) / 2) - 8
-            : Math.round((canvasW - rw) / 2) + 8;
-        const ry =
-          variant === 'HELMET'
-            ? Math.round(canvasH - rh + intScale * 1.2)
-            : Math.round((canvasH - rh) / 2);
+            ? Math.round((canvasW - rw) / 2) - 10 + driftX
+            : Math.round((canvasW - rw) / 2) + 8 + driftX;
+        const ry = Math.round((canvasH - rh) / 2) + (variant === 'HELMET' ? 8 : 6);
 
-        // Translucent spectral afterimage echo offset slightly behind
+        // Spectral orange ghost echo behind close-up
         ctx.save();
-        ctx.globalAlpha = 0.26;
+        ctx.globalAlpha = 0.24;
         ctx.filter = 'sepia(1) saturate(5) hue-rotate(-14deg) brightness(1.3)';
         ctx.drawImage(
           img,
@@ -160,67 +194,68 @@ const GhostFullBleedCloseup: React.FC<{
         );
         ctx.restore();
 
-        // Crisp main pixel-art close-up
+        // Crisp main pixel close-up
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, rx, ry, rw, rh);
 
-        // Animated driver energy pulse + radiating spectral rings for DRIVER close-up
         if (variant === 'DRIVER') {
-          const cx = rx + Math.round(rw * 0.56);
-          const cy = ry + Math.round(rh * 0.60);
+          // Glowing Ore Eyecon flash & rotating pixel ring centered on the Driver
+          const cx = rx + Math.round(rw * 0.34);
+          const cy = ry + Math.round(rh * 0.58);
           const p = 6;
-          const ringR = 54 + (frame % 4) * 10;
+          const ringR = 56 + (frame % 4) * 12;
           for (let deg = 0; deg < 360; deg += 22.5) {
-            const rad = ((deg + frame * 18) * Math.PI) / 180;
+            const rad = ((deg + elapsed * 0.14) * Math.PI) / 180;
             const px = Math.round((cx + Math.cos(rad) * ringR) / p) * p;
             const py = Math.round((cy + Math.sin(rad) * ringR) / p) * p;
             ctx.fillStyle = deg % 45 === 0 ? '#FFF7ED' : '#F97316';
-            ctx.fillRect(px, py, p * 1.5, p * 1.5);
+            ctx.fillRect(px, py, p * 1.4, p * 1.4);
           }
-          if (pulseImg.complete && pulseImg.naturalWidth > 0) {
-            const pw = pulseImg.naturalWidth * Math.max(4, intScale - 1);
-            const ph = pulseImg.naturalHeight * Math.max(4, intScale - 1);
-            ctx.save();
-            ctx.globalAlpha = frame % 2 === 0 ? 0.96 : 0.72;
-            ctx.drawImage(pulseImg, Math.round(cx - pw / 2), Math.round(cy - ph / 2), pw, ph);
-            ctx.restore();
-          }
-        } else {
-          // Animated glowing spectral visor sweep + forehead horn glint
-          const sweepX = Math.round(rx + ((frame % 4) / 4) * rw);
+          // Driver orange flash core
+          const pulse = 0.35 + 0.35 * Math.sin(elapsed * 0.022);
           ctx.save();
-          ctx.globalAlpha = 0.24;
+          ctx.globalAlpha = pulse;
           ctx.fillStyle = '#FEF3C7';
-          ctx.fillRect(sweepX, ry + 12, 18, rh - 18);
+          ctx.fillRect(cx - 14, cy - 14, 28, 28);
+          ctx.globalAlpha = pulse * 0.65;
+          ctx.fillStyle = '#F97316';
+          ctx.fillRect(cx - 26, cy - 8, 52, 16);
+          ctx.fillRect(cx - 8, cy - 26, 16, 52);
+          ctx.restore();
+        } else {
+          // Animated visor glint sweep + rising orange sparks
+          const sweepX = Math.round(rx + (((elapsed * 0.45) % (rw + 60)) - 30));
+          ctx.save();
+          ctx.globalAlpha = 0.22;
+          ctx.fillStyle = '#FEF3C7';
+          ctx.fillRect(sweepX, ry + 10, 18, rh - 16);
           ctx.restore();
 
-          // Subtle orange pixel sparks around Ghost helmet
           const p = 6;
-          const pts = [
-            [rx + 28, ry + 34],
-            [rx + rw - 16, ry + 48],
-            [rx + rw - 38, ry + 18],
-            [rx + 18, ry + rh - 54],
-          ];
-          pts.forEach(([sx, sy], idx) => {
-            const step = (frame + idx) % 3;
+          [
+            [rx + rw * 0.2, ry + rh * 0.22],
+            [rx + rw * 0.82, ry + rh * 0.28],
+            [rx + rw * 0.72, ry + rh * 0.1],
+            [rx + rw * 0.16, ry + rh * 0.68],
+          ].forEach(([sx, sy], idx) => {
+            const step = (frame + idx) % 4;
             ctx.fillStyle = step === 0 ? '#FFF7ED' : step === 1 ? '#FDBA74' : '#F97316';
-            ctx.fillRect(sx, sy - step * 6, p * 1.6, p * 1.6);
+            ctx.fillRect(Math.round(sx), Math.round(sy - step * 8), p * 1.5, p * 1.5);
           });
         }
       }
+
+      rafId = window.requestAnimationFrame(draw);
     };
 
-    img.onload = draw;
-    pulseImg.onload = draw;
-    draw();
-    const timer = window.setInterval(() => {
-      frame = (frame + 1) % 4;
-      draw();
-    }, 105);
+    img.onload = () => {
+      if (alive) draw(performance.now());
+    };
+    rafId = window.requestAnimationFrame(draw);
+
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      window.cancelAnimationFrame(rafId);
     };
   }, [variant, canvasW, canvasH]);
 
@@ -229,92 +264,85 @@ const GhostFullBleedCloseup: React.FC<{
       ref={canvasRef}
       width={canvasW}
       height={canvasH}
-      className={`w-full h-full object-contain pixelated pointer-events-none select-none ${className}`}
+      className="w-full h-full object-contain pointer-events-none select-none"
       style={{ imageRendering: 'pixelated' }}
     />
   );
 };
 
-const GhostLayeredActor: React.FC<{
-  pose: GhostPoseAsset;
-  vfx: GhostVfxLayerRef[];
-  scale: number;
+const GhostHdActor: React.FC<{
+  asset: GhostHdPoseAsset;
+  displayHeight: number;
   flash?: boolean;
-  afterimageCount?: number;
-}> = ({ pose, vfx, scale, flash = false, afterimageCount = 0 }) => {
-  const behindVfx = vfx.filter((v) => v.z === 'behind');
-  const frontVfx = vfx.filter((v) => v.z === 'front');
-
-  const renderVfx = (layer: GhostVfxLayerRef, idx: number) => {
-    const asset = GHOST_VFX_ASSETS[layer.key];
-    if (!asset) return null;
-    const leftPx = (asset.anchorDx + (layer.dx ?? 0)) * scale;
-    const topPx = (asset.anchorDy + (layer.dy ?? 0)) * scale;
-    return (
-      <img
-        key={`${layer.key}-${idx}`}
-        src={asset.file}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        className="absolute pointer-events-none max-w-none"
-        style={{
-          left: leftPx,
-          top: topPx,
-          width: asset.width * scale,
-          height: asset.height * scale,
-          opacity: layer.opacity ?? 1,
-          imageRendering: 'pixelated',
-        }}
-      />
-    );
-  };
+  afterimages?: number;
+  afterDx?: number;
+  afterDy?: number;
+  scaleX?: number;
+  scaleY?: number;
+  rotateDeg?: number;
+}> = ({
+  asset,
+  displayHeight,
+  flash = false,
+  afterimages = 0,
+  afterDx = -24,
+  afterDy = -8,
+  scaleX = 1,
+  scaleY = 1,
+  rotateDeg = 0,
+}) => {
+  const aspect = asset.width / Math.max(1, asset.height);
+  const w = Math.round(displayHeight * aspect);
+  const h = Math.round(displayHeight);
+  const left = -Math.round(w * asset.pivotX);
+  const top = -Math.round(h * asset.pivotY);
 
   return (
-    <div className="relative w-0 h-0">
-      <div className="absolute left-0 top-0 z-10">{behindVfx.map(renderVfx)}</div>
-
-      {Array.from({ length: afterimageCount }, (_, i) => {
+    <div
+      className="relative w-0 h-0 pointer-events-none"
+      style={{
+        transform: `rotate(${rotateDeg}deg) scale(${scaleX}, ${scaleY})`,
+        transformOrigin: '0 0',
+      }}
+    >
+      {Array.from({ length: afterimages }, (_, i) => {
         const step = i + 1;
         return (
           <img
-            key={`ghost-echo-${step}`}
-            src={pose.file}
+            key={step}
+            src={asset.file}
             alt=""
             aria-hidden="true"
             draggable={false}
-            className="absolute max-w-none z-10 pointer-events-none"
+            className="absolute max-w-none pointer-events-none"
             style={{
-              left: (-pose.pivotX - step * 14) * scale,
-              top: (-pose.pivotY + step * 3) * scale,
-              width: pose.width * scale,
-              height: pose.height * scale,
+              left: left + step * afterDx,
+              top: top + step * afterDy,
+              width: w,
+              height: h,
               imageRendering: 'pixelated',
-              opacity: Math.max(0.14, 0.36 - step * 0.1),
-              filter: 'sepia(1) saturate(5) hue-rotate(-14deg) brightness(1.25)',
+              opacity: Math.max(0.16, 0.38 - step * 0.1),
+              filter: 'sepia(1) saturate(5) hue-rotate(-14deg) brightness(1.3)',
             }}
           />
         );
       })}
-
       <img
-        src={pose.file}
-        alt={pose.label}
+        src={asset.file}
+        alt="Kamen Rider Ghost Ore Damashii"
         draggable={false}
-        className="absolute max-w-none z-20 pointer-events-none"
+        className="absolute max-w-none pointer-events-none z-10"
         style={{
-          left: -pose.pivotX * scale,
-          top: -pose.pivotY * scale,
-          width: pose.width * scale,
-          height: pose.height * scale,
+          left,
+          top,
+          width: w,
+          height: h,
           imageRendering: 'pixelated',
           filter: flash
-            ? 'brightness(1.42) drop-shadow(0 0 18px rgba(254,243,199,0.95)) drop-shadow(0 0 28px rgba(249,115,22,0.9))'
-            : 'drop-shadow(0 0 14px rgba(249,115,22,0.48))',
+            ? 'brightness(1.36) drop-shadow(0 0 18px rgba(254,243,199,0.95)) drop-shadow(0 0 30px rgba(249,115,22,0.9))'
+            : 'drop-shadow(0 0 12px rgba(249,115,22,0.45))',
         }}
       />
-
-      <div className="absolute left-0 top-0 z-30">{frontVfx.map(renderVfx)}</div>
     </div>
   );
 };
@@ -326,17 +354,38 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
   allowAudio = true,
   onComplete,
 }) => {
-  const [phase, setPhase] = useState<'EYE_OPEN' | 'CUTIN' | 'ACTION'>('EYE_OPEN');
+  const [phaseIdx, setPhaseIdx] = useState(0);
+  const [phaseProgress, setPhaseProgress] = useState(0);
+  const [inHitStop, setInHitStop] = useState(false);
+  const [viewportFitScale, setViewportFitScale] = useState(() =>
+    typeof window !== 'undefined' ? Math.max(0.68, Math.min(1, window.innerHeight / 540)) : 1
+  );
   const [audioMuted, setAudioMuted] = useState(
     () => !allowAudio || soundFx.getEffectiveVolume('ultimate') <= 0.001
   );
-  const finishedRef = useRef(false);
-  const timersRef = useRef<number[]>([]);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const scale = speedMultiplier >= 2 ? 0.62 : 1;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      setViewportFitScale(Math.max(0.68, Math.min(1, window.innerHeight / 540)));
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const finishedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
   const mutedRef = useRef(audioMuted);
   mutedRef.current = audioMuted;
+  const showExplosionRef = useRef(showExplosionInCutscene);
+  showExplosionRef.current = showExplosionInCutscene;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const playedCuesRef = useRef<Set<string>>(new Set());
+
+  const speedScale = speedMultiplier >= 2 ? 0.62 : 1;
 
   const stopAnyAudio = () => {
     if (audioRef.current) {
@@ -346,27 +395,34 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
     }
   };
 
-  const clearIntroTimers = () => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-  };
-
   const finishOnce = () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    clearIntroTimers();
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     stopAnyAudio();
-    onComplete();
+    onCompleteRef.current();
   };
 
-  const playCue = (cue: 'ultimate' | 'sparkle' | 'hit') => {
-    if (mutedRef.current || !allowAudio || soundFx.getEffectiveVolume('ultimate') <= 0.001) return;
+  const playPhaseCue = (cue: NonNullable<GhostPhaseTiming['cue']>) => {
+    if (playedCuesRef.current.has(cue)) return;
+    playedCuesRef.current.add(cue);
+    if (mutedRef.current || !allowAudio || soundFx.getEffectiveVolume('ultimate') <= 0.001) {
+      return;
+    }
     const configuredUrl =
-      cue === 'hit'
-        ? GHOST_AUDIO_CONFIG.impactUrl
-        : cue === 'ultimate'
+      cue === 'driver'
+        ? GHOST_AUDIO_CONFIG.driverActivateUrl
+        : cue === 'charge'
           ? GHOST_AUDIO_CONFIG.omegaDriveChargeUrl
-          : GHOST_AUDIO_CONFIG.driverActivateUrl;
+          : cue === 'kick'
+            ? GHOST_AUDIO_CONFIG.omegaDriveKickUrl
+            : cue === 'impact'
+              ? GHOST_AUDIO_CONFIG.impactUrl
+              : GHOST_AUDIO_CONFIG.dissipationUrl;
+
     if (configuredUrl) {
       try {
         stopAnyAudio();
@@ -374,73 +430,261 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
         a.volume = 0.72;
         audioRef.current = a;
         void a.play().catch(() => {
-          if (cue === 'ultimate') soundFx.ultimate();
-          else soundFx.cutsceneCue(cue);
+          soundFx.cutsceneCue(cue === 'impact' ? 'hit' : 'sparkle');
         });
         return;
       } catch {
-        // Fallback to synth cue below
+        // Fallback cleanly to synth hook
       }
     }
-    if (cue === 'ultimate') soundFx.ultimate();
-    else soundFx.cutsceneCue(cue);
+
+    if (cue === 'charge') soundFx.ultimate();
+    else if (cue === 'impact') {
+      soundFx.cutsceneCue('hit');
+      if (showExplosionRef.current) soundFx.explosion();
+    } else if (cue === 'finish') {
+      soundFx.explosion();
+    } else {
+      soundFx.cutsceneCue('sparkle');
+    }
   };
 
+  // Preload HD cutouts so phase switches are instant with zero pop-in
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const keys: Array<GhostHdPoseAsset['key']> = [
+      'idle',
+      'fin_01_eyecon_pull',
+      'fin_02_prep',
+      'fin_03_spirit_float',
+      'fin_04_emblem_forming',
+      'fin_05_kick_descending',
+      'fin_06_impact',
+      'fin_07_landing',
+      'fin_08_victory',
+      'fin_explosion',
+    ];
+    keys.forEach((k) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = GHOST_HD_POSE_ASSETS[k].file;
+    });
+  }, []);
+
+  // Single delta-time requestAnimationFrame timeline (never drifts, never sticks, fires onComplete once)
   useEffect(() => {
     finishedRef.current = false;
-    setPhase('EYE_OPEN');
-    playCue('sparkle');
+    playedCuesRef.current.clear();
 
-    const tCutin = window.setTimeout(() => {
-      setPhase('CUTIN');
-      playCue('ultimate');
-    }, Math.round(PHASE_1_MS * scale));
+    const scaledPhases = GHOST_TIMELINE_PHASES.map((p) => ({
+      ...p,
+      dur: Math.round(p.durationMs * speedScale),
+      stop: Math.round((p.hitStopMs ?? 0) * speedScale),
+    }));
 
-    const tAction = window.setTimeout(() => {
-      setPhase('ACTION');
-    }, Math.round((PHASE_1_MS + CUTIN_DURATION_MS) * scale));
+    let idx = 0;
+    let phaseElapsed = 0;
+    let lastTs = performance.now();
 
-    timersRef.current = [tCutin, tAction];
+    if (scaledPhases[0].cue) {
+      playPhaseCue(scaledPhases[0].cue);
+    }
+
+    const tick = (now: number) => {
+      if (finishedRef.current) return;
+      const dt = Math.min(80, Math.max(0, now - lastTs));
+      lastTs = now;
+      phaseElapsed += dt;
+
+      let cur = scaledPhases[idx];
+      while (cur && phaseElapsed >= cur.dur + cur.stop) {
+        phaseElapsed -= cur.dur + cur.stop;
+        idx += 1;
+        if (idx >= scaledPhases.length) {
+          finishOnce();
+          return;
+        }
+        cur = scaledPhases[idx];
+        if (cur.cue) playPhaseCue(cur.cue);
+      }
+
+      const active = scaledPhases[idx];
+      const hittingStop = active.stop > 0 && phaseElapsed >= active.dur;
+      setPhaseIdx(idx);
+      setInHitStop(hittingStop);
+      setPhaseProgress(Math.max(0, Math.min(1, phaseElapsed / Math.max(1, active.dur))));
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+
     return () => {
-      clearIntroTimers();
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       stopAnyAudio();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scale]);
+  }, [speedScale]);
 
-  const timeline = useFinisherTimeline(ACTION_STEPS, {
-    active: phase === 'ACTION',
-    speedMultiplier,
-    onCue: (cue) => {
-      playCue(cue);
-      if (cue === 'hit' && showExplosionInCutscene && !mutedRef.current && allowAudio) {
-        soundFx.explosion();
-      }
-    },
-    onComplete: finishOnce,
-  });
+  const primaryEnemy = useMemo(
+    () => (targetEnemies && targetEnemies.length > 0 ? targetEnemies[0] : FALLBACK_CUTSCENE_ENEMY),
+    [targetEnemies]
+  );
 
-  const activeStage =
-    phase === 'EYE_OPEN'
-      ? PHASE_1_STAGE
-      : ACTION_STAGES[timeline.frameIndex] ?? ACTION_STAGES[0];
-  const activePose = GHOST_FINISHER_POSE_ASSETS[activeStage.pose];
+  const phase = GHOST_TIMELINE_PHASES[phaseIdx] ?? GHOST_TIMELINE_PHASES[0];
+  const t = phaseProgress;
+  const e = easeOutCubic(t);
+  const e2 = easeInOutQuad(t);
 
-  const primaryEnemy = useMemo(() => {
-    return targetEnemies && targetEnemies.length > 0 ? targetEnemies[0] : FALLBACK_CUTSCENE_ENEMY;
-  }, [targetEnemies]);
+  // Derive continuous presentation-layer camera & actor choreography (does not touch combat coordinates)
+  let camZoom = 1;
+  let camPanX = 0;
+  let camPanY = 0;
+  let actorX = -110;
+  let actorY = 0;
+  let actorAsset: GhostHdPoseAsset = GHOST_HD_POSE_ASSETS.fin_01_eyecon_pull;
+  let actorHeight = 205;
+  let actorRotate = 0;
+  let actorScaleX = 1;
+  let actorScaleY = 1;
+  let actorFlash = false;
+  let actorAfterimages = 0;
+  let enemyX = 136;
+  let enemyAnim: 'IDLE' | 'DAMAGE' = 'IDLE';
+  let shaking = false;
+  let showEyeRing = false;
+  let showKickTrail = false;
+  let showFlash = false;
+  let showRightLegCharge = false;
+  let showImpactBurst = false;
+  let showLandingDust = false;
 
-  const isImpactPhase = phase === 'ACTION' && activeStage.id === 'PHASE_05_IMPACT';
-  const isDivePhase = phase === 'ACTION' && activeStage.id === 'PHASE_04B_KICK_DIVE';
-  const isAscensionPhase =
-    phase === 'ACTION' &&
-    (activeStage.id === 'PHASE_03B_ASCENSION' || activeStage.id === 'PHASE_04A_KICK_PREP');
-  const isEndingPhase = phase === 'ACTION' && activeStage.id === 'PHASE_06B_ENDING';
-
-  const handleSkip = () => {
-    if (phase === 'ACTION') timeline.cancel();
-    finishOnce();
-  };
+  switch (phase.id) {
+    case 'PHASE_01A_FLASH':
+      camZoom = lerp(1.0, 1.12, e);
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_01_eyecon_pull;
+      actorX = -12;
+      actorY = 4;
+      actorHeight = 228;
+      actorFlash = t > 0.55;
+      showEyeRing = true;
+      break;
+    case 'PHASE_01B_CUTIN':
+      // Rendered by fullscreen diagonal split view below
+      break;
+    case 'PHASE_02_ACTIVATION':
+      camZoom = lerp(1.04, 1.14, e2);
+      camPanX = lerp(18, 36, e2);
+      camPanY = lerp(8, 18, e2);
+      actorAsset = t < 0.36 ? GHOST_HD_POSE_ASSETS.idle : GHOST_HD_POSE_ASSETS.fin_02_prep;
+      actorHeight = t < 0.36 ? 210 : 186;
+      actorX = -132;
+      actorY = 0;
+      showRightLegCharge = true;
+      showEyeRing = true;
+      break;
+    case 'PHASE_03_LEAP':
+      // Low-angle camera tracking upward leap
+      camZoom = lerp(1.12, 1.16, e);
+      camPanX = lerp(34, 8, e);
+      camPanY = lerp(22, 34, e);
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_03_spirit_float;
+      actorHeight = 216;
+      actorX = lerp(-124, -84, e);
+      actorY = lerp(-16, -98, e);
+      actorAfterimages = 2;
+      showEyeRing = true;
+      break;
+    case 'PHASE_04_PREP':
+      // Dynamic three-quarter air shot with winged Eyecon forming
+      camZoom = lerp(1.16, 1.22, e2);
+      camPanX = lerp(8, -12, e2);
+      camPanY = lerp(32, 20, e2);
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_04_emblem_forming;
+      actorHeight = 226;
+      actorX = lerp(-84, -56, e);
+      actorY = lerp(-98, -108, e) + Math.sin(t * Math.PI) * -10;
+      actorRotate = lerp(-6, 6, e2);
+      actorAfterimages = 1;
+      showEyeRing = true;
+      break;
+    case 'PHASE_05A_KICK_DIVE':
+      // Side-tracking camera diving straight at enemy
+      camZoom = lerp(1.18, 1.24, e);
+      camPanX = lerp(-12, -56, e);
+      camPanY = lerp(18, 4, e);
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_05_kick_descending;
+      actorHeight = 208;
+      actorX = lerp(-56, 62, e2);
+      actorY = lerp(-112, -66, e2);
+      actorAfterimages = 2;
+      showKickTrail = true;
+      shaking = t > 0.65;
+      break;
+    case 'PHASE_05B_KICK_IMPACT':
+      // Impact close-up + brief freeze-frame emphasizing right boot contact with enemy chest
+      camZoom = inHitStop ? 1.32 : lerp(1.26, 1.30, e);
+      camPanX = -76;
+      camPanY = 2;
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_06_impact;
+      actorHeight = 214;
+      actorX = lerp(70, 86, e);
+      actorY = lerp(-66, -56, e);
+      actorFlash = inHitStop || t < 0.25;
+      actorAfterimages = 1;
+      enemyX = lerp(136, 162, e);
+      enemyAnim = 'DAMAGE';
+      shaking = true;
+      showKickTrail = true;
+      showImpactBurst = true;
+      showFlash = inHitStop || t < 0.22;
+      break;
+    case 'PHASE_06_IMPACT_FINISH':
+      // Wide pullback showing enemy knocked back & Ghost's iconic back-turned explosion pose
+      camZoom = lerp(1.22, 1.03, e);
+      camPanX = lerp(-52, 0, e);
+      camPanY = lerp(2, 0, e);
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_explosion;
+      actorHeight = 228;
+      actorX = lerp(-10, -28, e);
+      actorY = 0;
+      actorFlash = t < 0.16;
+      enemyX = lerp(164, 206, e);
+      enemyAnim = 'DAMAGE';
+      shaking = t < 0.42;
+      showImpactBurst = t < 0.65;
+      showFlash = t < 0.14;
+      break;
+    case 'PHASE_07_LANDING':
+      // Natural descent into three-point landing/slide with fading embers
+      camZoom = lerp(1.03, 1.02, e);
+      camPanX = lerp(-8, 4, e);
+      camPanY = lerp(-2, 4, e);
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_07_landing;
+      actorHeight = 164;
+      actorX = lerp(-64, -92, e);
+      actorY = t < 0.2 ? lerp(-34, 0, t / 0.2) : 0;
+      actorScaleY = t > 0.15 && t < 0.42 ? 0.94 : 1;
+      actorScaleX = t > 0.15 && t < 0.42 ? 1.06 : 1;
+      enemyX = 192;
+      enemyAnim = 'DAMAGE';
+      showLandingDust = t > 0.12 && t < 0.9;
+      break;
+    case 'PHASE_08_COMPLETE':
+      // Clean wide view, victory pose, OMEGA DRIVE COMPLETE
+      camZoom = 1.0;
+      camPanX = 0;
+      camPanY = 0;
+      actorAsset = GHOST_HD_POSE_ASSETS.fin_08_victory;
+      actorHeight = 216;
+      actorX = -96;
+      actorY = 0;
+      enemyX = 186;
+      enemyAnim = 'DAMAGE';
+      break;
+  }
 
   const toggleMute = () => {
     soundFx.unlockAudio();
@@ -449,49 +693,43 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
     if (next) stopAnyAudio();
   };
 
+  const isCutIn = phase.id === 'PHASE_01B_CUTIN';
+  const isComplete = phase.id === 'PHASE_08_COMPLETE';
+  const isDimmed = phase.id !== 'PHASE_07_LANDING' && phase.id !== 'PHASE_08_COMPLETE';
+
   return (
     <div
       role="dialog"
-      aria-label="Kamen Rider Ghost Omega Drive Finisher"
+      aria-label="Kamen Rider Ghost Ore Omega Drive Finisher"
       className={`fixed inset-0 z-[100] overflow-hidden select-none flex flex-col justify-between bg-[#050406] ${
-        (phase === 'ACTION' && timeline.isShaking) || isImpactPhase ? 'animate-arena-shake' : ''
+        shaking ? 'animate-arena-shake' : ''
       }`}
     >
-      {/* SPECTRAL SOUL DIMENSION BACKDROP */}
+      {/* Spectral Battlefield Backdrop */}
       <div
         className="absolute inset-0 pointer-events-none transition-opacity duration-300"
         style={{
-          background:
-            phase === 'EYE_OPEN'
-              ? 'radial-gradient(circle at 50% 48%, rgba(234,88,12,0.28) 0%, rgba(24,10,4,0.92) 48%, #040305 100%)'
-              : activeStage.showDimBackdrop
-                ? 'radial-gradient(circle at 52% 44%, rgba(249,115,22,0.24) 0%, rgba(22,10,5,0.94) 55%, #040305 100%)'
-                : 'radial-gradient(circle at 46% 52%, rgba(234,88,12,0.14) 0%, rgba(12,9,8,0.88) 65%, #050406 100%)',
+          background: isDimmed
+            ? 'radial-gradient(circle at 52% 46%, rgba(249,115,22,0.28) 0%, rgba(24,10,4,0.94) 56%, #040305 100%)'
+            : 'radial-gradient(circle at 46% 52%, rgba(234,88,12,0.16) 0%, rgba(14,10,9,0.86) 64%, #060507 100%)',
         }}
       />
 
-      {/* Atmospheric supernatural smoke bands */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-35"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 60% 24% at 22% 72%, rgba(234,88,12,0.45), transparent 72%), radial-gradient(ellipse 52% 22% at 78% 64%, rgba(245,158,11,0.32), transparent 74%)',
-        }}
-      />
+      {/* Parallax Spectral Grid Horizon */}
+      {!isCutIn && (
+        <div
+          className="absolute inset-x-0 bottom-0 h-[32%] pointer-events-none opacity-55"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(249,115,22,0.26) 1px, transparent 1px), linear-gradient(to bottom, rgba(251,146,60,0.34) 1px, transparent 1px)',
+            backgroundSize: '44px 26px',
+            transform: `perspective(360px) rotateX(62deg) translate3d(${Math.round(camPanX * 0.4)}px, ${Math.round(camPanY * 0.6)}px, 0)`,
+            transformOrigin: 'bottom center',
+          }}
+        />
+      )}
 
-      {/* 3D Perspective Spectral Soul Horizon Floor */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-[30%] pointer-events-none opacity-55"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(249,115,22,0.24) 1px, transparent 1px), linear-gradient(to bottom, rgba(251,146,60,0.30) 1px, transparent 1px)',
-          backgroundSize: '44px 26px',
-          transform: 'perspective(380px) rotateX(62deg)',
-          transformOrigin: 'bottom center',
-        }}
-      />
-
-      {/* Rising Pixel Soul Flame Particles */}
+      {/* Rising Pixel Embers */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {SOUL_PARTICLES.map((p) => (
           <span
@@ -502,15 +740,15 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
               width: `${p.sizePx}px`,
               height: `${p.sizePx}px`,
               backgroundColor: p.color,
-              opacity: isEndingPhase ? 0.35 : 0.85,
+              opacity: isComplete ? 0.28 : 0.8,
               animationDelay: `${p.delayMs}ms`,
-              boxShadow: `0 0 10px ${p.color}`,
+              boxShadow: `0 0 8px ${p.color}`,
             }}
           />
         ))}
       </div>
 
-      {/* Top Audio Mute & Skip Controls */}
+      {/* Audio Mute & Skip Controls */}
       <div className="absolute top-2.5 right-3 z-50 flex items-center gap-2">
         {allowAudio && (
           <button
@@ -524,7 +762,7 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
         )}
         <button
           type="button"
-          onClick={handleSkip}
+          onClick={finishOnce}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0C0806]/90 hover:bg-orange-600/80 border border-amber-300/80 text-amber-100 text-xs font-mono font-bold cursor-pointer transition-colors"
         >
           <span>SKIP</span>
@@ -532,203 +770,82 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
         </button>
       </div>
 
-      {/* ===================================================================== */}
-      {/* PHASE 1 — EYE OPEN (0.0–0.8s)                                         */}
-      {/* ===================================================================== */}
-      {phase === 'EYE_OPEN' && (
-        <>
-          <div className="relative z-20 mx-3 sm:mx-8 mt-2.5 sm:mt-4 border border-orange-500/80 bg-[#120804]/92 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
-            <span className="text-orange-300">KAIGAN · ORE DAMASHII</span>
-            <span className="text-amber-100 hidden sm:inline">GHOST DRIVER</span>
-            <span className="text-amber-300 pr-24">OMEGA DRIVE READY</span>
-          </div>
-
-          <div className="relative z-20 flex-1 min-h-0 flex items-center justify-center">
-            <div className="relative flex items-center justify-center w-64 h-64 sm:w-80 sm:h-80 landscape-cutscene-ring-wrap">
-              {/* Outer Spectral Ring */}
-              <div
-                className="absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full border-2 animate-ult-ring pointer-events-none"
-                style={{
-                  borderColor: '#F97316',
-                  boxShadow: '0 0 34px rgba(249,115,22,0.72), inset 0 0 24px rgba(234,88,12,0.4)',
-                }}
-              />
-              {/* Inner Counter-Spinning Amber Ring */}
-              <div
-                className="absolute w-48 h-48 sm:w-64 sm:h-64 rounded-full border-2 animate-ult-ring pointer-events-none"
-                style={{
-                  borderColor: '#FDBA74',
-                  animationDirection: 'reverse',
-                  animationDuration: '0.95s',
-                  boxShadow: '0 0 26px rgba(253,186,116,0.65)',
-                }}
-              />
-              {/* Emerging Dashed Eyecon Crest Ring */}
-              <div
-                className="absolute w-36 h-36 sm:w-48 sm:h-48 rounded-full border-2 border-dashed border-amber-200 animate-ult-ring pointer-events-none"
-                style={{ animationDuration: '1.3s' }}
-              />
-              {/* Ghost Eye Emblem Opening Behind Ghost */}
-              <img
-                src={GHOST_EMBLEM_URL}
-                alt=""
-                aria-hidden="true"
-                className="absolute w-44 h-44 sm:w-56 sm:h-56 object-contain opacity-50 pixelated animate-pulse pointer-events-none"
-                style={{
-                  imageRendering: 'pixelated',
-                  filter: 'drop-shadow(0 0 28px rgba(249,115,22,0.9))',
-                }}
-              />
-              {/* Warm Supernatural Glow Core */}
-              <div
-                className="absolute w-40 h-40 rounded-full blur-2xl opacity-55 pointer-events-none"
-                style={{ backgroundColor: '#EA580C' }}
-              />
-
-              {/* Centered Ghost Driver Activation Sprite */}
-              <div className="relative z-10 flex items-center justify-center translate-y-[84px]">
-                <GhostLayeredActor
-                  pose={GHOST_FINISHER_POSE_ASSETS.ghost_finisher_01_driver}
-                  vfx={PHASE_1_STAGE.vfx}
-                  scale={ACTOR_SCALE}
-                />
-              </div>
-            </div>
-
-            {/* Bold Arcade Pixel Callout */}
-            <div className="absolute bottom-2 sm:bottom-5 left-4 sm:left-10 z-30">
-              <div
-                className="text-base sm:text-3xl font-bold tracking-wide text-orange-300 drop-shadow-[0_3px_0_#000]"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                SOUL 01 // GHOST
-              </div>
-              <div
-                className="text-[11px] sm:text-base font-bold text-amber-200 tracking-wider flex items-center gap-1.5 drop-shadow-[0_2px_0_#000]"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                <Flame className="w-4 h-4 text-orange-400" />
-                <span>EYE OPEN! - KAIGAN READY</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-20 mx-3 sm:mx-8 mb-2.5 sm:mb-4 border border-orange-500/80 bg-[#120804]/92 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
-            <span className="text-orange-300">KAMEN RIDER GHOST</span>
-            <span className="text-amber-100 hidden sm:inline">SOUL DIMENSION : ACTIVE</span>
-            <span className="text-amber-300">SPECTRAL POWER</span>
-          </div>
-        </>
-      )}
-
-      {/* ===================================================================== */}
-      {/* PHASE 2 — FULLSCREEN OMEGA DRIVE CUT-IN (0.8–1.55s)                   */}
-      {/* Matches Ex-Aid's full-bleed diagonal split scale — NO small boxes!    */}
-      {/* ===================================================================== */}
-      {phase === 'CUTIN' && (
+      {/* ================================================================= */}
+      {/* PHASE 01B — DIAGONAL PIXEL RIDER HEROES CUT-IN                    */}
+      {/* ================================================================= */}
+      {isCutIn ? (
         <div className="relative z-20 flex-1 min-h-0 flex flex-col justify-between bg-[#050304]">
-          {/* Top Cinema Letterbox Bar */}
-          <div className="h-11 sm:h-16 bg-black border-b border-orange-500/60 flex items-center justify-center gap-3 landscape-cutscene-bar">
+          <div className="h-10 sm:h-14 bg-black border-b border-orange-500/60 flex items-center justify-center gap-2.5">
             <img
               src={GHOST_EMBLEM_URL}
               alt=""
               aria-hidden="true"
-              className="w-7 h-7 sm:w-9 sm:h-9 object-contain pixelated"
+              className="w-6 h-6 sm:w-8 sm:h-8 object-contain"
               style={{ imageRendering: 'pixelated' }}
             />
             <span
-              className="text-sm sm:text-2xl font-bold tracking-[0.2em] text-amber-200 drop-shadow-[0_0_14px_rgba(249,115,22,0.9)]"
+              className="text-xs sm:text-xl font-bold tracking-[0.2em] text-amber-200"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               KAIGAN · ORE DAMASHII!
             </span>
           </div>
 
-          {/* Full-Bleed Diagonal Tokusatsu Split Stage */}
           <div className="relative flex-1 min-h-0 overflow-hidden bg-[#060304]">
-            {/* UPPER-LEFT PANEL: Huge Full-Bleed Ghost Helmet Close-Up */}
+            {/* Upper-Left: Ghost Helmet Close-Up */}
             <div
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2B0E03] via-[#170904] to-[#080608]"
+              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2E0F03] via-[#170904] to-[#080608]"
               style={{ clipPath: 'polygon(0 0, 100% 0, 100% 24%, 0 74%)' }}
             >
-              <img
-                src={GHOST_EMBLEM_URL}
-                alt=""
-                aria-hidden="true"
-                className="absolute left-[46%] top-[4%] w-[240px] sm:w-[320px] opacity-15 pointer-events-none pixelated"
-                style={{ imageRendering: 'pixelated' }}
-              />
               <div
-                className="absolute inset-0 pointer-events-none opacity-75"
+                className="absolute inset-0 pointer-events-none opacity-70"
                 style={{
                   background:
-                    'radial-gradient(circle at 26% 34%, rgba(249,115,22,0.68) 0%, rgba(194,65,12,0.22) 44%, transparent 72%)',
+                    'radial-gradient(circle at 26% 32%, rgba(249,115,22,0.68) 0%, rgba(194,65,12,0.22) 45%, transparent 72%)',
                 }}
               />
-              <div className="absolute left-[1%] sm:left-[5%] top-[1%] w-[62vw] sm:w-[460px] max-w-[520px] h-[68%] sm:h-[74%] animate-ult-portrait landscape-cutscene-face-panel">
-                <GhostFullBleedCloseup variant="HELMET" />
+              <div className="absolute left-[2%] sm:left-[5%] top-[1%] w-[58vw] max-w-[500px] h-[70%]">
+                <GhostHdCloseupCanvas variant="HELMET" />
               </div>
             </div>
 
-            {/* LOWER-RIGHT PANEL: Huge Full-Bleed Ghost Driver Close-Up */}
+            {/* Lower-Right: Ghost Driver & Ore Eyecon Close-Up */}
             <div
               className="absolute inset-0 overflow-hidden bg-gradient-to-tl from-[#431407] via-[#1C0B05] to-[#080509]"
               style={{ clipPath: 'polygon(0 74%, 100% 24%, 100% 100%, 0 100%)' }}
             >
               <div
-                className="absolute inset-0 pointer-events-none opacity-80"
+                className="absolute inset-0 pointer-events-none opacity-75"
                 style={{
                   background:
-                    'radial-gradient(circle at 74% 68%, rgba(251,146,60,0.62) 0%, rgba(234,88,12,0.28) 42%, transparent 72%)',
+                    'radial-gradient(circle at 72% 66%, rgba(251,146,60,0.66) 0%, rgba(234,88,12,0.26) 44%, transparent 72%)',
                 }}
               />
-              <div className="absolute right-[1%] sm:right-[4%] bottom-[1%] w-[72vw] sm:w-[560px] max-w-[600px] h-[66%] sm:h-[72%] landscape-cutscene-beltfoot-panel">
-                <GhostFullBleedCloseup variant="DRIVER" />
+              <div className="absolute right-[2%] sm:right-[4%] bottom-[1%] w-[64vw] max-w-[560px] h-[68%]">
+                <GhostHdCloseupCanvas variant="DRIVER" />
               </div>
             </div>
 
-            {/* Diagonal Spectral Energy Seam */}
-            <div
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[144%] z-30 pointer-events-none -rotate-[15deg]"
-            >
+            {/* Diagonal Banner Slam */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[144%] z-30 pointer-events-none -rotate-[14deg]">
               <div className="animate-ult-banner-slam w-full">
                 <div
-                  className="relative py-2 sm:py-3.5 border-y-4 border-[#FEF3C7] shadow-[0_0_46px_rgba(249,115,22,0.95)] overflow-hidden landscape-cutscene-banner-box"
+                  className="relative py-2 sm:py-3.5 border-y-4 border-[#FEF3C7] shadow-[0_0_44px_rgba(249,115,22,0.95)] overflow-hidden"
                   style={{
                     background:
-                      'linear-gradient(90deg, #090607 0%, #9A3412 22%, #EA580C 48%, #F59E0B 76%, #FEF3C7 100%)',
+                      'linear-gradient(90deg, #090607 0%, #9A3412 22%, #EA580C 48%, #F59E0B 78%, #FEF3C7 100%)',
                   }}
                 >
-                  {/* Pixel ember dot texture across ribbon */}
-                  <div
-                    className="absolute inset-0 opacity-35 pointer-events-none"
-                    style={{
-                      backgroundImage:
-                        'radial-gradient(#FFF7ED 2.5px, transparent 2.5px), radial-gradient(#FDBA74 2px, transparent 2px)',
-                      backgroundSize: '26px 26px',
-                      backgroundPosition: '0 0, 13px 13px',
-                    }}
-                  />
-                  <div className="relative flex flex-col items-center justify-center leading-none">
+                  <div className="relative flex items-center justify-center">
                     <span
-                      className="text-xl sm:text-3xl md:text-4xl font-black italic tracking-wider text-white landscape-cutscene-slash-top -mb-1 sm:-mb-1.5"
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        WebkitTextStroke: '1.5px #090607',
-                        textShadow: '3px 3px 0 #090607, 0 0 18px rgba(254,243,199,0.9)',
-                      }}
-                    >
-                      EYE OPEN!
-                    </span>
-                    <span
-                      className="text-2xl sm:text-4xl md:text-6xl font-black italic tracking-wide text-[#FFF7ED] landscape-cutscene-slash-main"
+                      className="text-2xl sm:text-4xl md:text-6xl font-black italic tracking-wide text-[#FFF7ED]"
                       style={{
                         fontFamily: 'var(--font-display)',
                         WebkitTextStroke: '2.5px #090607',
-                        textShadow: '5px 5px 0 #090607, 0 0 28px rgba(249,115,22,0.95)',
+                        textShadow: '5px 5px 0 #090607, 0 0 26px rgba(249,115,22,0.95)',
                       }}
                     >
-                      OMEGA DRIVE!
+                      ORE OMEGA DRIVE!
                     </span>
                   </div>
                 </div>
@@ -736,131 +853,112 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
             </div>
           </div>
 
-          {/* Bottom Cinema Letterbox Bar */}
-          <div className="h-11 sm:h-16 bg-black border-t border-amber-400/60 flex items-center justify-center landscape-cutscene-bar">
+          <div className="h-10 sm:h-14 bg-black border-t border-amber-400/60 flex items-center justify-center">
             <span
-              className="text-sm sm:text-2xl font-bold tracking-[0.2em] text-white drop-shadow-[0_0_12px_rgba(249,115,22,0.8)]"
+              className="text-xs sm:text-xl font-bold tracking-[0.2em] text-white"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               KAMEN RIDER GHOST · ORE DAMASHII
             </span>
           </div>
         </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* PHASES 3, 4, 5, 6 — ASCENSION, OMEGA DRIVE, IMPACT, SOUL RECOVERY     */}
-      {/* ===================================================================== */}
-      {phase === 'ACTION' && (
-        <div
-          className={`relative z-20 flex-1 min-h-0 flex flex-col justify-between overflow-hidden ${
-            timeline.isShaking ? 'animate-arena-shake' : ''
-          }`}
-        >
-          {/* Compact arcade phase bar */}
-          <div className="relative z-40 mx-3 sm:mx-8 mt-2.5 sm:mt-4 border border-orange-500/65 bg-[#0E0704]/85 px-3 sm:px-5 py-1 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
-            <span className="text-orange-300">
-              PHASE {activeStage.phaseNumber} · {activeStage.title}
+      ) : (
+        /* ================================================================= */
+        /* PHASES 01A & 02–08 — FULL BATTLEFIELD CINEMATIC STAGE             */
+        /* ================================================================= */
+        <div className="relative z-20 flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+          {/* Top Phase Bar */}
+          <div className="relative z-40 mx-3 sm:mx-8 mt-2.5 sm:mt-4 border border-orange-500/70 bg-[#0E0704]/88 px-3 sm:px-5 py-1 flex items-center justify-between text-[10px] sm:text-xs font-mono font-bold tracking-wider">
+            <span className="text-orange-300 flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-orange-400" />
+              <span>PHASE {phase.phaseNumber} · {phase.label}</span>
             </span>
             <span className="text-amber-200 pr-24">ORE DAMASHII</span>
           </div>
 
-          {/* Main Camera-Tracked Battle Stage */}
+          {/* Camera-Tracked Presentation Stage (responsive landscape safe) */}
           <div
-            className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden transition-transform ease-out"
+            className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden"
             style={{
-              transitionDuration: `${Math.max(120, Math.round(activeStage.durationMs * scale * 0.55))}ms`,
-              transform: `scale(${activeStage.cameraZoom}) translate3d(${activeStage.cameraPanX}px, ${activeStage.cameraPanY}px, 0)`,
+              transform: `scale(${Number((camZoom * viewportFitScale).toFixed(3))}) translate3d(${camPanX}px, ${camPanY}px, 0)`,
+              transformOrigin: 'center center',
             }}
           >
-            {/* Expanding Spectral Ghost Eye Crest behind action */}
-            {(activeStage.showEyeSymbol || isImpactPhase) && (
-              <div className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-0 flex items-center justify-center">
-                <div
-                  className={`rounded-full border-2 flex items-center justify-center ${
-                    isImpactPhase
-                      ? 'w-[360px] h-[360px] sm:w-[460px] sm:h-[460px] border-amber-200 opacity-80'
-                      : 'w-[250px] h-[250px] sm:w-[330px] sm:h-[330px] border-orange-500/60 animate-ult-ring'
-                  }`}
-                  style={{
-                    boxShadow: isImpactPhase
-                      ? '0 0 80px rgba(249,115,22,0.95), inset 0 0 60px rgba(254,243,199,0.5)'
-                      : 'inset 0 0 46px rgba(234,88,12,0.34), 0 0 48px rgba(249,115,22,0.28)',
-                    transition: 'all 180ms ease-out',
-                  }}
-                >
-                  <img
-                    src={GHOST_EMBLEM_URL}
-                    alt=""
-                    aria-hidden="true"
-                    className={`object-contain pixelated ${
-                      isImpactPhase ? 'w-52 h-52 opacity-45' : 'w-36 h-36 sm:w-44 sm:h-44 opacity-30'
-                    }`}
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                </div>
+            {/* Background Eyecon Ring */}
+            {showEyeRing && (
+              <div
+                className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 w-[260px] h-[260px] sm:w-[340px] sm:h-[340px] rounded-full border-2 border-orange-500/65 flex items-center justify-center animate-ult-ring pointer-events-none z-0"
+                style={{
+                  boxShadow:
+                    'inset 0 0 42px rgba(234,88,12,0.34), 0 0 46px rgba(249,115,22,0.3)',
+                }}
+              >
+                <img
+                  src={GHOST_EMBLEM_URL}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-36 h-36 sm:w-48 sm:h-48 object-contain opacity-28"
+                  style={{ imageRendering: 'pixelated' }}
+                />
               </div>
             )}
 
-            {/* Spectral Orbiting Ring under Ghost during Ascension */}
-            {isAscensionPhase && (
+            {/* Diagonal Kick Trail (Phase 05) */}
+            {showKickTrail && (
               <div
-                className="absolute left-1/2 bottom-[24%] -translate-x-[calc(50%+104px)] w-48 h-12 rounded-full border-2 border-orange-400/80 pointer-events-none z-10 animate-pulse"
-                style={{ boxShadow: '0 0 26px rgba(249,115,22,0.78)' }}
-              />
-            )}
-
-            {/* Diagonal Spectral Orange-Amber-Gold Kick Meteor Trail */}
-            {(isDivePhase || isImpactPhase) && (
-              <div
-                className="absolute w-[155%] h-12 sm:h-16 rotate-[22deg] pointer-events-none z-10"
+                className="absolute w-[145%] h-10 sm:h-14 rotate-[18deg] pointer-events-none z-10"
                 style={{
                   background:
-                    'linear-gradient(90deg, transparent 0%, rgba(154,52,18,0.65) 18%, #EA580C 38%, #FDBA74 62%, #FFF7ED 82%, transparent 100%)',
-                  boxShadow: '0 0 42px rgba(249,115,22,0.92)',
-                  opacity: isImpactPhase ? 0.65 : 0.92,
+                    'linear-gradient(90deg, transparent 0%, rgba(154,52,18,0.5) 20%, #EA580C 44%, #FDBA74 68%, #FFF7ED 84%, transparent 100%)',
+                  boxShadow: '0 0 36px rgba(249,115,22,0.88)',
+                  opacity: phase.id === 'PHASE_05B_KICK_IMPACT' ? 0.58 : 0.88,
                 }}
               />
             )}
 
-            {/* Target Enemy on the Right */}
-            <div
-              className="absolute bottom-[58px] sm:bottom-[68px] left-1/2 z-20 transition-transform duration-150"
-              style={{
-                transform: `translate3d(${128 + (activeStage.enemyOffsetX ?? 0)}px, 0, 0)`,
-              }}
-            >
-              {!isImpactPhase && (
-                <div
-                  className="absolute -inset-3 rounded-full border-2 border-dashed border-orange-400/75 animate-spin pointer-events-none"
-                  style={{ animationDuration: '2s' }}
-                />
-              )}
-              <div className={isImpactPhase ? 'animate-ult-monster-hit' : ''}>
-                {primaryEnemy.isRivalRider && primaryEnemy.charDef ? (
-                  <PixelSprite
-                    character={primaryEnemy.charDef}
-                    mode="BATTLE"
-                    anim={activeStage.enemyAnim}
-                    size={164}
-                    flipX
-                  />
-                ) : (
-                  <PixelSprite
-                    enemy={primaryEnemy.enemyDef ?? FALLBACK_CUTSCENE_ENEMY.enemyDef}
-                    anim={activeStage.enemyAnim}
-                    size={164}
-                    flipX={false}
+            {/* Enemy Object (preserved single instance on the right) */}
+            {phase.id !== 'PHASE_01A_FLASH' && (
+              <div
+                className="absolute bottom-[56px] sm:bottom-[68px] left-1/2 z-20"
+                style={{ transform: `translate3d(${enemyX}px, 0, 0)` }}
+              >
+                {phase.id !== 'PHASE_05B_KICK_IMPACT' && phase.id !== 'PHASE_06_IMPACT_FINISH' && (
+                  <div
+                    className="absolute -inset-3 rounded-full border-2 border-dashed border-orange-400/70 animate-spin pointer-events-none"
+                    style={{ animationDuration: '2s' }}
                   />
                 )}
-              </div>
+                <div className={phase.id === 'PHASE_05B_KICK_IMPACT' ? 'animate-ult-monster-hit' : ''}>
+                  {primaryEnemy.isRivalRider && primaryEnemy.charDef ? (
+                    <PixelSprite
+                      character={primaryEnemy.charDef}
+                      mode="BATTLE"
+                      anim={enemyAnim}
+                      size={156}
+                      flipX
+                    />
+                  ) : (
+                    <PixelSprite
+                      enemy={primaryEnemy.enemyDef ?? FALLBACK_CUTSCENE_ENEMY.enemyDef}
+                      anim={enemyAnim}
+                      size={156}
+                      flipX={false}
+                    />
+                  )}
+                </div>
 
-              {/* Expanding Ghost Eye Impact Shockwave + Explosion Sparks */}
-              {isImpactPhase && (
-                <>
-                  <div
-                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-40"
-                  >
+                {/* Circular Spiritual Shockwave + Pixel Impact Sparks */}
+                {showImpactBurst && (
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-40">
+                    <div
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-amber-200"
+                      style={{
+                        width: Math.round(lerp(60, 260, phase.id === 'PHASE_06_IMPACT_FINISH' ? e : e * 0.7)),
+                        height: Math.round(lerp(60, 260, phase.id === 'PHASE_06_IMPACT_FINISH' ? e : e * 0.7)),
+                        opacity: phase.id === 'PHASE_06_IMPACT_FINISH' ? 1 - e * 0.9 : 0.9,
+                        boxShadow: '0 0 28px rgba(249,115,22,0.95)',
+                      }}
+                    />
                     {IMPACT_SPARKS.map((sp) => (
                       <span
                         key={sp.id}
@@ -870,93 +968,145 @@ export const GhostUltimateCutscene: React.FC<UltimateCutsceneProps> = ({
                             width: sp.size,
                             height: sp.size,
                             backgroundColor: sp.color,
-                            boxShadow: `0 0 12px ${sp.color}`,
+                            boxShadow: `0 0 10px ${sp.color}`,
                             '--dx': `${sp.tx}px`,
                             '--dy': `${sp.ty}px`,
                           } as React.CSSProperties
                         }
                       />
                     ))}
+                    {showExplosionInCutscene && phase.id === 'PHASE_06_IMPACT_FINISH' && (
+                      <div className="pointer-events-none -mt-10 -ml-10">
+                        <PixelExplosionEffect
+                          accentPrimary="#F97316"
+                          accentSecondary="#FEF3C7"
+                          hideLabel
+                        />
+                      </div>
+                    )}
                   </div>
-                  {showExplosionInCutscene && (
-                    <div className="pointer-events-none absolute -top-10 -left-10 z-40">
-                      <PixelExplosionEffect
-                        accentPrimary="#F97316"
-                        accentSecondary="#FEF3C7"
-                        hideLabel
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
-            {/* Layered Kamen Rider Ghost Actor (actual Rider Kick sprite during Phase 4 & 5!) */}
+            {/* Kamen Rider Ghost Ore Damashii Actor */}
             <div
-              className="absolute bottom-[68px] sm:bottom-[76px] left-1/2 z-30 transition-transform ease-out"
-              style={{
-                transitionDuration: `${Math.max(105, Math.round(activeStage.durationMs * scale * 0.55))}ms`,
-                transform: `translate3d(${activeStage.actorOffsetX}px, ${
-                  activePose.airborne ? activeStage.actorOffsetY - 62 : activeStage.actorOffsetY
-                }px, 0)`,
-              }}
+              className="absolute bottom-[62px] sm:bottom-[72px] left-1/2 z-30"
+              style={{ transform: `translate3d(${actorX}px, ${actorY}px, 0)` }}
             >
-              <GhostLayeredActor
-                pose={activePose}
-                vfx={activeStage.vfx}
-                scale={ACTOR_SCALE}
-                flash={Boolean(activeStage.showFlash)}
-                afterimageCount={isDivePhase ? 2 : isAscensionPhase ? 1 : 0}
+              {/* Attached Right-Leg Orange Spiritual Energy (Phase 02) */}
+              {showRightLegCharge && (
+                <div className="absolute left-0 top-0 pointer-events-none z-40">
+                  <div
+                    className="absolute rounded-full border-2 border-orange-300/90 animate-pulse"
+                    style={{
+                      left: -18,
+                      top: -58,
+                      width: 46,
+                      height: 46,
+                      boxShadow: '0 0 22px rgba(249,115,22,0.95), inset 0 0 14px rgba(254,243,199,0.65)',
+                    }}
+                  />
+                  {LEG_CHARGE_PIXELS.map((lp, idx) => (
+                    <span
+                      key={idx}
+                      className="absolute animate-bounce"
+                      style={{
+                        left: lp.dx,
+                        top: lp.dy,
+                        width: lp.size,
+                        height: lp.size,
+                        backgroundColor: lp.color,
+                        boxShadow: `0 0 8px ${lp.color}`,
+                        animationDelay: `${lp.delay}ms`,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Ground Landing Impact Pixels (Phase 07) */}
+              {showLandingDust && (
+                <div className="absolute left-0 top-0 pointer-events-none z-40">
+                  <div
+                    className="absolute rounded-full border-2 border-amber-200/80"
+                    style={{
+                      left: -Math.round(lerp(24, 96, e)),
+                      top: -10,
+                      width: Math.round(lerp(48, 192, e)),
+                      height: 18,
+                      opacity: 1 - e,
+                    }}
+                  />
+                  {LANDING_PIXELS.map((dp, idx) => (
+                    <span
+                      key={idx}
+                      className="absolute"
+                      style={{
+                        left: Math.round(dp.dx * lerp(0.5, 1.3, e)),
+                        top: Math.round(dp.dy - e * 14),
+                        width: dp.size,
+                        height: dp.size,
+                        backgroundColor: dp.color,
+                        opacity: 1 - e,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Single Crisp Nearest-Neighbor Ghost Sprite */}
+              <GhostHdActor
+                asset={actorAsset}
+                displayHeight={actorHeight}
+                flash={actorFlash}
+                afterimages={actorAfterimages}
+                rotateDeg={actorRotate}
+                scaleX={actorScaleX}
+                scaleY={actorScaleY}
               />
             </div>
 
-            {/* Bold Arcade Impact Pop Callout */}
-            {isImpactPhase && (
-              <div className="absolute top-[10%] left-1/2 -translate-x-1/2 z-40 pointer-events-none text-center animate-ult-hit-pop">
+            {/* Phase 05 / Phase 08 On-Screen Callouts */}
+            {(phase.id === 'PHASE_05B_KICK_IMPACT' || isComplete) && (
+              <div className="absolute top-[8%] left-1/2 -translate-x-1/2 z-40 pointer-events-none text-center animate-ult-hit-pop whitespace-nowrap">
                 <div
-                  className="text-3xl sm:text-5xl font-black italic tracking-wider text-[#FFF7ED]"
+                  className={`${
+                    isComplete ? 'text-xl sm:text-3xl md:text-4xl' : 'text-2xl sm:text-4xl md:text-5xl'
+                  } font-black italic tracking-wider text-[#FFF7ED]`}
                   style={{
                     fontFamily: 'var(--font-display)',
                     WebkitTextStroke: '2px #090607',
-                    textShadow: '4px 4px 0 #090607, 0 0 28px rgba(249,115,22,1)',
+                    textShadow: '4px 4px 0 #090607, 0 0 24px rgba(249,115,22,1)',
                   }}
                 >
-                  OMEGA DRIVE!
-                </div>
-                <div
-                  className="text-sm sm:text-xl font-black tracking-[0.22em] text-amber-300 -mt-1"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    textShadow: '2px 2px 0 #090607',
-                  }}
-                >
-                  CRITICAL!
+                  {isComplete ? 'OMEGA DRIVE COMPLETE' : 'ORE OMEGA DRIVE!'}
                 </div>
               </div>
             )}
           </div>
 
-          {/* White-Orange Radial Impact Flash */}
-          {activeStage.showFlash && (
+          {/* Short Orange-White Impact Flash */}
+          {showFlash && (
             <div
               className="absolute inset-0 pointer-events-none z-40"
               style={{
                 background:
-                  'radial-gradient(circle at 64% 56%, rgba(255,247,237,0.82) 0%, rgba(253,186,116,0.48) 26%, rgba(234,88,12,0.24) 50%, transparent 74%)',
+                  'radial-gradient(circle at 60% 54%, rgba(255,247,237,0.78) 0%, rgba(253,186,116,0.44) 24%, rgba(234,88,12,0.22) 50%, transparent 72%)',
               }}
             />
           )}
 
-          {/* Bold Bottom Arcade Subtitle Bar */}
+          {/* Bottom Subtitle Bar */}
           <div className="relative z-40 mx-3 sm:mx-8 mb-2.5 sm:mb-4 border border-orange-500/80 bg-[#0E0704]/90 px-3 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between">
             <span
-              className="text-xs sm:text-base font-bold tracking-[0.14em] text-orange-300 drop-shadow-[0_2px_0_#000]"
+              className="text-xs sm:text-base font-bold tracking-[0.14em] text-orange-300"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {activeStage.subtitle}
+              {phase.banner}
             </span>
             <span className="text-[10px] sm:text-xs font-mono font-bold text-amber-200">
-              {isEndingPhase ? 'RESTORING BATTLE' : 'SOUL DIMENSION'}
+              {isComplete ? 'RESTORING BATTLE' : 'ORE OMEGA DRIVE'}
             </span>
           </div>
         </div>

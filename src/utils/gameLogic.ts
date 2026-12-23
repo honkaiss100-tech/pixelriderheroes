@@ -16,6 +16,7 @@ import { createInitialPatrolState, normalizePatrolState } from './patrolFarming'
 import { STORY_MAX_STAMINA, computeStoryStamina } from '../data/storyData';
 import { createInitialMissionsState, getDayKey, normalizeMissionsState } from './missionsLogic';
 import { isCharLocked, isRelicSetLocked } from '../data/contentLocks';
+import { createDefaultCombatSettings, normalizeCombatSettings } from '../combat/skillQueue';
 import {
   BaseProgressState,
   CharacterDefinition,
@@ -101,6 +102,7 @@ export function getCommanderLevel(
 }
 
 export const SAVE_STORAGE_KEY = 'pixel_rider_save_v0_2';
+export const CURRENT_SAVE_VERSION = 4;
 
 // Authentic Genshin Impact Wish Base Rates mapped to Pixel Rider rarities
 export const DEFAULT_GACHA_RATES: GachaRates = {
@@ -219,6 +221,8 @@ export function createInitialSaveState(): PlayerSaveState {
   const now = Date.now();
 
   return {
+    saveVersion: CURRENT_SAVE_VERSION,
+    combatSettings: createDefaultCombatSettings([null, null, null], CHARACTER_MAP),
     playerName: 'Commander',
     profile: {
       avatarCharId: 'PR-001',
@@ -437,6 +441,8 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
     return {
       ...initial,
       ...parsed,
+      saveVersion: CURRENT_SAVE_VERSION,
+      combatSettings: normalizeCombatSettings(parsed.combatSettings, cleanTeamIds, CHARACTER_MAP),
       soundEnabled: normalizedSound.masterEnabled && normalizedSound.masterVolume > 0,
       soundSettings: normalizedSound,
       graphicsSettings: normalizedGraphics,

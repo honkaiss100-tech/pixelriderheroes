@@ -1,38 +1,90 @@
-import React, { useState } from 'react';
-import { Check, Flame, Layers, RefreshCw, Shield, Swords, Trash2, Users } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  BarChart3,
+  BookmarkPlus,
+  Check,
+  Flame,
+  Gauge,
+  Layers,
+  ListOrdered,
+  RefreshCw,
+  Shield,
+  Swords,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { isCharLocked } from '../data/contentLocks';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
-import { PlayerSaveState, RiderFormMode, TutorialStep } from '../types/game';
+import {
+  BattleControlMode,
+  CombatSettingsState,
+  PlayerSaveState,
+  RiderFormMode,
+  TutorialStep,
+} from '../types/game';
 import { computeHeroStats, computeTeamPower, RARITY_COLORS } from '../utils/gameLogic';
 import { getConflictingTeamHeroId } from '../utils/mutekiUnlock';
 import { soundFx } from '../utils/soundFx';
 import { getActiveSkillApCost } from '../utils/combatBuffEngine';
+import {
+  getCanonicalActiveCooldown,
+  GLOBAL_MAX_AP,
+  GLOBAL_START_AP,
+  normalizeCombatSettings,
+} from '../combat';
+import {
+  getRiderEraLabel,
+  loadTeamPresets,
+  persistTeamPresets,
+  RPG_UI,
+  TeamFormationPreset,
+} from '../styles/rpgTokens';
 import { PixelSprite } from './PixelSprite';
 import { RoleBadge, RoleIcon } from './RoleBadge';
 import { ElementIcon } from './ElementBadge';
+import { SkillQueueModal } from './SkillQueueModal';
 
 interface TeamViewProps {
   save: PlayerSaveState;
   tutorialStep?: TutorialStep;
   onUpdateTeam: (nextTeam: (string | null)[]) => void;
+  onUpdateCombatSettings?: (next: CombatSettingsState) => void;
   onStartBattle: () => void;
 }
 
 const SLOT_LABELS = [
-  { code: '01', name: 'VANGUARD', desc: 'แนวหน้า · รับแรงปะทะ & เปิดคอมโบ' },
-  { code: '02', name: 'CENTER', desc: 'แกนกลาง · สร้างจังหวะการ์ดสกิล' },
-  { code: '03', name: 'REAR', desc: 'แนวหลัง · ซัพพอร์ต & ฟื้นฟูทีม' },
+  { code: '01', name: 'SLOT 1', desc: 'Flexible Position · Tie-break #1' },
+  { code: '02', name: 'SLOT 2', desc: 'Flexible Position · Tie-break #2' },
+  { code: '03', name: 'SLOT 3', desc: 'Flexible Position · Tie-break #3' },
 ];
 
 export const TeamView: React.FC<TeamViewProps> = ({
   save,
   tutorialStep,
   onUpdateTeam,
+  onUpdateCombatSettings,
   onStartBattle,
 }) => {
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
   const [teamNotice, setTeamNotice] = useState<string | null>(null);
+  const [showCompare, setShowCompare] = useState(false);
+  const [showQueueModal, setShowQueueModal] = useState(false);
+  const [presetName, setPresetName] = useState('');
+  const [presets, setPresets] = useState<TeamFormationPreset[]>(() => loadTeamPresets());
+  const [localCombatSettings, setLocalCombatSettings] = useState<CombatSettingsState>(() =>
+    normalizeCombatSettings(save.combatSettings, save.teamIds, CHARACTER_MAP)
+  );
+
+  const combatSettings = useMemo(
+    () => normalizeCombatSettings(save.combatSettings ?? localCombatSettings, save.teamIds, CHARACTER_MAP),
+    [save.combatSettings, localCombatSettings, save.teamIds]
+  );
+
+  const applyCombatSettings = (next: CombatSettingsState) => {
+    setLocalCombatSettings(next);
+    onUpdateCombatSettings?.(next);
+  };
 
   const unlockedChars = CHARACTERS.filter((c) => !isCharLocked(c.id) && save.heroes[c.id]?.unlocked);
   const teamPower = computeTeamPower(save);
@@ -41,17 +93,46 @@ export const TeamView: React.FC<TeamViewProps> = ({
   const requiredTeamCount = Math.min(3, unlockedChars.length);
   const isTutorialTeamReady = !isTutorialTeam || activeCount >= requiredTeamCount;
 
-  const activeChars = save.teamIds
-    .map((id) => (id ? CHARACTER_MAP[id] : null))
-    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const activeEntries = useMemo(() => {
+    return save.teamIds
+      .map((id, slotIdx) => {
+        if (!id) return null;
+        const char = CHARACTER_MAP[id];
+        const prog = save.heroes[id];
+        if (!char || !prog) return null;
+        const formMode: RiderFormMode = prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE';
+        const stats = computeHeroStats(char, prog, save.inventory, save.base?.research);
+        const effSkills = getEffectiveSkills(char, formMode);
+        return {
+          slotIdx,
+          char,
+          prog,
+          formMode,
+          formDef: formMode === 'FINAL' ? getRiderFormDef(char.id) : null,
+          stats,
+          effSkills,
+          activeApCost: getActiveSkillApCost(effSkills.activeSkill),
+          activeCd: getCanonicalActiveCooldown(char, effSkills.activeSkill),
+        };
+      })
+      .filter((e): e is NonNullable<typeof e> => Boolean(e));
+  }, [save.teamIds, save.heroes, save.inventory, save.base?.research]);
 
-  const hasTeamSupport = activeChars.some(
-    (c) => c.activeSkill.target === 'TEAM_HEAL' || c.activeSkill.target === 'TEAM_DEF_BUFF'
+  const teamAvgSpd = activeEntries.length > 0
+    ? Math.round(activeEntries.reduce((sum, e) => sum + e.stats.spd, 0) / activeEntries.length)
+    : 0;
+
+  const turnOrderPreview = useMemo(() => {
+    return [...activeEntries].sort((a, b) => b.stats.spd - a.stats.spd || a.slotIdx - b.slotIdx);
+  }, [activeEntries]);
+
+  const hasTeamSupport = activeEntries.some(
+    (e) => e.char.activeSkill.target === 'TEAM_HEAL' || e.char.activeSkill.target === 'TEAM_DEF_BUFF'
   );
 
   const showNotice = (msg: string) => {
     setTeamNotice(msg);
-    window.setTimeout(() => setTeamNotice(null), 3600);
+    window.setTimeout(() => setTeamNotice(null), 3200);
   };
 
   const assignHeroToSlot = (charId: string) => {
@@ -72,17 +153,14 @@ export const TeamView: React.FC<TeamViewProps> = ({
       next[selectedSlot] = charId;
       if (conflictIdx !== -1 && conflictIdx !== selectedSlot) {
         next[conflictIdx] = null;
-        showNotice('ใส่ Ex-Aid และ Hyper Muteki ลงทีมพร้อมกันไม่ได้ — สลับตัวให้อัตโนมัติ');
+        showNotice('Ex-Aid and Hyper Muteki cannot share a squad — swapped automatically.');
       }
     }
     onUpdateTeam(next);
 
-    // During tutorial, smoothly advance selection to the next empty slot after placing a rider
     if (isTutorialTeam && wasSlotEmpty && next[selectedSlot]) {
       const nextEmptyIdx = next.findIndex((id, idx) => idx !== selectedSlot && !id);
-      if (nextEmptyIdx !== -1) {
-        setSelectedSlot(nextEmptyIdx);
-      }
+      if (nextEmptyIdx !== -1) setSelectedSlot(nextEmptyIdx);
     }
   };
 
@@ -100,74 +178,95 @@ export const TeamView: React.FC<TeamViewProps> = ({
       if (conflict && picked.includes(conflict)) continue;
       picked.push(c.id);
     }
-    const best = [picked[0] || null, picked[1] || null, picked[2] || null];
-    onUpdateTeam(best);
+    onUpdateTeam([picked[0] || null, picked[1] || null, picked[2] || null]);
+    showNotice('Auto-formed highest-power valid 3-Rider team.');
+  };
+
+  const handleSavePreset = () => {
+    soundFx.tap();
+    const label = presetName.trim() || `SQUAD ${presets.length + 1}`;
+    const entry: TeamFormationPreset = {
+      id: `tp-${Date.now().toString(36)}`,
+      name: label.toUpperCase(),
+      teamIds: [...save.teamIds],
+      createdAt: Date.now(),
+    };
+    const next = [entry, ...presets].slice(0, 12);
+    setPresets(next);
+    persistTeamPresets(next);
+    setPresetName('');
+    showNotice(`Saved team preset "${entry.name}".`);
+  };
+
+  const handleLoadPreset = (preset: TeamFormationPreset) => {
+    soundFx.tap();
+    const sanitized = preset.teamIds.map((id) =>
+      id && CHARACTER_MAP[id] && !isCharLocked(id) && save.heroes[id]?.unlocked ? id : null
+    );
+    onUpdateTeam(sanitized);
+    showNotice(`Loaded preset "${preset.name}".`);
+  };
+
+  const handleDeletePreset = (id: string) => {
+    soundFx.tap();
+    const next = presets.filter((p) => p.id !== id);
+    setPresets(next);
+    persistTeamPresets(next);
   };
 
   return (
-    <div className="team-root space-y-3 sm:space-y-4">
+    <div className={`${RPG_UI.shell} team-root space-y-3`}>
       {isTutorialTeam && (
         <section
-          className={`border-2 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 ${
+          className={`border-2 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
             isTutorialTeamReady
-              ? 'bg-emerald-950/90 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.28)]'
-              : 'bg-gradient-to-r from-amber-950/95 via-[#1C1936]/95 to-amber-950/95 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+              ? 'bg-emerald-950/90 border-emerald-400'
+              : 'bg-amber-950/90 border-amber-400'
           }`}
         >
           <div className="space-y-0.5 min-w-0">
             <div
-              className={`text-xs sm:text-sm font-bold tracking-wide ${
+              className={`text-xs sm:text-sm font-bold ${
                 isTutorialTeamReady ? 'text-emerald-300' : 'text-amber-300'
               }`}
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {isTutorialTeamReady
-                ? `TUTORIAL 2/2 · ทีมครบแล้ว (${activeCount}/${requiredTeamCount})`
-                : `TUTORIAL 2/2 · จัดทีมต่อสู้ (${activeCount}/${requiredTeamCount})`}
+                ? `TUTORIAL 2/2 · TEAM READY (${activeCount}/${requiredTeamCount})`
+                : `TUTORIAL 2/2 · BUILD YOUR TEAM (${activeCount}/${requiredTeamCount})`}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-200 leading-relaxed">
-              {isTutorialTeamReady ? (
-                <>
-                  ลองสลับปรับตำแหน่ง VANGUARD / CENTER / REAR ได้ตามต้องการ เมื่อพร้อมแล้วกดปุ่ม{' '}
-                  <strong className="text-amber-300">ENTER COMBAT</strong> ด้านขวาเพื่อออกรบ!
-                </>
-              ) : (
-                <>
-                  เลือกไรเดอร์ด้านล่างใส่ลงช่อง{' '}
-                  <strong className="text-amber-300">{SLOT_LABELS[selectedSlot].name} (Slot {selectedSlot + 1})</strong>{' '}
-                  ให้ครบ <strong className="text-white">{requiredTeamCount} ตัว</strong> (แนะนำใส่ไรเดอร์ SSR สาย DPS เป็นตัวทำดาเมจหลัก)
-                </>
-              )}
+            <p className="text-[11px] text-slate-200">
+              {isTutorialTeamReady
+                ? 'Press ENTER COMBAT when ready to deploy your squad.'
+                : `Select Riders below to fill ${SLOT_LABELS[selectedSlot].name} (${activeCount}/${requiredTeamCount}).`}
             </p>
           </div>
           <span className="font-mono text-xs font-bold px-2.5 py-1 bg-[#090C14]/85 border border-white/15 text-amber-200 shrink-0 tabular-nums">
-            {activeCount}/{requiredTeamCount} คน
+            {activeCount}/{requiredTeamCount}
           </span>
         </section>
       )}
 
-      {/* HSR PARTY SETUP HEADER + ACTION BAR */}
-      <section className="team-setup-section bg-[#0B0E1A]/95 border border-[#D9B675]/45 p-3 sm:p-5 space-y-3 sm:space-y-4">
-        <div className="team-header-row flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-[#232B45] pb-2 sm:pb-3">
-          <div>
-            <div className="team-hide-compact text-[10px] font-mono tracking-widest text-[#D9B675] uppercase">
-              ASTRAL EXPRESS SQUAD · AP DECK {activeCount}/3
+      {/* UNIFIED PARTY COMMAND HEADER + METRICS */}
+      <section className={`team-setup-section ${RPG_UI.panelCyan} p-3 sm:p-4 space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/20 pb-2.5">
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono tracking-widest text-cyan-300">
+              3-RIDER SQUAD · FLEXIBLE FORMATION (NO ROLE LOCK)
             </div>
-            <h1 className="team-title text-base sm:text-xl font-bold text-[#F1EDE4] leading-tight" style={{ fontFamily: 'var(--font-display)' }}>
-              PARTY FORMATION
+            <h1
+              className="team-title text-base sm:text-xl font-bold text-[#F1EDE4] leading-tight"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              TEAM FORMATION
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <div className="bg-[#12172B] border border-[#D9B675]/40 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-mono tabular-nums">
-              <span className="text-slate-400 mr-1.5">TEAM PWR</span>
-              <strong className="text-[#FDE68A]">{teamPower.toLocaleString()}</strong>
-            </div>
-
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               disabled={unlockedChars.length === 0}
               onClick={handleAutoBestTeam}
-              className="team-action-btn min-h-[40px] px-3.5 py-1.5 text-xs font-semibold bg-[#171E36] hover:bg-[#212B4D] disabled:opacity-45 text-[#D9B675] border border-[#D9B675]/45 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className={RPG_UI.actionBtnGhost + ' inline-flex items-center gap-1.5 text-[#FDE68A] border-[#D9B675]/45'}
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Auto-Form Best</span>
@@ -176,9 +275,33 @@ export const TeamView: React.FC<TeamViewProps> = ({
             <button
               onClick={() => {
                 soundFx.tap();
+                setShowCompare((v) => !v);
+              }}
+              className={`${
+                showCompare ? RPG_UI.actionBtnCyan : RPG_UI.actionBtnGhost
+              } inline-flex items-center gap-1.5`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Compare Stats</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundFx.tap();
+                setShowQueueModal(true);
+              }}
+              className={RPG_UI.actionBtnPurple + ' inline-flex items-center gap-1.5'}
+            >
+              <ListOrdered className="w-3.5 h-3.5" />
+              <span>Skill Queue</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundFx.tap();
                 onUpdateTeam([null, null, null]);
               }}
-              className="team-action-btn min-h-[40px] px-3 py-1.5 text-xs font-medium bg-[#14192B] hover:bg-[#1E253D] text-slate-300 border border-[#2C3552] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className={RPG_UI.actionBtnGhost + ' inline-flex items-center gap-1.5'}
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -191,29 +314,74 @@ export const TeamView: React.FC<TeamViewProps> = ({
                 soundFx.tap();
                 onStartBattle();
               }}
-              className={`team-action-btn min-h-[40px] px-5 py-1.5 text-xs font-bold bg-[#D9B675] hover:bg-[#FDE68A] disabled:opacity-40 disabled:cursor-not-allowed text-[#090B14] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                isTutorialTeam && isTutorialTeamReady
-                  ? 'ring-4 ring-amber-200 animate-pulse shadow-[0_0_24px_rgba(250,204,21,0.55)]'
-                  : ''
+              className={`${RPG_UI.actionBtnPrimary} inline-flex items-center gap-1.5 ${
+                isTutorialTeam && isTutorialTeamReady ? 'ring-2 ring-amber-200 animate-pulse' : ''
               }`}
             >
               <Swords className="w-4 h-4" />
               <span>
                 {isTutorialTeam && !isTutorialTeamReady
-                  ? `จัดทีมให้ครบ (${activeCount}/${requiredTeamCount})`
-                  : 'ENTER COMBAT'}
+                  ? `Fill Team (${activeCount}/${requiredTeamCount})`
+                  : 'Enter Combat'}
               </span>
             </button>
           </div>
         </div>
 
-        {/* 3 HSR ASTRAL DEPLOYMENT PEDESTALS */}
-        <div className="flex sm:grid sm:grid-cols-3 gap-2 sm:gap-3 overflow-x-auto no-scrollbar pb-0.5">
+        {/* Summary Metrics Bar: Team Power, Team SPD, Shared AP Preview, Control Mode */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className={`${RPG_UI.subSurface} px-3 py-2 flex items-center justify-between`}>
+            <span className="text-[10px] font-mono text-slate-400">TEAM POWER</span>
+            <strong className="text-sm font-mono tabular-nums text-[#FDE68A]">
+              {teamPower.toLocaleString()}
+            </strong>
+          </div>
+          <div className={`${RPG_UI.subSurface} px-3 py-2 flex items-center justify-between`}>
+            <span className="text-[10px] font-mono text-slate-400 inline-flex items-center gap-1">
+              <Gauge className="w-3 h-3 text-cyan-300" /> AVG SPD
+            </span>
+            <strong className="text-sm font-mono tabular-nums text-cyan-200">{teamAvgSpd}</strong>
+          </div>
+          <div className={`${RPG_UI.subSurface} px-3 py-2 flex items-center justify-between`}>
+            <span className="text-[10px] font-mono text-slate-400 inline-flex items-center gap-1">
+              <Layers className="w-3 h-3 text-purple-300" /> SHARED AP
+            </span>
+            <strong className="text-sm font-mono tabular-nums text-purple-200">
+              {GLOBAL_START_AP} / {GLOBAL_MAX_AP}
+            </strong>
+          </div>
+          <div className={`${RPG_UI.subSurface} px-2.5 py-1.5 flex items-center justify-between gap-1`}>
+            <span className="text-[10px] font-mono text-slate-400">MODE</span>
+            <div className="flex items-center gap-1">
+              {(['AUTO', 'HYBRID', 'MANUAL'] as BattleControlMode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => {
+                    soundFx.tap();
+                    applyCombatSettings({ ...combatSettings, controlMode: m });
+                  }}
+                  className={`px-1.5 py-0.5 text-[9px] font-mono font-bold border cursor-pointer ${
+                    combatSettings.controlMode === m
+                      ? m === 'AUTO'
+                        ? 'bg-emerald-600 text-white border-emerald-300'
+                        : m === 'HYBRID'
+                          ? 'bg-cyan-600 text-white border-cyan-300'
+                          : 'bg-amber-500 text-[#090B14] border-amber-200'
+                      : 'bg-[#12192E] text-slate-400 border-white/10'
+                  }`}
+                >
+                  {m.slice(0, 3)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 3 FLEXIBLE RIDER PEDESTALS */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           {save.teamIds.map((charId, idx) => {
             const isSelected = selectedSlot === idx;
-            const char = charId ? CHARACTER_MAP[charId] : null;
-            const prog = charId ? save.heroes[charId] : null;
-            const stats = char && prog ? computeHeroStats(char, prog, save.inventory, save.base?.research) : null;
+            const entry = activeEntries.find((e) => e.slotIdx === idx);
             const slotMeta = SLOT_LABELS[idx];
 
             return (
@@ -228,18 +396,18 @@ export const TeamView: React.FC<TeamViewProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') setSelectedSlot(idx);
                 }}
-                className={`team-slot-card relative p-2.5 sm:p-3 border-2 transition-all cursor-pointer flex flex-col justify-start min-h-[144px] sm:min-h-[168px] min-w-[200px] sm:min-w-0 shrink-0 ${
+                className={`team-slot-card relative p-2.5 sm:p-3 border-2 transition-all cursor-pointer flex flex-col justify-start min-h-[146px] ${
                   isSelected
-                    ? 'border-[#FDE68A] bg-[radial-gradient(circle_at_top,rgba(217,182,117,0.16),rgba(13,17,31,0.98))]'
-                    : 'border-[#27314F] bg-[#0E1220] hover:border-[#D9B675]/60'
+                    ? 'border-[#FDE68A] bg-[radial-gradient(circle_at_top,rgba(217,182,117,0.16),rgba(11,15,30,0.98))]'
+                    : 'border-[#253252] bg-[#0D1325] hover:border-cyan-400/60'
                 }`}
               >
-                <div className="team-slot-header flex items-center justify-between text-xs border-b border-[#222B45] pb-1.5 sm:pb-2">
+                <div className="flex items-center justify-between text-xs border-b border-white/10 pb-1.5">
                   <div>
                     <span className="font-mono font-bold text-[#FDE68A] mr-1.5">{slotMeta.code}</span>
-                    <span className="font-bold text-slate-200 tracking-wide">{slotMeta.name}</span>
+                    <span className="font-bold text-slate-100">{slotMeta.name}</span>
                   </div>
-                  {char && (
+                  {entry && (
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -248,94 +416,72 @@ export const TeamView: React.FC<TeamViewProps> = ({
                         next[idx] = null;
                         onUpdateTeam(next);
                       }}
-                      className="text-[11px] text-rose-300 hover:text-rose-200 underline cursor-pointer px-1.5 py-0.5"
+                      className="text-[10.5px] text-rose-300 hover:text-rose-200 underline cursor-pointer px-1"
                     >
                       Remove
                     </button>
                   )}
                 </div>
 
-                {char && prog && stats ? (() => {
-                  const fm: RiderFormMode = prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE';
-                  const fd = fm === 'FINAL' ? getRiderFormDef(char.id) : null;
-                  const effSkills = getEffectiveSkills(char, fm);
-                  return (
-                  <div className="team-slot-body space-y-2 my-1.5 sm:my-2">
-                    <div className="flex items-center gap-2 sm:gap-3">
-                      <div className="team-slot-sprite p-1 bg-[#090C16] border border-[#2C3654] shrink-0">
+                {entry ? (
+                  <div className="space-y-2 my-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-1 bg-[#070B14] border border-cyan-500/25 shrink-0">
                         <PixelSprite
-                          character={char}
+                          character={entry.char}
                           mode="FULL_BODY"
                           anim="IDLE"
-                          size={82}
-                          formMode={fm}
-                          customImageUrl={prog.customFullBodyImage}
+                          size={74}
+                          formMode={entry.formMode}
+                          customImageUrl={entry.prog.customFullBodyImage}
                         />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="text-sm font-bold text-[#F1EDE4] truncate flex items-center gap-1.5">
-                          <span className="truncate">{getDisplayRiderName(char, fm)}</span>
-                          {fd && (
+                          <span className="truncate">{getDisplayRiderName(entry.char, entry.formMode)}</span>
+                          {entry.formDef && (
                             <span className="px-1 bg-amber-400/20 border border-amber-400 text-amber-300 font-mono text-[9px] shrink-0">
-                              {fd.badgeLabel}
-                            </span>
-                          )}
-                          {char.isLimited && (
-                            <span className="px-1 bg-teal-500/20 border border-teal-400/60 text-teal-200 font-mono text-[9px] shrink-0">
-                              LIMITED
+                              {entry.formDef.badgeLabel}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono text-sky-300 flex items-center gap-1.5 flex-wrap">
-                          <RoleBadge role={char.role} size="xs" />
-                          <span className="inline-flex items-center gap-1 truncate">
-                            <ElementIcon element={char.element} size={13} />
-                            {char.rarity} · Lv.{prog.level} · {char.element}
+                        <div className="text-[10.5px] font-mono text-cyan-200 flex items-center gap-1.5 flex-wrap">
+                          <RoleBadge role={entry.char.role} size="xs" />
+                          <span className="inline-flex items-center gap-1">
+                            <ElementIcon element={entry.char.element} size={12} />
+                            {entry.char.rarity} · Lv.{entry.prog.level} · {getRiderEraLabel(entry.char)}
                           </span>
                         </div>
-                        {char.preferredPositions?.length && (
-                          <div className="team-hide-compact text-[9px] font-mono text-teal-300 truncate">
-                            Fit: {char.preferredPositions.join(' / ')}
-                          </div>
-                        )}
-                        <div className="team-slot-stats grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums pt-0.5">
-                          <span className="text-emerald-300">HP {stats.hp}</span>
-                          <span className="text-rose-300">ATK {stats.atk}</span>
-                          <span className="text-sky-300">DEF {stats.def}</span>
-                          <span className="text-amber-300">SPD {stats.spd}</span>
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums pt-0.5">
+                          <span className="text-emerald-300">HP {entry.stats.hp}</span>
+                          <span className="text-rose-300">ATK {entry.stats.atk}</span>
+                          <span className="text-sky-300">DEF {entry.stats.def}</span>
+                          <span className="text-amber-300">SPD {entry.stats.spd}</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Active & Ultimate skills contributed by this Rider */}
-                    <div className="team-slot-skills bg-[#080B14] border border-[#242C46] p-1.5 sm:p-2 text-[9.5px] sm:text-[10px] font-mono space-y-0.5">
-                      <div className="flex items-center justify-between text-sky-300 truncate">
-                        <span>[{getActiveSkillApCost(effSkills.activeSkill)} AP] {fd ? fd.enhancedSkillName : effSkills.activeSkill.name}</span>
-                        <span className="text-slate-400">SKILL</span>
+                    <div className="bg-[#070B14] border border-[#22304D] p-1.5 text-[9.5px] font-mono space-y-0.5">
+                      <div className="flex items-center justify-between text-cyan-300 truncate">
+                        <span>
+                          [{entry.activeApCost} AP · {entry.activeCd}T]{' '}
+                          {entry.formDef ? entry.formDef.enhancedSkillName : entry.effSkills.activeSkill.name}
+                        </span>
+                        <span className="text-slate-500">ACT</span>
                       </div>
                       <div className="flex items-center justify-between text-amber-300 truncate">
                         <span className="inline-flex items-center gap-1">
                           <Flame className="w-3 h-3 shrink-0" />
-                          <span>
-                            [{(effSkills.ultimateSkill.apDelta ?? 0) > 0 ? `+${effSkills.ultimateSkill.apDelta}` : '0'} AP]{' '}
-                            {fd ? fd.enhancedUltimateName : effSkills.ultimateSkill.name}
-                          </span>
+                          <span>{entry.formDef ? entry.formDef.enhancedUltimateName : entry.effSkills.ultimateSkill.name}</span>
                         </span>
-                        <span className="text-amber-200">EGO</span>
+                        <span className="text-amber-200">100 EN</span>
                       </div>
-                      {effSkills.passiveSkill && (
-                        <div className="flex items-center justify-between text-teal-300 truncate">
-                          <span>✦ {effSkills.passiveSkill.name}</span>
-                          <span className="text-teal-200">PASSIVE</span>
-                        </div>
-                      )}
                     </div>
                   </div>
-                  );
-                })() : (
-                  <div className="my-auto flex flex-col items-center justify-center gap-1.5 text-slate-500 py-6 text-center">
+                ) : (
+                  <div className="my-auto flex flex-col items-center justify-center gap-1 text-slate-500 py-5 text-center">
                     <Users className="w-6 h-6" />
-                    <span className="text-xs font-semibold text-slate-300">Empty Pedestal</span>
+                    <span className="text-xs font-semibold text-slate-300">Empty Slot</span>
                     <span className="text-[10px] text-slate-500">{slotMeta.desc}</span>
                   </div>
                 )}
@@ -346,47 +492,118 @@ export const TeamView: React.FC<TeamViewProps> = ({
           })}
         </div>
 
-        {/* Rider AP Deck & Synergy Bar */}
-        <div className="team-ap-bar bg-[#121024] border border-cyan-500/40 px-3 py-1.5 sm:px-3.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-cyan-200">
-            <Layers className="w-4 h-4 text-cyan-300 shrink-0" />
-            <span>
-              <strong>Rider AP System:</strong> เริ่มต้น 3 AP (สูงสุด 5 AP) · สกิลในทีม ({activeCount * 2} สกิล) ·{' '}
-              {hasTeamSupport ? (
-                <span className="text-emerald-300 font-semibold">มีสายฮีล/กางโล่พร้อม</span>
-              ) : (
-                <span className="text-amber-300">สายบุกเน้นคอมโบดาเมจ</span>
-              )}
-            </span>
+        {/* Turn Order Preview + Support Status */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#080C18] border border-cyan-500/25 px-3 py-1.5 text-[10.5px] font-mono">
+          <div className="flex flex-wrap items-center gap-1.5 text-slate-300">
+            <span className="text-cyan-300 font-bold">SPD ORDER:</span>
+            {turnOrderPreview.length === 0 ? (
+              <span className="text-slate-500">Add Riders to preview turn order</span>
+            ) : (
+              turnOrderPreview.map((e, i) => (
+                <span key={e.char.id} className="text-white">
+                  {i + 1}. {e.char.name} ({e.stats.spd})
+                  {i < turnOrderPreview.length - 1 ? ' → ' : ''}
+                </span>
+              ))
+            )}
           </div>
-          <span className="font-mono text-[11px] text-slate-300">
-            กำลังเลือกตำแหน่ง: <strong className="text-[#FDE68A]">Slot {selectedSlot + 1}</strong>
+          <span className={hasTeamSupport ? 'text-emerald-300' : 'text-amber-300'}>
+            {hasTeamSupport ? 'Support Ready (Heal/Shield)' : 'Offense Focus'}
           </span>
         </div>
 
+        {/* Compare Stats Table */}
+        {showCompare && activeEntries.length > 0 && (
+          <div className="overflow-x-auto bg-[#070B14] border border-cyan-500/35">
+            <table className="w-full text-[10.5px] font-mono tabular-nums text-left">
+              <thead className="bg-[#10182F] text-cyan-200 border-b border-white/10">
+                <tr>
+                  <th className="px-2.5 py-1.5">RIDER</th>
+                  <th className="px-2 py-1.5">HP</th>
+                  <th className="px-2 py-1.5">ATK</th>
+                  <th className="px-2 py-1.5">DEF</th>
+                  <th className="px-2 py-1.5">SPD</th>
+                  <th className="px-2 py-1.5">AP</th>
+                  <th className="px-2 py-1.5">CD</th>
+                  <th className="px-2 py-1.5">PWR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeEntries.map((e) => (
+                  <tr key={e.char.id} className="border-b border-white/5 last:border-0 text-slate-200">
+                    <td className="px-2.5 py-1.5 font-bold text-white whitespace-nowrap">{e.char.name}</td>
+                    <td className="px-2 py-1.5 text-emerald-300">{e.stats.hp}</td>
+                    <td className="px-2 py-1.5 text-rose-300">{e.stats.atk}</td>
+                    <td className="px-2 py-1.5 text-sky-300">{e.stats.def}</td>
+                    <td className="px-2 py-1.5 text-amber-300">{e.stats.spd}</td>
+                    <td className="px-2 py-1.5 text-cyan-200">{e.activeApCost}</td>
+                    <td className="px-2 py-1.5 text-purple-200">{e.activeCd}T</td>
+                    <td className="px-2 py-1.5 font-bold text-[#FDE68A]">{e.stats.power.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Team Formation Presets Bar (IDs only — never duplicates gear) */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#080C18] border border-purple-500/30 p-2">
+          <input
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder="Preset name..."
+            className="bg-[#0D1325] border border-white/15 px-2 py-1 text-[10.5px] text-white w-32 sm:w-40 focus:outline-none focus:border-purple-400"
+          />
+          <button
+            onClick={handleSavePreset}
+            className="px-2.5 py-1 bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <BookmarkPlus className="w-3 h-3" /> Save Preset
+          </button>
+          <div className="flex flex-wrap items-center gap-1 ml-1">
+            {presets.map((p) => (
+              <div key={p.id} className="inline-flex items-center border border-purple-400/40 bg-[#14112B]">
+                <button
+                  onClick={() => handleLoadPreset(p)}
+                  className="px-2 py-0.5 text-[10px] font-mono text-purple-100 hover:text-white cursor-pointer"
+                >
+                  {p.name}
+                </button>
+                <button
+                  onClick={() => handleDeletePreset(p.id)}
+                  aria-label={`Delete preset ${p.name}`}
+                  className="px-1.5 py-0.5 text-[10px] text-rose-300 hover:bg-rose-900/60 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {teamNotice && (
-          <div className="bg-amber-950/75 border border-amber-400/80 px-3.5 py-2 text-xs font-mono text-amber-200">
+          <div className="bg-cyan-950/70 border border-cyan-400/60 px-3 py-1.5 text-[11px] font-mono text-cyan-100">
             {teamNotice}
           </div>
         )}
       </section>
 
-      {/* HSR ROSTER SELECTOR GRID */}
-      <section className="team-setup-section bg-[#0B0E1A]/95 border border-[#28314D] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs sm:text-sm font-bold text-[#FDE68A] inline-flex items-center gap-2">
-            <Shield className="w-4 h-4" />
-            <span>เลือก Rider ลง {SLOT_LABELS[selectedSlot].name} (Slot {selectedSlot + 1})</span>
+      {/* ROSTER SELECTOR GRID */}
+      <section className={`team-setup-section ${RPG_UI.panel} p-3 sm:p-4 space-y-2.5`}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs sm:text-sm font-bold text-[#FDE68A] inline-flex items-center gap-1.5">
+            <Shield className="w-4 h-4 text-cyan-300" />
+            <span>Assign Rider to {SLOT_LABELS[selectedSlot].name}</span>
           </h2>
-          <span className="text-[11px] sm:text-xs font-mono text-slate-400">{unlockedChars.length} Riders Unlocked</span>
+          <span className="text-[11px] font-mono text-slate-400">{unlockedChars.length} Unlocked</span>
         </div>
 
         {unlockedChars.length === 0 ? (
           <div className="bg-[#0E1220] border border-[#242B42] p-6 text-center text-xs text-slate-300">
-            ยังไม่มี Rider ในคลัง — กรุณาไปที่หน้า <strong className="text-[#FDE68A]">SUMMON</strong> เพื่อสุ่มปลดล็อกตัวละครแรกของคุณก่อน
+            No unlocked Riders yet — visit <strong className="text-[#FDE68A]">SUMMON</strong> first.
           </div>
         ) : (
-          <div className="team-roster-grid grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-7 gap-1.5 sm:gap-2">
+          <div className="team-roster-grid grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-8 gap-1.5 sm:gap-2">
             {unlockedChars.map((char) => {
               const prog = save.heroes[char.id];
               const stats = computeHeroStats(char, prog, save.inventory, save.base?.research);
@@ -395,66 +612,51 @@ export const TeamView: React.FC<TeamViewProps> = ({
               const hasConflictInTeam = Boolean(conflictId && save.teamIds.includes(conflictId));
               const rc = RARITY_COLORS[char.rarity];
 
-              const isRecommendedDps =
-                isTutorialTeam &&
-                inSlotIdx === -1 &&
-                char.rarity === 'SSR' &&
-                char.role === 'DPS' &&
-                activeCount < requiredTeamCount;
-
               return (
                 <button
                   key={char.id}
                   onClick={() => assignHeroToSlot(char.id)}
-                  className={`team-roster-card p-1.5 sm:p-2.5 border text-left transition-all cursor-pointer flex flex-col items-center ${
+                  className={`team-roster-card p-1.5 sm:p-2 border text-left transition-all cursor-pointer flex flex-col items-center ${
                     inSlotIdx !== -1
                       ? 'border-[#FDE68A] bg-[#1C233D] ring-1 ring-[#D9B675]/60'
-                      : isRecommendedDps
-                        ? 'border-amber-300 bg-[#221E33] ring-2 ring-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.3)]'
-                        : `${rc.border} bg-[#0F1322] hover:bg-[#171E35]`
+                      : `${rc.border} bg-[#0F1426] hover:bg-[#17203A]`
                   }`}
                 >
-                  <div className="w-full flex items-center justify-between text-[10px]">
-                    <span className={`font-mono font-bold ${char.isLimited ? 'text-teal-300' : rc.text}`}>
-                      {char.rarity === 'SECRET' ? 'SECRET' : char.isLimited ? 'LTD SSR' : char.rarity}
+                  <div className="w-full flex items-center justify-between text-[9.5px] font-mono">
+                    <span className={`font-bold ${char.isLimited ? 'text-teal-300' : rc.text}`}>
+                      {char.rarity === 'SECRET' ? 'SEC' : char.rarity}
                     </span>
                     {inSlotIdx !== -1 ? (
-                      <span className="font-mono font-bold text-[#FDE68A] inline-flex items-center gap-0.5">
-                        <Check className="w-3 h-3" /> S{inSlotIdx + 1}
-                      </span>
-                    ) : isRecommendedDps ? (
-                      <span className="px-1 bg-amber-400 text-[#090B14] font-mono text-[8.5px] font-bold">
-                        แนะนำ
+                      <span className="font-bold text-[#FDE68A] inline-flex items-center gap-0.5">
+                        <Check className="w-2.5 h-2.5" /> S{inSlotIdx + 1}
                       </span>
                     ) : hasConflictInTeam ? (
-                      <span className="font-mono text-[9px] text-amber-300">
-                        {char.id === 'PR-020M' ? 'สลับแทน Ex-Aid' : 'สลับแทน Muteki'}
-                      </span>
+                      <span className="text-[8.5px] text-amber-300">SWAP</span>
                     ) : (
-                      <span className="font-mono tabular-nums text-slate-400">Lv.{prog.level}</span>
+                      <span className="tabular-nums text-slate-400">Lv.{prog.level}</span>
                     )}
                   </div>
 
-                  <span className="team-roster-sprite inline-flex relative">
+                  <span className="inline-flex relative my-0.5">
                     <PixelSprite
                       character={char}
                       mode="FULL_BODY"
                       anim="IDLE"
-                      size={64}
+                      size={56}
                       formMode={prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
                       customImageUrl={prog.customFullBodyImage}
                     />
                     <span className="absolute -bottom-0.5 -right-1 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
-                      <RoleIcon role={char.role} size={15} glow={false} />
+                      <RoleIcon role={char.role} size={13} glow={false} />
                     </span>
                   </span>
 
-                  <div className="w-full text-center mt-1">
-                    <div className="text-xs font-bold text-[#F1EDE4] truncate">
+                  <div className="w-full text-center">
+                    <div className="text-[11px] font-bold text-[#F1EDE4] truncate">
                       {getDisplayRiderName(char, prog.formUnlocked && prog.activeForm === 'FINAL' ? 'FINAL' : 'BASE')}
                     </div>
-                    <div className="text-[10px] font-mono tabular-nums text-slate-400">
-                      {char.role} · {stats.power.toLocaleString()}
+                    <div className="text-[9.5px] font-mono tabular-nums text-slate-400">
+                      SPD {stats.spd} · {stats.power.toLocaleString()}
                     </div>
                   </div>
                 </button>
@@ -463,6 +665,17 @@ export const TeamView: React.FC<TeamViewProps> = ({
           </div>
         )}
       </section>
+
+      {showQueueModal && (
+        <SkillQueueModal
+          isOpen={showQueueModal}
+          modeScope="GLOBAL"
+          teamIds={save.teamIds}
+          combatSettings={combatSettings}
+          onSave={applyCombatSettings}
+          onClose={() => setShowQueueModal(false)}
+        />
+      )}
     </div>
   );
 };

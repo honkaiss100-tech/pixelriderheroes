@@ -1,23 +1,42 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowUpCircle,
+  ArrowUpDown,
   CheckCircle2,
   Circle,
   Film,
   Flame,
   ImagePlus,
+  LayoutGrid,
   Lock,
   Play,
   RotateCcw,
+  Search,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Swords,
+  X,
   Zap,
 } from 'lucide-react';
 import { CHARACTER_MAP, CHARACTERS } from '../data/characters';
 import { getCharLockReasonTh, isCharLocked, isRelicSetLocked } from '../data/contentLocks';
 import { ElementBadge } from './ElementBadge';
+import { ELEMENT_META } from '../utils/elementSystem';
+import {
+  getRiderEra,
+  getRiderEraLabel,
+  loadFavoriteRiderIds,
+  matchesRiderSearch,
+  OwnershipFilter,
+  RiderEraFilter,
+  RPG_UI,
+  toggleFavoriteRiderId,
+} from '../styles/rpgTokens';
+import { RiderCard } from './RiderCard';
+import { CharacterFilterSidebar } from './CharacterFilterSidebar';
 import {
   formatRelicStatValue,
   getRelicMultiUpgradeCost,
@@ -34,7 +53,7 @@ import {
 } from '../data/relics';
 import { RIDER_RELIC_VISUALS } from '../data/relicPixelArt';
 import { getDisplayRiderName, getEffectiveSkills, getRiderFormDef } from '../data/riderForms';
-import { AnimState, EquipSlot, EquipmentItem, PlayerSaveState, Rarity, RiderFormMode, RiderRole, SpriteMode } from '../types/game';
+import { AnimState, ElementType, EquipSlot, EquipmentItem, PlayerSaveState, Rarity, RiderFormMode, RiderRole, SpriteMode } from '../types/game';
 import { computeHeroStats, expNeededForLevel, RARITY_COLORS } from '../utils/gameLogic';
 import { evaluateMutekiUnlock, MUTEKI_ASSETS } from '../utils/mutekiUnlock';
 import { generateSpriteSheetPreview } from '../utils/pixelSpriteRenderer';
@@ -95,6 +114,16 @@ const EQUIP_SLOTS: { key: EquipSlot; label: string }[] = [
   { key: 'relic', label: `${RELIC_SLOT_META.relic.thLabel} · ${RELIC_SLOT_META.relic.hsrName}` },
 ];
 
+type HeroSortKey = 'POWER' | 'LEVEL' | 'SPD' | 'RARITY' | 'ID';
+
+const RARITY_SORT_RANK: Record<Rarity, number> = {
+  SECRET: 5,
+  UR: 4,
+  SSR: 3,
+  SR: 2,
+  R: 1,
+};
+
 export const HeroesView: React.FC<HeroesViewProps> = ({
   save,
   onLevelUp,
@@ -115,10 +144,18 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
   onConsumeFocusHero,
   onUploadCustomSprite,
 }) => {
+  const [viewMode, setViewMode] = useState<'COLLECTION' | 'DETAIL'>('COLLECTION');
+  const [sortBy, setSortBy] = useState<HeroSortKey>('POWER');
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('PR-001');
   const [activeTab, setActiveTab] = useState<HsrHeroTab>('DETAILS');
   const [rarityFilter, setRarityFilter] = useState<'ALL' | Rarity>('ALL');
   const [roleFilter, setRoleFilter] = useState<'ALL' | RiderRole>('ALL');
+  const [eraFilter, setEraFilter] = useState<RiderEraFilter>('ALL');
+  const [elementFilter, setElementFilter] = useState<'ALL' | ElementType>('ALL');
+  const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteRiderIds());
   const [spriteMode, setSpriteMode] = useState<SpriteMode>('BATTLE');
   const [animState, setAnimState] = useState<AnimState>('IDLE');
   const [showSpriteSheet, setShowSpriteSheet] = useState(false);
@@ -132,17 +169,84 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
     if (focusHeroId && CHARACTER_MAP[focusHeroId]) {
       setSelectedId(focusHeroId);
       setActiveTab('DETAILS');
+      setViewMode('DETAIL');
+      setMobileDetailOpen(false);
       onConsumeFocusHero?.();
     }
   }, [focusHeroId, onConsumeFocusHero]);
 
+  const countsByElement = useMemo(() => {
+    const map: Partial<Record<ElementType, number>> = {};
+    for (const c of CHARACTERS) {
+      map[c.element] = (map[c.element] ?? 0) + 1;
+    }
+    return map;
+  }, []);
+
+  const heroStatsMap = useMemo(() => {
+    const map: Record<string, { power: number; spd: number; level: number }> = {};
+    for (const c of CHARACTERS) {
+      const p = save.heroes[c.id];
+      const s = computeHeroStats(c, p, save.inventory, save.base?.research);
+      map[c.id] = { power: s.power, spd: s.spd, level: p?.level ?? 1 };
+    }
+    return map;
+  }, [save.heroes, save.inventory, save.base?.research]);
+
+  const hasActiveFilter =
+    rarityFilter !== 'ALL' ||
+    roleFilter !== 'ALL' ||
+    eraFilter !== 'ALL' ||
+    elementFilter !== 'ALL' ||
+    ownershipFilter !== 'ALL' ||
+    searchQuery.trim().length > 0;
+
+  const resetAllFilters = () => {
+    soundFx.tap();
+    setRarityFilter('ALL');
+    setRoleFilter('ALL');
+    setEraFilter('ALL');
+    setElementFilter('ALL');
+    setOwnershipFilter('ALL');
+    setSearchQuery('');
+  };
+
   const filteredChars = useMemo(() => {
-    return CHARACTERS.filter((c) => {
+    const list = CHARACTERS.filter((c) => {
       if (rarityFilter !== 'ALL' && c.rarity !== rarityFilter) return false;
       if (roleFilter !== 'ALL' && c.role !== roleFilter) return false;
-      return true;
+      if (eraFilter !== 'ALL' && getRiderEra(c) !== eraFilter) return false;
+      if (elementFilter !== 'ALL' && c.element !== elementFilter) return false;
+      const owned = Boolean(save.heroes[c.id]?.unlocked) && !isCharLocked(c.id);
+      if (ownershipFilter === 'OWNED' && !owned) return false;
+      if (ownershipFilter === 'UNOWNED' && owned) return false;
+      if (ownershipFilter === 'FAVORITES' && !favoriteIds.includes(c.id)) return false;
+      return matchesRiderSearch(c, searchQuery, [ELEMENT_META[c.element].labelTh]);
     });
-  }, [rarityFilter, roleFilter]);
+
+    return [...list].sort((a, b) => {
+      const sa = heroStatsMap[a.id] ?? { power: 0, spd: 0, level: 1 };
+      const sb = heroStatsMap[b.id] ?? { power: 0, spd: 0, level: 1 };
+      if (sortBy === 'POWER') {
+        return sb.power - sa.power || (RARITY_SORT_RANK[b.rarity] - RARITY_SORT_RANK[a.rarity]) || a.id.localeCompare(b.id);
+      }
+      if (sortBy === 'LEVEL') {
+        return sb.level - sa.level || sb.power - sa.power || a.id.localeCompare(b.id);
+      }
+      if (sortBy === 'SPD') {
+        return sb.spd - sa.spd || sb.power - sa.power || a.id.localeCompare(b.id);
+      }
+      if (sortBy === 'RARITY') {
+        return (RARITY_SORT_RANK[b.rarity] - RARITY_SORT_RANK[a.rarity]) || sb.power - sa.power || a.id.localeCompare(b.id);
+      }
+      return (a.codexIndex ?? 999) - (b.codexIndex ?? 999) || a.id.localeCompare(b.id);
+    });
+  }, [rarityFilter, roleFilter, eraFilter, elementFilter, ownershipFilter, favoriteIds, searchQuery, save.heroes, heroStatsMap, sortBy]);
+
+  const handleToggleFavorite = (charId: string) => {
+    soundFx.tap();
+    setFavoriteIds((prev) => toggleFavoriteRiderId(prev, charId));
+  };
 
   const selectedChar = CHARACTER_MAP[selectedId] || CHARACTERS[0];
   const isSelectedLocked = isCharLocked(selectedChar.id);
@@ -195,123 +299,525 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
 
   const rc = RARITY_COLORS[selectedChar.rarity];
 
-  return (
-    <div className="heroes-root flex flex-col gap-2.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
-      {/* COMPACT TOP HORIZONTAL CHARACTER ROSTER STRIP */}
-      <section className="heroes-roster-strip shrink-0 bg-[#0B0E1A]/95 border border-white/12 px-2.5 py-2 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1">
-            {(['ALL', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
-              <button
-                key={r}
-                onClick={() => {
-                  soundFx.tap();
-                  setRarityFilter(r);
-                }}
-                className={`heroes-rarity-btn min-h-[28px] px-2.5 text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border ${
-                  rarityFilter === r
-                    ? r === 'SECRET'
-                      ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-fuchsia-400 text-[#090B14] border-white'
-                      : 'bg-[#D9B675] text-[#090B14] border-[#FDE68A]'
-                    : 'bg-[#13182B] text-slate-300 border-white/10 hover:border-[#D9B675]/50'
-                }`}
-              >
-                {r === 'ALL' ? `ALL (${CHARACTERS.length})` : r}
-              </button>
-            ))}
+  const renderDetailPreviewPanel = (isDrawer: boolean) => {
+    const owned = Boolean(progress.unlocked) && !isSelectedLocked;
+    return (
+      <div className="flex flex-col h-full min-h-0 overflow-y-auto p-2.5 gap-2">
+        {/* Top badges & actions */}
+        <div className="flex items-start justify-between gap-1.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1 text-[9px] font-mono">
+              <span className={`px-1.5 py-0.5 bg-[#0B0E1A] border ${rc.border} ${rc.text} font-bold`}>
+                {selectedChar.rarity}
+              </span>
+              <span className="px-1.5 py-0.5 bg-[#0B0E1A] border border-cyan-500/35 text-cyan-200 font-bold">
+                {getRiderEraLabel(selectedChar)}
+              </span>
+              <RoleBadge role={selectedChar.role} size="sm" />
+            </div>
+            <h2
+              className="text-base sm:text-lg font-bold text-[#F1EDE4] leading-tight mt-1 truncate"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {getDisplayRiderName(selectedChar, formMode)}
+            </h2>
+            <div className="text-[10.5px] text-sky-300/90 flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <ElementBadge element={selectedChar.element} size="xs" />
+              <span className="truncate">
+                {formMode === 'FINAL' && formDef ? formDef.formTitle : selectedChar.title}
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {RIDER_ROLES.map((role) => {
-              const meta = ROLE_META[role];
-              const active = roleFilter === role;
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleToggleFavorite(selectedChar.id)}
+              aria-label="Toggle Favorite"
+              className={`w-7 h-7 border flex items-center justify-center cursor-pointer transition-colors ${
+                favoriteIds.includes(selectedChar.id)
+                  ? 'bg-amber-400/20 border-amber-300 text-amber-300'
+                  : 'bg-[#0B0E1A] border-[#263352] text-slate-400 hover:text-amber-200'
+              }`}
+            >
+              <Star className={`w-3.5 h-3.5 ${favoriteIds.includes(selectedChar.id) ? 'fill-amber-300' : ''}`} />
+            </button>
+            {isDrawer && (
+              <button
+                type="button"
+                onClick={() => setMobileDetailOpen(false)}
+                aria-label="Close detail panel"
+                className="w-7 h-7 bg-[#0B0E1A] border border-[#263352] text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Full-Body Pixel Showcase */}
+        <div
+          className={`relative flex flex-col items-center justify-center border-2 ${rc.border} bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.14),rgba(9,13,25,0.96))] py-2 min-h-[148px] shrink-0`}
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(34,211,238,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px)',
+            backgroundSize: '12px 12px',
+          }}
+        >
+          <div className="absolute top-1.5 left-1.5 text-[9px] font-mono font-bold px-1.5 py-0.5 bg-[#070B14]/90 border border-white/15 text-slate-200">
+            {owned ? `LV ${progress.level}` : isSelectedLocked ? 'LOCKED' : 'UNOWNED'}
+          </div>
+          <div className="absolute top-1.5 right-1.5 text-[9px] font-mono font-bold px-1.5 py-0.5 bg-[#070B14]/90 border border-cyan-500/35 text-cyan-200 tabular-nums">
+            CREST {String(progress.awakening ?? 0).padStart(2, '0')}
+          </div>
+
+          <PixelSprite
+            character={selectedChar}
+            mode="FULL_BODY"
+            anim="IDLE"
+            size={124}
+            formMode={formMode}
+            customImageUrl={progress.customFullBodyImage}
+            className={!owned ? 'grayscale contrast-75 opacity-70' : ''}
+          />
+
+          {/* Base / Final Form Toggle */}
+          {formDef && progress.formUnlocked && onToggleForm && (
+            <div className="mt-1 inline-flex border border-amber-400/50 bg-[#070B14]/90">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.tap();
+                  onToggleForm(selectedChar.id, 'BASE');
+                }}
+                className={`px-2.5 py-0.5 text-[9px] font-mono font-bold cursor-pointer transition-colors ${
+                  formMode === 'BASE' ? 'bg-cyan-400 text-[#090B14]' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                BASE
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.tap();
+                  onToggleForm(selectedChar.id, 'FINAL');
+                }}
+                className={`px-2.5 py-0.5 text-[9px] font-mono font-bold cursor-pointer transition-colors ${
+                  formMode === 'FINAL' ? 'bg-amber-400 text-[#090B14]' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {formDef.badgeLabel}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Stat Readout Grid */}
+        <div className="grid grid-cols-4 gap-1 shrink-0">
+          {[
+            { label: 'HP', value: stats.hp, color: 'text-emerald-300' },
+            { label: 'ATK', value: stats.atk, color: 'text-rose-300' },
+            { label: 'DEF', value: stats.def, color: 'text-sky-300' },
+            { label: 'SPD', value: stats.spd, color: 'text-amber-300' },
+          ].map((st) => (
+            <div key={st.label} className="bg-[#0B1020] border border-[#22304D] px-1.5 py-1 text-center">
+              <div className="text-[8px] font-mono text-slate-400 leading-none">{st.label}</div>
+              <div className={`text-[11px] font-mono font-black tabular-nums mt-0.5 ${st.color}`}>
+                {st.value.toLocaleString()}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-[#12182D] border border-[#D9B675]/55 px-2.5 py-1.5 flex items-center justify-between shrink-0">
+          <span className="text-[9.5px] font-mono font-bold text-[#FDE68A]/90">COMBAT POWER</span>
+          <span className="text-sm font-mono font-black tabular-nums text-[#FDE68A]">
+            {stats.power.toLocaleString()}
+          </span>
+        </div>
+
+        {/* Direct Navigation to All 5 Existing Workspace Tabs */}
+        <div className="space-y-1 shrink-0">
+          <div className="text-[9px] font-mono uppercase tracking-wider text-slate-400">
+            Rider Systems
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            {HSR_TABS.map((t) => {
+              const Icon = t.icon;
               return (
                 <button
-                  key={role}
+                  key={t.id}
+                  type="button"
                   onClick={() => {
                     soundFx.tap();
-                    setRoleFilter((prev) => (prev === role ? 'ALL' : role));
+                    setActiveTab(t.id);
+                    setEquipPickerSlot(null);
+                    setMobileDetailOpen(false);
+                    setViewMode('DETAIL');
                   }}
-                  title={meta.descTh}
-                  className={`min-h-[28px] px-2 text-[10px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap border inline-flex items-center gap-1 ${
-                    active
-                      ? meta.activeBtnClass
-                      : 'bg-[#13182B] text-slate-300 border-white/10 hover:border-white/35'
+                  className={`min-h-[32px] px-2 py-1 text-[10.5px] font-bold border bg-[#10172B] border-[#263455] text-slate-200 hover:border-cyan-300 hover:bg-[#192544] hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    t.id === 'DETAILS' ? 'col-span-2 border-[#D9B675]/60 text-[#FDE68A] bg-[#1D223A]' : ''
                   }`}
                 >
-                  <RoleIcon role={role} size={13} glow={active} />
-                  <span>{meta.label}</span>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t.label}</span>
                 </button>
               );
             })}
-            <span className="text-[11px] font-mono tabular-nums text-slate-400 ml-1">
-              ปลดล็อก <strong className="text-[#D9B675]">{unlockedCount}/{CHARACTERS.length}</strong>
-            </span>
           </div>
         </div>
+      </div>
+    );
+  };
 
-        {/* Horizontal Scrollable Portrait Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-          {filteredChars.map((char) => {
-            const p = save.heroes[char.id];
-            const isSelected = char.id === selectedChar.id;
-            const charRc = RARITY_COLORS[char.rarity];
-            const charLocked = isCharLocked(char.id);
-            return (
-              <button
-                key={char.id}
-                onClick={() => {
-                  soundFx.tap();
-                  setSelectedId(char.id);
-                  setEquipPickerSlot(null);
-                }}
-                className={`heroes-roster-card relative shrink-0 w-[68px] p-1 border transition-all cursor-pointer flex flex-col items-center ${
-                  isSelected
-                    ? 'border-[#FDE68A] bg-gradient-to-b from-[#2A2542] to-[#121629] ring-1 ring-[#D9B675]'
-                    : `${charRc.border} bg-[#101424] hover:bg-[#181E35]`
-                } ${charLocked ? 'opacity-45' : !p.unlocked ? 'opacity-60' : ''}`}
-              >
-                <div className="w-full flex items-center justify-between text-[8px] font-mono leading-none">
-                  <span className={`font-bold ${char.isLimited && char.rarity !== 'SECRET' ? 'text-teal-300' : charRc.text}`}>
-                    {char.rarity === 'SECRET' ? 'SEC' : char.isLimited ? 'LTD' : char.rarity}
-                  </span>
-                  <span className={charLocked ? 'text-rose-300' : 'text-slate-400'}>
-                    {p.unlocked && !charLocked ? `L${p.level}` : <Lock className="w-2.5 h-2.5 inline" />}
-                  </span>
+  return (
+    <div className={`${RPG_UI.shell} heroes-root flex flex-col gap-2 lg:h-full lg:min-h-0 lg:overflow-hidden`}>
+      {viewMode === 'COLLECTION' ? (
+        <>
+          {/* CZN-INSPIRED TOP COLLECTION HEADER */}
+          <section className={`shrink-0 ${RPG_UI.panelCyan} px-2.5 py-2 space-y-1.5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <LayoutGrid className="w-4 h-4 text-[#FDE68A] shrink-0" />
+                  <h1
+                    className="text-base sm:text-lg font-black tracking-wide text-[#F1EDE4] leading-none"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    HEROES
+                  </h1>
                 </div>
-                <div className="relative my-0.5">
-                  <PixelSprite
-                    character={char}
-                    mode="FULL_BODY"
-                    anim="IDLE"
-                    size={38}
-                    formMode={p.formUnlocked && p.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
-                    customImageUrl={p.customFullBodyImage}
-                    className={!p.unlocked || charLocked ? 'grayscale contrast-75' : ''}
+                <span className="text-[10.5px] font-mono tabular-nums text-slate-300 bg-[#080C18] border border-[#22304D] px-2 py-0.5 whitespace-nowrap">
+                  <strong className="text-[#FDE68A]">{unlockedCount}/{CHARACTERS.length}</strong>
+                  <span className="text-slate-600 mx-1">·</span>
+                  <span className="text-cyan-300">{filteredChars.length} shown</span>
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Search */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-cyan-300/70 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search Rider..."
+                    aria-label="Search Riders"
+                    className="min-h-[28px] w-32 sm:w-44 pl-7 pr-2 bg-[#080C18] border border-cyan-500/35 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-300"
                   />
-                  <span className="absolute -bottom-0.5 -right-1 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
-                    <RoleIcon role={char.role} size={11} glow={false} />
-                  </span>
                 </div>
-                <div className="text-[9.5px] font-semibold text-[#F1EDE4] truncate w-full text-center leading-tight">
-                  {char.name}
+
+                {/* Sort Select */}
+                <label className="relative inline-flex items-center">
+                  <ArrowUpDown className="w-3 h-3 text-[#FDE68A] absolute left-2 pointer-events-none" />
+                  <select
+                    aria-label="Sort Riders"
+                    value={sortBy}
+                    onChange={(e) => {
+                      soundFx.tap();
+                      setSortBy(e.target.value as HeroSortKey);
+                    }}
+                    className="min-h-[28px] pl-6 pr-2 bg-[#080C18] border border-[#D9B675]/45 text-[10.5px] font-mono font-bold text-[#FDE68A] focus:outline-none focus:border-[#FDE68A] cursor-pointer"
+                  >
+                    <option value="POWER">SORT: POWER</option>
+                    <option value="LEVEL">SORT: LEVEL</option>
+                    <option value="SPD">SORT: SPD</option>
+                    <option value="RARITY">SORT: RARITY</option>
+                    <option value="ID">SORT: ID</option>
+                  </select>
+                </label>
+
+                {/* Mobile/Tablet Inspector Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setMobileDetailOpen(true);
+                  }}
+                  className="lg:hidden min-h-[28px] px-2.5 bg-[#12192E] border border-cyan-400/50 text-cyan-200 text-[10.5px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>INFO</span>
+                </button>
+
+                {/* Direct button to 5-tab Upgrade Workspace */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setViewMode('DETAIL');
+                  }}
+                  className="min-h-[28px] px-2.5 bg-[#FDE68A] hover:bg-amber-200 text-[#090B14] border border-white text-[10.5px] font-mono font-black inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>UPGRADE</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Compact Single-Band Filter Row: Rarity / Era / Ownership / Role */}
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+              {(['ALL', 'SECRET', 'UR', 'SSR', 'SR', 'R'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setRarityFilter(r);
+                  }}
+                  className={`${RPG_UI.filterBtnBase} min-h-[25px] px-2 text-[9.5px] shrink-0 ${
+                    rarityFilter === r
+                      ? r === 'SECRET'
+                        ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-fuchsia-400 text-[#090B14] border-white'
+                        : RPG_UI.filterBtnActive
+                      : RPG_UI.filterBtnIdle
+                  }`}
+                >
+                  {r === 'ALL' ? 'ALL' : r}
+                </button>
+              ))}
+
+              <span className="w-px h-4 bg-white/15 mx-0.5 shrink-0" />
+
+              {(['HEISEI', 'REIWA', 'SPECIAL'] as const).map((era) => (
+                <button
+                  key={era}
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setEraFilter((prev) => (prev === era ? 'ALL' : era));
+                  }}
+                  className={`${RPG_UI.filterBtnBase} min-h-[25px] px-2 text-[9.5px] shrink-0 ${
+                    eraFilter === era ? RPG_UI.filterBtnActiveCyan : RPG_UI.filterBtnIdle
+                  }`}
+                >
+                  {era}
+                </button>
+              ))}
+
+              <span className="w-px h-4 bg-white/15 mx-0.5 shrink-0" />
+
+              {(['OWNED', 'UNOWNED', 'FAVORITES'] as const).map((own) => (
+                <button
+                  key={own}
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setOwnershipFilter((prev) => (prev === own ? 'ALL' : own));
+                  }}
+                  className={`${RPG_UI.filterBtnBase} min-h-[25px] px-2 text-[9.5px] shrink-0 inline-flex items-center gap-1 ${
+                    ownershipFilter === own ? RPG_UI.filterBtnActivePurple : RPG_UI.filterBtnIdle
+                  }`}
+                >
+                  {own === 'FAVORITES' && <Star className="w-2.5 h-2.5" />}
+                  <span>{own === 'FAVORITES' ? `FAV (${favoriteIds.length})` : own}</span>
+                </button>
+              ))}
+
+              <span className="w-px h-4 bg-white/15 mx-0.5 shrink-0" />
+
+              {RIDER_ROLES.map((role) => {
+                const meta = ROLE_META[role];
+                const active = roleFilter === role;
+                return (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => {
+                      soundFx.tap();
+                      setRoleFilter((prev) => (prev === role ? 'ALL' : role));
+                    }}
+                    title={meta.descTh}
+                    className={`${RPG_UI.filterBtnBase} min-h-[25px] px-1.5 text-[9.5px] shrink-0 inline-flex items-center gap-1 ${
+                      active ? meta.activeBtnClass : RPG_UI.filterBtnIdle
+                    }`}
+                  >
+                    <RoleIcon role={role} size={11} glow={active} />
+                    <span>{meta.label}</span>
+                  </button>
+                );
+              })}
+
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="min-h-[25px] px-2 text-[9.5px] font-mono font-bold text-rose-200 bg-rose-950/70 border border-rose-400/50 hover:bg-rose-900/70 shrink-0 cursor-pointer ml-auto"
+                >
+                  RESET
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* MAIN CZN 3-AREA LAYOUT: LEFT ELEMENT SIDEBAR | CENTER GRID | RIGHT DETAIL PANEL */}
+          <section className="flex-1 min-h-0 flex gap-2 overflow-hidden relative">
+            <CharacterFilterSidebar
+              selectedElement={elementFilter}
+              onSelectElement={setElementFilter}
+              countsByElement={countsByElement}
+            />
+
+            {/* Scrollable Adaptive Rider Card Grid */}
+            <div className="flex-1 min-w-0 min-h-0 overflow-y-auto pr-0.5 bg-[#060913]/85 border-2 border-[#1E2942] p-2">
+              {filteredChars.length > 0 ? (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 min-[1900px]:grid-cols-8 gap-2">
+                  {filteredChars.map((char) => (
+                    <RiderCard
+                      key={char.id}
+                      char={char}
+                      prog={save.heroes[char.id]}
+                      isSelected={char.id === selectedChar.id}
+                      isFavorite={favoriteIds.includes(char.id)}
+                      onSelect={() => {
+                        soundFx.tap();
+                        setSelectedId(char.id);
+                        setEquipPickerSlot(null);
+                      }}
+                      onOpenDetail={() => {
+                        soundFx.tap();
+                        setSelectedId(char.id);
+                        setEquipPickerSlot(null);
+                        setViewMode('DETAIL');
+                      }}
+                      onToggleFavorite={() => handleToggleFavorite(char.id)}
+                    />
+                  ))}
                 </div>
-                {charLocked && (
-                  <span className="absolute top-3.5 left-1/2 -translate-x-1/2 px-1 bg-rose-950/95 border border-rose-400/70 text-rose-200 text-[6.5px] font-mono font-bold whitespace-nowrap">
-                    ปิด
-                  </span>
-                )}
-                {!charLocked && p.formUnlocked && p.activeForm === 'FINAL' && (
-                  <span className="absolute top-0.5 left-1/2 -translate-x-1/2 px-1 bg-amber-400 text-[#090B14] text-[7px] font-mono font-bold">
-                    FORM
-                  </span>
-                )}
-                {isSelected && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#D9B675]" />}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+              ) : (
+                <div className="h-full min-h-[180px] flex flex-col items-center justify-center gap-2 text-center p-4">
+                  <div className="text-sm font-mono font-bold text-slate-300">
+                    No Riders match the active filters.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-xs font-mono font-bold cursor-pointer hover:bg-cyan-500/30"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Desktop Right Detail Panel */}
+            <aside
+              aria-label="Selected Rider Details"
+              className="hidden lg:flex w-[285px] xl:w-[320px] shrink-0 flex-col bg-[#080C18]/95 border-2 border-[#1E2942] overflow-hidden"
+            >
+              {renderDetailPreviewPanel(false)}
+            </aside>
+
+            {/* Mobile / Compact Landscape Slide-over Detail Drawer */}
+            {mobileDetailOpen && (
+              <div className="lg:hidden fixed inset-0 z-50 flex justify-end">
+                <div
+                  className="absolute inset-0 bg-black/70"
+                  onClick={() => setMobileDetailOpen(false)}
+                />
+                <aside className="relative z-10 w-[290px] max-w-[90vw] h-full bg-[#080C18] border-l-2 border-cyan-400/60 shadow-2xl overflow-hidden">
+                  {renderDetailPreviewPanel(true)}
+                </aside>
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <>
+          {/* COMPACT DETAIL-MODE TOP BAR WITH BACK TO COLLECTION + QUICK RIDER STRIP */}
+          <section className={`heroes-roster-strip shrink-0 ${RPG_UI.panelCyan} px-2.5 py-2 space-y-1.5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setViewMode('COLLECTION');
+                    setEquipPickerSlot(null);
+                  }}
+                  className="min-h-[28px] px-2.5 bg-[#12192E] hover:bg-[#1C2847] border border-cyan-400/55 text-cyan-200 text-[10.5px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Collection</span>
+                </button>
+                <span className="text-[11px] font-mono font-bold text-[#F1EDE4]">
+                  {getDisplayRiderName(selectedChar, formMode)}
+                </span>
+              </div>
+
+              <span className="text-[11px] font-mono tabular-nums text-slate-300">
+                Owned <strong className="text-[#FDE68A]">{unlockedCount}/{CHARACTERS.length}</strong>
+                <span className="text-slate-600 mx-1">·</span>
+                Shown <strong className="text-cyan-300">{filteredChars.length}</strong>
+              </span>
+            </div>
+
+            {/* Horizontal Scrollable Portrait Switcher */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+              {filteredChars.map((char) => {
+                const p = save.heroes[char.id];
+                const isSelected = char.id === selectedChar.id;
+                const charRc = RARITY_COLORS[char.rarity];
+                const charLocked = isCharLocked(char.id);
+                return (
+                  <button
+                    key={char.id}
+                    onClick={() => {
+                      soundFx.tap();
+                      setSelectedId(char.id);
+                      setEquipPickerSlot(null);
+                    }}
+                    className={`heroes-roster-card relative shrink-0 w-[68px] p-1 border transition-all cursor-pointer flex flex-col items-center ${
+                      isSelected
+                        ? 'border-[#FDE68A] bg-gradient-to-b from-[#2A2542] to-[#121629] ring-1 ring-[#D9B675]'
+                        : `${charRc.border} bg-[#101424] hover:bg-[#181E35]`
+                    } ${charLocked ? 'opacity-45' : !p.unlocked ? 'opacity-60' : ''}`}
+                  >
+                    <div className="w-full flex items-center justify-between text-[8px] font-mono leading-none">
+                      <span className={`font-bold ${char.isLimited && char.rarity !== 'SECRET' ? 'text-teal-300' : charRc.text}`}>
+                        {char.rarity === 'SECRET' ? 'SEC' : char.isLimited ? 'LTD' : char.rarity}
+                      </span>
+                      <span className={charLocked ? 'text-rose-300' : 'text-slate-400'}>
+                        {p.unlocked && !charLocked ? `L${p.level}` : <Lock className="w-2.5 h-2.5 inline" />}
+                      </span>
+                    </div>
+                    <div className="relative my-0.5">
+                      <PixelSprite
+                        character={char}
+                        mode="FULL_BODY"
+                        anim="IDLE"
+                        size={38}
+                        formMode={p.formUnlocked && p.activeForm === 'FINAL' ? 'FINAL' : 'BASE'}
+                        customImageUrl={p.customFullBodyImage}
+                        className={!p.unlocked || charLocked ? 'grayscale contrast-75' : ''}
+                      />
+                      <span className="absolute -bottom-0.5 -right-1 bg-[#090B14]/90 border border-white/15 p-[1px] leading-none">
+                        <RoleIcon role={char.role} size={11} glow={false} />
+                      </span>
+                    </div>
+                    <div className="text-[9.5px] font-semibold text-[#F1EDE4] truncate w-full text-center leading-tight">
+                      {char.name}
+                    </div>
+                    {favoriteIds.includes(char.id) && (
+                      <Star className="w-2.5 h-2.5 text-amber-300 fill-amber-300 absolute top-0.5 right-0.5" />
+                    )}
+                    {charLocked && (
+                      <span className="absolute top-3.5 left-1/2 -translate-x-1/2 px-1 bg-rose-950/95 border border-rose-400/70 text-rose-200 text-[6.5px] font-mono font-bold whitespace-nowrap">
+                        ปิด
+                      </span>
+                    )}
+                    {!charLocked && p.formUnlocked && p.activeForm === 'FINAL' && (
+                      <span className="absolute top-0.5 left-1/2 -translate-x-1/2 px-1 bg-amber-400 text-[#090B14] text-[7px] font-mono font-bold">
+                        FORM
+                      </span>
+                    )}
+                    {isSelected && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#D9B675]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
       {/* FULL-HEIGHT 3-PANE CHARACTER WORKSPACE */}
       <section className="heroes-workspace-grid flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:overflow-hidden items-stretch">
@@ -389,10 +895,25 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
                   </span>
                 </div>
               </div>
-              <div className="bg-[#0B0E1A] border border-[#D9B675]/50 px-2.5 py-1 text-right">
-                <div className="text-[9px] font-mono text-slate-400">POWER</div>
-                <div className="text-sm font-mono tabular-nums font-bold text-[#FDE68A]">
-                  {stats.power.toLocaleString()}
+              <div className="flex items-start gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleFavorite(selectedChar.id)}
+                  aria-label="Toggle Favorite"
+                  title={favoriteIds.includes(selectedChar.id) ? 'Remove from Favorites' : 'Add to Favorites'}
+                  className={`p-1.5 border cursor-pointer transition-colors ${
+                    favoriteIds.includes(selectedChar.id)
+                      ? 'bg-amber-400/20 border-amber-300 text-amber-300'
+                      : 'bg-[#0B0E1A] border-[#263352] text-slate-400 hover:text-amber-200 hover:border-amber-300/60'
+                  }`}
+                >
+                  <Star className={`w-4 h-4 ${favoriteIds.includes(selectedChar.id) ? 'fill-amber-300' : ''}`} />
+                </button>
+                <div className="bg-[#0B0E1A] border border-[#D9B675]/50 px-2.5 py-1 text-right">
+                  <div className="text-[9px] font-mono text-slate-400">POWER</div>
+                  <div className="text-sm font-mono tabular-nums font-bold text-[#FDE68A]">
+                    {stats.power.toLocaleString()}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1684,6 +2205,8 @@ export const HeroesView: React.FC<HeroesViewProps> = ({
           )}
         </div>
       </section>
+        </>
+      )}
 
       {previewUltimate && (
         <UltimateCutscene

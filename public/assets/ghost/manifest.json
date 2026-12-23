@@ -2,11 +2,11 @@
   "character": "Kamen Rider Ghost (Ore Damashii)",
   "characterId": "PR-018",
   "sourceSheets": [
-    "/assets/aistudio/IMG_3189_69c9b954.png",
-    "/assets/aistudio/IMG_3190_ceef8406.png"
+    "/assets/aistudio/IMG_3397_b267ee7a.png",
+    "/assets/aistudio/IMG_3398_3453948e.png"
   ],
   "nativeReference": "Ex-Aid (IDLE height 64px)",
-  "scaleFactor": 0.257028,
+  "scaleFactor": 0.25498,
   "scalingMethod": "nearest-neighbor",
   "smoothing": false,
   "poses": {
@@ -15,337 +15,337 @@
       "label": "01 IDLE (GHOST STANCE)",
       "width": 41,
       "height": 64,
-      "pivotX": 19,
+      "pivotX": 20,
       "pivotY": 63,
       "airborne": false,
       "sourceBox": [
-        84,
-        100,
-        270,
-        356
+        96,
+        101,
+        256,
+        351
       ],
       "sourceBodyBox": [
         98,
-        104,
+        101,
         256,
         351
       ]
     },
     "ghost_run": {
       "file": "/assets/ghost/poses/ghost_run.png",
-      "label": "02 RUN / SPECTRAL DASH",
-      "width": 52,
-      "height": 60,
-      "pivotX": 39,
-      "pivotY": 59,
+      "label": "02 RUN / FLOAT",
+      "width": 65,
+      "height": 57,
+      "pivotX": 40,
+      "pivotY": 56,
       "airborne": false,
       "sourceBox": [
-        306,
-        104,
-        582,
-        356
+        316,
+        111,
+        569,
+        334
       ],
       "sourceBodyBox": [
-        367,
-        116,
+        381,
+        111,
         569,
-        350
+        335
       ]
     },
     "ghost_atk_blade": {
       "file": "/assets/ghost/poses/ghost_atk_blade.png",
-      "label": "03 GAN GUN SABER (BLADE)",
-      "width": 67,
-      "height": 63,
-      "pivotX": 21,
-      "pivotY": 62,
+      "label": "03 ATK 1 (SLASH)",
+      "width": 77,
+      "height": 64,
+      "pivotX": 28,
+      "pivotY": 63,
       "airborne": false,
       "sourceBox": [
-        640,
-        96,
-        940,
-        356
+        638,
+        102,
+        939,
+        352
       ],
       "sourceBodyBox": [
-        652,
-        103,
-        912,
-        351
+        638,
+        102,
+        939,
+        353
       ]
     },
     "ghost_atk_gun": {
       "file": "/assets/ghost/poses/ghost_atk_gun.png",
-      "label": "04 GAN GUN SABER (GUN)",
-      "width": 61,
+      "label": "04 ATK 2 (GUN MODE)",
+      "width": 85,
       "height": 62,
-      "pivotX": 20,
+      "pivotX": 31,
       "pivotY": 61,
       "airborne": false,
       "sourceBox": [
-        968,
-        100,
-        1316,
-        356
+        981,
+        108,
+        1312,
+        352
       ],
       "sourceBodyBox": [
         981,
-        111,
-        1217,
-        351
+        108,
+        1312,
+        353
       ]
     },
     "ghost_dodge": {
       "file": "/assets/ghost/poses/ghost_dodge.png",
-      "label": "05 SPECTRAL DODGE",
-      "width": 45,
-      "height": 64,
-      "pivotX": 19,
-      "pivotY": 63,
+      "label": "05 GAN GUN SABER (NAGINATA)",
+      "width": 77,
+      "height": 66,
+      "pivotX": 34,
+      "pivotY": 65,
       "airborne": false,
       "sourceBox": [
-        84,
-        428,
-        344,
-        696
+        50,
+        433,
+        352,
+        691
       ],
       "sourceBodyBox": [
-        99,
-        441,
-        274,
-        690
+        49,
+        433,
+        352,
+        691
       ]
     },
     "ghost_hurt": {
       "file": "/assets/ghost/poses/ghost_hurt.png",
       "label": "06 HURT",
-      "width": 49,
-      "height": 66,
-      "pivotX": 19,
-      "pivotY": 65,
+      "width": 53,
+      "height": 67,
+      "pivotX": 23,
+      "pivotY": 66,
       "airborne": false,
       "sourceBox": [
-        404,
-        424,
-        622,
-        696
+        403,
+        430,
+        609,
+        692
       ],
       "sourceBodyBox": [
         419,
-        433,
+        430,
         609,
-        690
+        693
       ]
     },
     "ghost_prep": {
       "file": "/assets/ghost/poses/ghost_prep.png",
       "label": "07 OMEGA DRIVE PREP",
-      "width": 35,
-      "height": 67,
-      "pivotX": 17,
-      "pivotY": 66,
+      "width": 56,
+      "height": 52,
+      "pivotX": 28,
+      "pivotY": 51,
       "airborne": false,
       "sourceBox": [
-        684,
-        424,
-        906,
-        696
+        682,
+        491,
+        899,
+        692
       ],
       "sourceBodyBox": [
-        728,
-        431,
-        862,
-        690
+        687,
+        491,
+        867,
+        693
       ]
     },
     "ghost_omega_kick": {
       "file": "/assets/ghost/poses/ghost_omega_kick.png",
-      "label": "08 OMEGA DRIVE (KICK)",
-      "width": 68,
-      "height": 55,
-      "pivotX": 34,
-      "pivotY": 28,
+      "label": "08 RIDER KICK (OMEGA DRIVE)",
+      "width": 76,
+      "height": 59,
+      "pivotX": 35,
+      "pivotY": 30,
       "airborne": true,
       "sourceBox": [
-        958,
-        420,
-        1272,
-        668
+        950,
+        422,
+        1247,
+        651
       ],
       "sourceBodyBox": [
-        972,
-        425,
-        1235,
-        638
+        950,
+        422,
+        1247,
+        651
       ]
     }
   },
   "finisher": {
     "ghost_finisher_01_driver": {
       "file": "/assets/ghost/finisher/ghost_finisher_01_driver.png",
-      "label": "01 DRIVER ACTIVATION",
-      "width": 45,
-      "height": 64,
-      "pivotX": 19,
-      "pivotY": 63,
+      "label": "01 EYECON PULL (CHARGE)",
+      "width": 69,
+      "height": 63,
+      "pivotX": 23,
+      "pivotY": 62,
       "airborne": false,
       "sourceBox": [
-        84,
-        94,
-        288,
-        356
+        68,
+        122,
+        337,
+        367
       ],
       "sourceBodyBox": [
-        100,
-        104,
-        276,
-        351
+        68,
+        122,
+        337,
+        366
       ]
     },
     "ghost_finisher_02_init": {
       "file": "/assets/ghost/finisher/ghost_finisher_02_init.png",
-      "label": "02 OMEGA DRIVE INIT",
-      "width": 40,
-      "height": 58,
-      "pivotX": 19,
-      "pivotY": 57,
+      "label": "02 OMEGA DRIVE PREP",
+      "width": 56,
+      "height": 52,
+      "pivotX": 28,
+      "pivotY": 51,
       "airborne": false,
       "sourceBox": [
-        374,
-        100,
-        638,
-        356
+        682,
+        491,
+        899,
+        692
       ],
       "sourceBodyBox": [
-        431,
-        129,
-        589,
-        353
+        687,
+        491,
+        867,
+        693
       ]
     },
     "ghost_finisher_03_ascension": {
       "file": "/assets/ghost/finisher/ghost_finisher_03_ascension.png",
-      "label": "03 SPECTRAL ASCENSION",
-      "width": 47,
-      "height": 68,
-      "pivotX": 24,
+      "label": "03 SPIRIT FLOAT (ASCENT)",
+      "width": 59,
+      "height": 67,
+      "pivotX": 30,
       "pivotY": 34,
       "airborne": true,
       "sourceBox": [
-        716,
-        82,
-        942,
-        354
+        390,
+        88,
+        619,
+        349
       ],
       "sourceBodyBox": [
-        740,
-        85,
-        920,
+        419,
+        88,
+        603,
         349
       ]
     },
     "ghost_finisher_04_kick_prep": {
       "file": "/assets/ghost/finisher/ghost_finisher_04_kick_prep.png",
-      "label": "04 KICK PREPARATION",
-      "width": 48,
-      "height": 53,
-      "pivotX": 24,
-      "pivotY": 27,
+      "label": "04 EMBLEM FORMING",
+      "width": 72,
+      "height": 64,
+      "pivotX": 36,
+      "pivotY": 32,
       "airborne": true,
       "sourceBox": [
-        992,
-        86,
-        1272,
-        344
+        690,
+        95,
+        971,
+        346
       ],
       "sourceBodyBox": [
-        1072,
-        99,
-        1258,
-        312
+        690,
+        95,
+        971,
+        346
       ]
     },
     "ghost_finisher_05_kick": {
       "file": "/assets/ghost/finisher/ghost_finisher_05_kick.png",
-      "label": "05 OMEGA DRIVE KICK",
-      "width": 51,
-      "height": 52,
-      "pivotX": 26,
-      "pivotY": 26,
+      "label": "05 KICK DESCENDING",
+      "width": 68,
+      "height": 57,
+      "pivotX": 31,
+      "pivotY": 29,
       "airborne": true,
       "sourceBox": [
-        40,
-        424,
-        326,
-        688
+        1016,
+        114,
+        1280,
+        336
       ],
       "sourceBodyBox": [
-        111,
-        442,
-        310,
-        647
+        1016,
+        114,
+        1280,
+        336
       ]
     },
     "ghost_finisher_06_impact": {
       "file": "/assets/ghost/finisher/ghost_finisher_06_impact.png",
-      "label": "06 SPECTRAL IMPACT",
-      "width": 45,
-      "height": 51,
-      "pivotX": 23,
-      "pivotY": 26,
+      "label": "06 IMPACT (OMEGA DRIVE)",
+      "width": 81,
+      "height": 61,
+      "pivotX": 34,
+      "pivotY": 31,
       "airborne": true,
       "sourceBox": [
-        346,
-        428,
-        672,
-        690
+        35,
+        450,
+        352,
+        689
       ],
       "sourceBodyBox": [
-        393,
-        446,
-        566,
-        643
+        62,
+        450,
+        352,
+        689
       ]
     },
     "ghost_finisher_07_recovery": {
       "file": "/assets/ghost/finisher/ghost_finisher_07_recovery.png",
-      "label": "07 RECOVERY",
-      "width": 47,
-      "height": 68,
-      "pivotX": 24,
-      "pivotY": 34,
-      "airborne": true,
+      "label": "07 LANDING / SLIDE",
+      "width": 68,
+      "height": 49,
+      "pivotX": 38,
+      "pivotY": 48,
+      "airborne": false,
       "sourceBox": [
-        720,
-        416,
-        948,
-        698
+        363,
+        502,
+        630,
+        693
       ],
       "sourceBodyBox": [
-        743,
-        420,
-        923,
-        688
+        363,
+        502,
+        630,
+        694
       ]
     },
     "ghost_finisher_08_ending": {
       "file": "/assets/ghost/finisher/ghost_finisher_08_ending.png",
-      "label": "08 ENDING POSE",
-      "width": 32,
-      "height": 67,
-      "pivotX": 16,
-      "pivotY": 66,
+      "label": "08 VICTORY / IDLE POSE",
+      "width": 41,
+      "height": 66,
+      "pivotX": 20,
+      "pivotY": 65,
       "airborne": false,
       "sourceBox": [
-        1068,
-        416,
-        1242,
-        698
+        1082,
+        434,
+        1241,
+        693
       ],
       "sourceBodyBox": [
-        1091,
-        425,
-        1213,
-        690
+        1093,
+        433,
+        1223,
+        692
       ]
     }
   },

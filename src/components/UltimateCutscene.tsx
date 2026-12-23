@@ -153,7 +153,33 @@ const HIT_POPUPS_MUTEKI = [
   { id: 'mhit-4', text: 'K.O. / CLEAR!', top: '62%', left: '56%', delay: 280, bg: 'from-emerald-400 via-cyan-500 to-violet-600', border: '#FDE047' },
 ];
 
-export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
+interface CutsceneErrorBoundaryProps {
+  onErrorFallback: () => void;
+  children: React.ReactNode;
+}
+
+interface CutsceneErrorBoundaryState {
+  hasError: boolean;
+}
+
+class CutsceneErrorBoundary extends React.Component<CutsceneErrorBoundaryProps, CutsceneErrorBoundaryState> {
+  state: CutsceneErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): CutsceneErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(): void {
+    this.props.onErrorFallback();
+  }
+
+  render(): React.ReactNode {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+const UltimateCutsceneInner: React.FC<UltimateCutsceneProps> = (props) => {
   if (props.character.id === 'PR-001') {
     return <KuugaUltimateCutscene {...props} />;
   }
@@ -212,6 +238,38 @@ export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
     return <DecadeUltimateCutscene {...props} />;
   }
   return <ExAidUltimateCutscene {...props} />;
+};
+
+export const UltimateCutscene: React.FC<UltimateCutsceneProps> = (props) => {
+  const finishedRef = useRef(false);
+  const onCompleteRef = useRef(props.onComplete);
+  onCompleteRef.current = props.onComplete;
+
+  const finishSafely = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onCompleteRef.current();
+  };
+
+  useEffect(() => {
+    finishedRef.current = false;
+    const expectedMs = getUltimateCutsceneDurationMs(
+      props.character.id,
+      props.speedMultiplier ?? 1,
+      props.formMode ?? 'BASE'
+    );
+    const watchdogMs = Math.max(4000, expectedMs + 3000);
+    const timer = window.setTimeout(finishSafely, watchdogMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [props.character.id, props.speedMultiplier, props.formMode]);
+
+  return (
+    <CutsceneErrorBoundary onErrorFallback={finishSafely}>
+      <UltimateCutsceneInner {...props} onComplete={finishSafely} />
+    </CutsceneErrorBoundary>
+  );
 };
 
 const ExAidUltimateCutscene: React.FC<UltimateCutsceneProps> = ({

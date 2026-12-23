@@ -4662,8 +4662,64 @@ html[data-landscape-tier="wide"] .shop-product-grid {
   }
 }
 
+/* ================= UNIFIED CHARACTER UI REDESIGN 3.0 ================= */
+:root {
+  --rpg-bg-deep: #090b14;
+  --rpg-bg-panel: #0b0f1e;
+  --rpg-bg-sub: #080c18;
+  --rpg-accent-cyan: #22d3ee;
+  --rpg-accent-gold: #d9b675;
+  --rpg-accent-gold-bright: #fde68a;
+  --rpg-accent-purple: #a855f7;
+  --rpg-border: #1e2942;
+}
 
+.rpg-ui-shell {
+  width: 100%;
+  max-width: min(100%, 1920px);
+  margin-inline: auto;
+  min-width: 0;
+  color: #f1ede4;
+}
 
+.rpg-ui-shell img,
+.rpg-ui-shell canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
 
+/* Compact mobile landscape (667x375, 844x390) */
+@media (max-height: 440px) and (orientation: landscape) {
+  .rpg-ui-shell {
+    font-size: 12px;
+  }
+  .heroes-roster-card {
+    width: 60px !important;
+    padding: 3px !important;
+  }
+  .heroes-pedestal-box {
+    min-height: 112px !important;
+  }
+  .heroes-pedestal-ring-outer {
+    width: 118px !important;
+    height: 118px !important;
+  }
+  .heroes-pedestal-ring-inner {
+    width: 82px !important;
+    height: 82px !important;
+  }
+  .team-slot-card {
+    min-height: 124px !important;
+    padding: 0.45rem !important;
+  }
+  .codex-roster-list {
+    max-height: 240px !important;
+  }
+}
 
-
+/* Ultrawide clamp (2560x1080) — prevent awkward horizontal stretching */
+@media (min-width: 2000px) {
+  .rpg-ui-shell {
+    padding-inline: clamp(1rem, 2vw, 2.5rem);
+  }
+}

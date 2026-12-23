@@ -136,6 +136,7 @@ export interface SkillDefinition {
   buffTurns?: number;
   healPercent?: number;
   energyCost?: number;
+  cooldown?: number;
   apDelta?: number;
   energyGain?: number;
   enemyDefDownPct?: number;
@@ -573,7 +574,74 @@ export interface HomeCustomizationState {
   themeId: HomeThemeId;
 }
 
+export type BattleControlMode = 'AUTO' | 'HYBRID' | 'MANUAL';
+
+export type SkillQueueScope =
+  | 'GLOBAL'
+  | 'INFINITE'
+  | 'STORY'
+  | 'DIMENSION'
+  | 'CRISIS'
+  | 'RAID'
+  | 'TOWER'
+  | 'ARENA';
+
+export type SkillQueueTargetPolicy =
+  | 'AUTO'
+  | 'LOWEST_HP_ENEMY'
+  | 'HIGHEST_ATK_ENEMY'
+  | 'BOSS_FIRST'
+  | 'LOWEST_HP_ALLY'
+  | 'SELF';
+
+export type SkillQueueCondition =
+  | 'ALWAYS'
+  | 'ENEMY_COUNT_GE_2'
+  | 'ENEMY_COUNT_EQ_1'
+  | 'BOSS_PRESENT'
+  | 'SELF_HP_BELOW_60'
+  | 'ALLY_HP_BELOW_60'
+  | 'AP_GE_3'
+  | 'ENERGY_FULL'
+  | 'ENEMY_DEBUFFED';
+
+export type SkillQueueSlot = 'BASIC' | 'ACTIVE' | 'ULTIMATE' | 'GUARD';
+
+export interface SkillQueueEntry {
+  id: string;
+  riderId: string;
+  skillSlot: SkillQueueSlot;
+  skillName: string;
+  priority: number;
+  targetingPolicy: SkillQueueTargetPolicy;
+  requiredAp: number;
+  requiredEnergy: number;
+  cooldownRequired: number;
+  condition: SkillQueueCondition;
+  enabled: boolean;
+}
+
+export interface SkillQueuePreset {
+  id: string;
+  name: string;
+  modeScope: SkillQueueScope;
+  teamIds: (string | null)[];
+  entries: SkillQueueEntry[];
+  controlMode: BattleControlMode;
+  updatedAt: number;
+}
+
+export interface CombatSettingsState {
+  controlMode: BattleControlMode;
+  activePresetId: string;
+  modePresetMap: Partial<Record<SkillQueueScope, string>>;
+  presets: SkillQueuePreset[];
+  globalSkillIntervalEnabled: boolean;
+}
+
 export interface PlayerSaveState {
+  saveVersion?: number;
+  combatSettings?: CombatSettingsState;
   playerName: string;
   profile?: CommanderProfileState;
   homeCustomization?: HomeCustomizationState;

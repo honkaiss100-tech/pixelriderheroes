@@ -284,6 +284,7 @@ export interface ElementalDamageParams {
   critMult?: number;
   extraMult?: number; // conditional skills + relic 2pc + skill scaling etc.
   variance?: number; // defaults to random 0.94..1.06
+  rng?: () => number;
   minDamageFloor?: number;
 }
 
@@ -324,7 +325,7 @@ export function computeFinalElementalDamage(params: ElementalDamageParams): Elem
   const variance =
     typeof params.variance === 'number'
       ? params.variance
-      : 0.94 + Math.random() * 0.12;
+      : 0.94 + (params.rng ? params.rng() : Math.random()) * 0.12;
 
   const damage = Math.max(
     params.minDamageFloor ?? 15,

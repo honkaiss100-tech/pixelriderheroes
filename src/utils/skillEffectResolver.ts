@@ -215,8 +215,9 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
   isSupportAction: boolean;
   consumedStacks?: number;
   isUltimate?: boolean;
+  rng?: () => number;
 }): SkillUtilityResult<T> {
-  const { actorUid, skill, adapter, totalDamageDealt, isSupportAction, consumedStacks = 0, isUltimate = false } = params;
+  const { actorUid, skill, adapter, totalDamageDealt, isSupportAction, consumedStacks = 0, isUltimate = false, rng = Math.random } = params;
   const units = params.units.map((u) => ({ ...u }));
   const logs: string[] = [];
   const popups: SkillEffectPopup[] = [];
@@ -293,7 +294,7 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
     }
     if (skill.selfShieldPct && skill.selfShieldPct > 0) {
       const chance = skill.selfShieldChance ?? 1;
-      if (chance >= 1 || Math.random() < chance) {
+      if (chance >= 1 || rng() < chance) {
         const amt = Math.round((units[actorIdx].maxHp * skill.selfShieldPct) / 100);
         units[actorIdx] = addShield(units[actorIdx], amt, Boolean(skill.gaugeGuard));
         popups.push({
@@ -375,7 +376,7 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
 
   if (skill.randomTeamStatBuff && aliveAllies.length > 0) {
     const pct = skill.buffPercent ?? 25;
-    const roll = Math.floor(Math.random() * 3);
+    const roll = Math.floor(rng() * 3);
     const label = roll === 0 ? `ATK +${pct}%` : roll === 1 ? `DEF +${pct}%` : `SPD +${pct}%`;
     aliveAllies.forEach((i) => {
       if (roll === 0) {
@@ -514,7 +515,7 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
 
   if (skill.teamCritBuffPct && skill.teamCritBuffPct > 0) {
     const chance = skill.teamCritChance ?? 1;
-    if (chance >= 1 || Math.random() < chance) {
+    if (chance >= 1 || rng() < chance) {
       aliveAllies.forEach((i) => {
         units[i] = {
           ...units[i],
@@ -645,7 +646,7 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
   if (skill.randomAllyEnergyGain && skill.randomAllyEnergyGain > 0 && aliveAllies.length > 0) {
     const pool = aliveAllies.filter((i) => i !== actorIdx && units[i].energy < 100);
     const chosenPool = pool.length > 0 ? pool : aliveAllies;
-    const pick = chosenPool[Math.floor(Math.random() * chosenPool.length)];
+    const pick = chosenPool[Math.floor(rng() * chosenPool.length)];
     units[pick] = { ...units[pick], energy: Math.min(100, units[pick].energy + skill.randomAllyEnergyGain) };
     popups.push({ uid: units[pick].uid, text: `+${skill.randomAllyEnergyGain} EN`, kind: 'ENERGY' });
   }
@@ -722,7 +723,7 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
   }
   if (skill.bonusApAmount && skill.bonusApAmount > 0) {
     const chance = skill.bonusApChance ?? 1;
-    if (chance >= 1 || Math.random() < chance) {
+    if (chance >= 1 || rng() < chance) {
       bonusApDelta += skill.bonusApAmount;
       popups.push({ uid: actorUid, text: `BONUS +${skill.bonusApAmount} AP`, kind: 'ENERGY' });
       logs.push(`⚡ ${units[actorIdx].name} ได้รับ AP โบนัส +${skill.bonusApAmount} หน่วย`);
