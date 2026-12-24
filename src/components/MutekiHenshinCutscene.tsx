@@ -705,7 +705,7 @@ export const MutekiHenshinCutscene: React.FC<MutekiHenshinCutsceneProps> = ({
                     • <strong>No Continues!:</strong> อมตะ INVINCIBLE (0 DMG!) เมื่อเปิดเกม และ CRIT Rate +15%
                   </p>
                   <p className="text-slate-200 leading-relaxed">
-                    • <strong>Golden Shine (2 AP):</strong> โจมตีหมู่ 220% ATK มอบ Debuff Immunity และ Rider Aegis 2 เทิร์น
+                    • <strong>Golden Shine (CD 4T):</strong> โจมตีหมู่ 220% ATK มอบ Debuff Immunity และ Rider Aegis 2 เทิร์น
                   </p>
                   <p className="text-slate-200 leading-relaxed">
                     • <strong>Hyper Critical Sparking:</strong> ไม้ตายสีรุ้ง 480% ATK (ไม่สน DEF) ล้างดีบัฟทั้งหมดของทีมทันที!

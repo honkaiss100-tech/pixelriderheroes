@@ -37,7 +37,7 @@ export const ROLE_META: Record<RiderRole, RoleMeta> = {
     bgClass: 'bg-emerald-950/60',
     activeBtnClass: 'bg-emerald-600/90 text-white border-emerald-300',
     glowClass: 'drop-shadow-[0_0_4px_rgba(52,211,153,0.55)]',
-    descTh: 'ซัพพอร์ต AP / เร่งเทิร์น / บัฟทีม',
+    descTh: 'ซัพพอร์ต Energy / เร่งเทิร์น / บัฟทีม',
   },
   Tank: {
     role: 'Tank',

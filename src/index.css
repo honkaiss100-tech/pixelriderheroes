@@ -4723,3 +4723,53 @@ html[data-landscape-tier="wide"] .shop-product-grid {
     padding-inline: clamp(1rem, 2vw, 2.5rem);
   }
 }
+
+/* ============================================================================
+ * NEO PIXEL INTERFACE — CHARACTER COLLECTION & DETAILS (Light Theme)
+ * ============================================================================ */
+.neo-pixel-shell {
+  --neo-bg: #e9edf1;
+  --neo-surface: #fafbfc;
+  --neo-text: #252c36;
+  --neo-muted: #748697;
+  --neo-accent: #18a6c4;
+  --neo-action: #f28a35;
+  --neo-border: #cbd5e1;
+  background-color: var(--neo-bg);
+  color: var(--neo-text);
+  font-family: var(--font-sans);
+}
+
+.neo-pixel-shell .pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.neo-pixel-bg-grid {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(37, 44, 54, 0.08) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+@keyframes neo-stage-float {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-6px);
+    opacity: 0.85;
+  }
+}
+
+.neo-stage-particle {
+  animation: neo-stage-float 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-stage-particle {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+

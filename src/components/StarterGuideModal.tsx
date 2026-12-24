@@ -295,13 +295,13 @@ export const StarterGuideModal: React.FC<StarterGuideModalProps> = ({
                 </div>
                 <ul className="space-y-1.5 text-slate-200 leading-relaxed">
                   <li>
-                    • <strong className="text-emerald-300">AUTO / MANUAL:</strong> ปุ่ม AUTO ให้ตัวละครสู้เองอัตโนมัติ เหมาะสำหรับฟาร์มไว (กด <strong className="text-sky-300">2x</strong> เร่งความเร็วได้) หรือกดปิดเป็น MANUAL เพื่อเลือกการ์ดโจมตีเอง
+                    • <strong className="text-emerald-300">AUTO / HYBRID / MANUAL:</strong> เลือกให้ทีมใช้คิวสกิลอัตโนมัติ (Q1→Q2→Q3 วนลูป) หรือสลับกดเองได้ทุกเมื่อโดยคิวที่บันทึกไว้ไม่หาย
                   </li>
                   <li>
-                    • <strong className="text-cyan-300">แต้ม AP (สูงสุด 5):</strong> ใช้ท่า Basic เพื่อเพิ่ม +1 AP, ใช้ Active Skill (1–2 AP) หรือกด Guard (+1 AP) เพื่อกางโล่และเพิ่ม DEF +25%
+                    • <strong className="text-cyan-300">Hybrid Cooldown &amp; Formation:</strong> สกิล Active มีคูลดาวน์เฉพาะตัว (2–4T) + Global CD (1T) · แถวหน้า DEF +10% / แถวหลัง ATK +10%
                   </li>
                   <li>
-                    • <strong className="text-amber-300">ท่าไม้ตาย (Energy 100):</strong> เมื่อหลอดสีฟ้าใต้ HP เต็ม 100 จะใช้ท่าไม้ตายประจำตัวพร้อมคัทซีนพิเศษโดยไม่เสีย AP!
+                    • <strong className="text-amber-300">Energy (100) &amp; Ultimate CD:</strong> Basic +20 EN, Active +25 EN, Guard +15 EN, โดนตี +5 EN — ใช้ไม้ตายได้เมื่อ Energy เต็ม 100 และ Ultimate CD = 0!
                   </li>
                 </ul>
               </div>

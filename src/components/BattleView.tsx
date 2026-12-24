@@ -29,6 +29,8 @@ import {
   ElementType,
   EnemyDefinition,
   EquipmentItem,
+  FormationRow,
+  FormationSlotId,
   PlayerSaveState,
   RelicSetId,
   RiderFormMode,
@@ -75,13 +77,9 @@ import {
   computeTeamAuraSummary,
   countUnitDebuffs,
   dispelTrackers,
-  getActiveSkillApCost,
-  getBasicSkillApGain,
   getEffectiveUnitSpd,
   INITIAL_BUFF_TRACKERS,
-  MAX_TEAM_AP,
   resolveBonusDropPct,
-  START_TEAM_AP,
   UnitBuffTrackers,
 } from '../utils/combatBuffEngine';
 import {
@@ -104,27 +102,37 @@ import {
 } from '../utils/relicSetMechanics';
 import {
   advanceSideInTurnOrder,
+  applyFormationStatBonuses,
+  assignEnemyFormationPosition,
   buildRoundTurnOrder,
   computeCanonicalSkillScale,
-  consumeBonusApBudget,
+  consumeUltimateEnergy,
   createActionExecutionLock,
+  createEnergyGrantLedger,
   createExtraTurnLedger,
-  createRoundApGuard,
+  createPersistentQueueCursor,
+  DEFAULT_COMBAT_CONFIG,
   evaluateBossPhase,
+  findRiderFormationPosition,
+  getCanonicalActionEnergyGain,
   getCanonicalActiveCooldown,
+  getCanonicalGlobalCooldown,
+  getCanonicalUltimateCooldown,
   getTurnOrderPreview,
-  GUARD_AP_GAIN,
+  grantEnergySafely,
   GUARD_DEF_BUFF_PCT,
   GUARD_DEF_BUFF_TURNS,
   GUARD_ENERGY_GAIN,
   GUARD_SHIELD_PCT,
   isDebuffResisted,
   normalizeCombatSettings,
+  normalizeFormationSlots,
   popNextLivingExtraTurn,
   releaseActionLock,
   resetExtraTurnLedgerForNewRound,
   resolveActivePresetForMode,
   resolveSingleEnemyTarget,
+  resolveSingleHeroTarget,
   selectSkillFromQueue,
   tryAcquireActionLock,
   tryEnqueueExtraTurn,
@@ -137,6 +145,8 @@ interface BattleUnit extends UnitBuffTrackers {
   uid: string;
   side: 'HERO' | 'ENEMY';
   slotIndex?: number;
+  row?: FormationRow;
+  formationSlotId?: FormationSlotId;
   name: string;
   charDef?: CharacterDefinition;
   enemyDef?: EnemyDefinition;
@@ -153,6 +163,8 @@ interface BattleUnit extends UnitBuffTrackers {
   relic4PcSets?: RelicSetId[];
   energy: number;
   skillCooldown: number;
+  globalSkillCooldown: number;
+  ultimateCooldown: number;
   defBuffPercent: number;
   defBuffTurns: number;
   defDebuffPercent: number;
@@ -560,7 +572,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const evoltoUltShownRef = useRef(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [showStatsDrawer, setShowStatsDrawer] = useState(false);
-  const [teamAp, setTeamAp] = useState(START_TEAM_AP);
   const [resultSummary, setResultSummary] = useState<BattleResultSummary | null>(null);
   const [autoNextEnabled, setAutoNextEnabled] = useState(true);
   const [autoAdvanceSec, setAutoAdvanceSec] = useState<number | null>(null);
@@ -578,18 +589,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const isOverlayRef = useRef(isOverlayOpen);
   const isBackgroundRef = useRef(isBackgroundMode);
   const speedRef = useRef(speedMult);
-  const teamApRef = useRef(START_TEAM_AP);
   const timerRef = useRef<number | null>(null);
   const waveAdvanceTimerRef = useRef<number | null>(null);
   const turnCursorRef = useRef<{ idx: number; round: number }>({ idx: 0, round: 1 });
   const pendingBonusTurnUidRef = useRef<string | null>(null);
   const extraTurnLedgerRef = useRef(createExtraTurnLedger());
-  const roundApGuardRef = useRef(createRoundApGuard(1));
+  const energyLedgerRef = useRef(createEnergyGrantLedger());
+  const queueCursorRef = useRef(createPersistentQueueCursor());
+  const actionSeqRef = useRef(0);
   const actionLockRef = useRef(createActionExecutionLock());
   const isCurrentActionExtraTurnRef = useRef(false);
   const selectedEnemyUidRef = useRef<string | null>(null);
   const combatSettingsRef = useRef(combatSettings);
-  const lastGlobalSkillRoundRef = useRef<number | null>(null);
   const roundNumRef = useRef(1);
   const relicTriggerRef = useRef(createRelicTriggerState());
   const manualAdvanceRef = useRef<(() => void) | null>(null);
@@ -619,12 +630,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
   onBattleVictoryRef.current = onBattleVictory;
   onInfiniteDefeatRef.current = onInfiniteDefeat;
   onTransitionToStageRef.current = onTransitionToStage;
-
-  const updateTeamAp = useCallback((nextVal: number) => {
-    const clamped = Math.max(0, Math.min(MAX_TEAM_AP, nextVal));
-    teamApRef.current = clamped;
-    setTeamAp(clamped);
-  }, []);
 
   const teamPower = computeTeamPower(save);
 
@@ -755,12 +760,18 @@ export const BattleView: React.FC<BattleViewProps> = ({
       .filter((i) => i.equippedToCharId)
       .map((i) => `${i.uid}@${i.level}@${i.equippedToCharId}`)
       .join(',');
-    return `${teamDigest}::${gearDigest}`;
-  }, [save.heroes, save.inventory, save.teamIds]);
+    const formDigest = (save.formationSlots || []).map((id) => id || '_').join(',');
+    return `${teamDigest}::${formDigest}::${gearDigest}`;
+  }, [save.formationSlots, save.heroes, save.inventory, save.teamIds]);
 
   const buildInitialUnits = useCallback(
     (targetStage: StageDefinition): BattleUnit[] => {
       const currentSave = latestSaveRef.current;
+      const normalizedFormation = normalizeFormationSlots(
+        currentSave.formationSlots,
+        currentSave.teamIds,
+        CHARACTER_MAP
+      );
       const heroes: BattleUnit[] = [];
       currentSave.teamIds.forEach((charId, idx) => {
         if (!charId) return;
@@ -773,28 +784,41 @@ export const BattleView: React.FC<BattleViewProps> = ({
         const profile = resolveRiderBuffProfile(char, formMode);
         const ironDefMult = profile.passive === 'IRON_BODY' ? 1.1 : 1;
         const masteryCritAdd = profile.passive === 'TACTICAL_MASTERY' ? 10 : 0;
+        const pos = findRiderFormationPosition(charId, normalizedFormation, idx);
+        // Apply Front Row DEF +10% / Back Row ATK +10% dynamically (never mutates base stats)
+        const formed = applyFormationStatBonuses(
+          { atk: stats.atk, def: Math.round(stats.def * ironDefMult) },
+          pos.row
+        );
         heroes.push({
           uid: `hero-${char.id}-${idx}`,
           side: 'HERO',
-          slotIndex: idx,
+          slotIndex: pos.slotIndex,
+          row: pos.row,
+          formationSlotId: pos.slotId,
           name: getDisplayRiderName(char, formMode),
           charDef: char,
           formMode,
           customImageUrl: prog.customBattleImage,
           maxHp: stats.hp,
           hp: stats.hp,
-          atk: stats.atk,
-          def: Math.round(stats.def * ironDefMult),
+          atk: formed.atk,
+          def: formed.def,
           spd: stats.spd,
           critRatePct: (stats.critRatePct ?? 15) + masteryCritAdd,
           critDmgPct: stats.critDmgPct,
           relicBonuses: stats.relicBonuses,
           relic4PcSets: stats.activeFourPieceSetIds,
           energy: Math.min(
-            100,
-            (char.id === 'PR-L01' || isMuteki ? 50 : 40) + (stats.startEnergyBonus || 0)
+            DEFAULT_COMBAT_CONFIG.energy.maxEnergy,
+            (char.id === 'PR-L01' || isMuteki
+              ? DEFAULT_COMBAT_CONFIG.energy.startEnergySpecial
+              : DEFAULT_COMBAT_CONFIG.energy.startEnergyDefault) +
+              (stats.startEnergyBonus || 0)
           ),
           skillCooldown: 0,
+          globalSkillCooldown: 0,
+          ultimateCooldown: 0,
           defBuffPercent: 0,
           defBuffTurns: 0,
           defDebuffPercent: 0,
@@ -814,9 +838,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
           : 0;
         const startEn =
           e.spriteId === 'evolto-ultimate' ? 55 : e.isBoss ? 25 : 0;
+        const pos = assignEnemyFormationPosition(idx, targetStage.enemies.length, Boolean(e.isBoss));
         return {
           uid: `enemy-${e.id}-${idx}`,
           side: 'ENEMY',
+          row: pos.row,
+          formationSlotId: pos.slotId,
           name: e.name,
           enemyDef: e,
           maxHp: e.hp,
@@ -826,6 +853,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
           spd: e.spd,
           energy: startEn,
           skillCooldown: kit.active ? 1 : 99,
+          globalSkillCooldown: 0,
+          ultimateCooldown: 0,
           defBuffPercent: 0,
           defBuffTurns: 0,
           defDebuffPercent: 0,
@@ -1039,8 +1068,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
       }
 
       const effSkills = getEffectiveSkills(charDef, actor.formMode || 'BASE');
-      const activeApCost = getActiveSkillApCost(effSkills.activeSkill);
       const isExtraTurn = isCurrentActionExtraTurnRef.current;
+      const actionId = `act-h-${++actionSeqRef.current}`;
 
       let actionType: HeroActionType = requestedAction;
       const validation = validateHeroAction({
@@ -1048,23 +1077,26 @@ export const BattleView: React.FC<BattleViewProps> = ({
         actorAlive: actor.hp > 0,
         actorEnergy: actor.energy,
         actorSkillCooldown: actor.skillCooldown,
+        actorGlobalCooldown: actor.globalSkillCooldown,
+        actorUltimateCooldown: actor.ultimateCooldown,
         actorSilenceTurns: actor.silenceTurns,
         actorFreezeTurns: actor.freezeTurns,
-        teamAp: teamApRef.current,
+        actorStunTurns: actor.stunTurns ?? 0,
         activeSkill: effSkills.activeSkill,
         basicSkill: effSkills.basicSkill,
         ultimateSkill: effSkills.ultimateSkill,
         hasLivingEnemy: enemiesAlive.length > 0,
       });
-      if (!validation.allowed && validation.reason !== 'FROZEN') {
+      if (!validation.allowed && validation.reason !== 'FROZEN' && validation.reason !== 'STUNNED') {
         if (validation.reason === 'SILENCED') {
           spawnPopup(actor.uid, 'SILENCED', 'damage');
         }
         actionType = 'BASIC';
       }
 
-      // Start-of-turn Freeze / Cronus PAUSE check
-      if (actor.freezeTurns > 0) {
+      // Start-of-turn Freeze / Cronus PAUSE / Stun check
+      if (actor.freezeTurns > 0 || (actor.stunTurns ?? 0) > 0) {
+        const wasFrozen = actor.freezeTurns > 0;
         actor = decayExtendedTrackers(actor);
         if (actor.defBuffTurns > 0) {
           actor.defBuffTurns -= 1;
@@ -1088,11 +1120,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
           actor.defDebuffTurns -= 1;
           if (actor.defDebuffTurns === 0) actor.defDebuffPercent = 0;
         }
+        if (!isExtraTurn) {
+          if (actor.skillCooldown > 0) actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+          if (actor.globalSkillCooldown > 0) actor.globalSkillCooldown = Math.max(0, actor.globalSkillCooldown - 1);
+          if (actor.ultimateCooldown > 0) actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
+        }
         currentUnits[actorIdx] = actor;
         unitsRef.current = currentUnits;
         setUnits([...currentUnits]);
-        spawnPopup(actor.uid, 'PAUSED / FROZEN!', 'damage');
-        pushLog(`❄ ${actor.name} ถูกหยุดเวลา / แช่แข็ง ข้ามเทิร์นนี้!`);
+        spawnPopup(actor.uid, wasFrozen ? 'PAUSED / FROZEN!' : 'STUNNED!', 'damage');
+        pushLog(wasFrozen ? `❄ ${actor.name} ถูกหยุดเวลา / แช่แข็ง ข้ามเทิร์นนี้!` : `⚡ ${actor.name} มึนงง ข้ามเทิร์นนี้!`);
         timerRef.current = window.setTimeout(nextTurnCallback, Math.round(520 / speedRef.current));
         return;
       }
@@ -1167,17 +1204,26 @@ export const BattleView: React.FC<BattleViewProps> = ({
         if (actor.regenTurns === 0) actor.regenPct = 0;
       }
       if (actionType === 'GUARD') {
-        updateTeamAp(teamApRef.current + GUARD_AP_GAIN);
         setUnitAnim(actor.uid, 'SKILL', 560);
         if (!isBackgroundRef.current) soundFx.buff('sfx');
         const guardShield = Math.round(actor.maxHp * GUARD_SHIELD_PCT);
-        actor.energy = Math.min(100, actor.energy + GUARD_ENERGY_GAIN);
+        const enRes = grantEnergySafely({
+          currentEnergy: actor.energy,
+          source: isExtraTurn ? 'EXTRA_ACTION' : 'GUARD',
+          actionId,
+          unitUid: actor.uid,
+          ledger: energyLedgerRef.current,
+          overrideAmount: GUARD_ENERGY_GAIN,
+        });
+        actor.energy = enRes.nextEnergy;
         actor.defBuffPercent = Math.max(actor.defBuffPercent, GUARD_DEF_BUFF_PCT);
         actor.defBuffTurns = Math.max(actor.defBuffTurns, GUARD_DEF_BUFF_TURNS);
         actor.shieldHp = Math.max(actor.shieldHp, guardShield);
         actor.maxShieldHp = Math.max(actor.maxShieldHp, guardShield);
         if (!isExtraTurn) {
-          if (actor.skillCooldown > 0) actor.skillCooldown -= 1;
+          if (actor.skillCooldown > 0) actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+          if (actor.globalSkillCooldown > 0) actor.globalSkillCooldown = Math.max(0, actor.globalSkillCooldown - 1);
+          if (actor.ultimateCooldown > 0) actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
           if (actor.invincibleTurns > 0) actor.invincibleTurns -= 1;
           if (actor.immunityTurns > 0) actor.immunityTurns -= 1;
           if (actor.defDebuffTurns > 0) {
@@ -1191,8 +1237,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
         unitsRef.current = currentUnits;
         setUnits([...currentUnits]);
         spawnVfx(actor.uid, 'SHIELD');
-        spawnPopup(actor.uid, `SHLD+${guardShield} · +1 AP`, 'buff');
-        pushLog(`${actor.name} Guard (Shield +${guardShield}, DEF +25%, +1 AP)`);
+        spawnPopup(actor.uid, `SHLD+${guardShield}${enRes.gained > 0 ? ` · +${enRes.gained} EN` : ''}`, 'buff');
+        pushLog(`${actor.name} Guard (Shield +${guardShield}, DEF +25%, +${enRes.gained} EN)`);
 
         timerRef.current = window.setTimeout(() => {
           if (unitsRef.current.some((u) => u.side === 'ENEMY' && u.hp > 0)) {
@@ -1256,8 +1302,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
         charDef,
       });
 
+      const plannedActiveCd = getCanonicalActiveCooldown(charDef, effSkills.activeSkill);
+      const plannedGlobalCd = getCanonicalGlobalCooldown(charDef, effSkills.activeSkill);
+      const plannedUltCd = getCanonicalUltimateCooldown(charDef, effSkills.ultimateSkill);
+
       if (actionType === 'BASIC') {
-        updateTeamAp(teamApRef.current + getBasicSkillApGain(skill));
         const basicPose =
           charDef.id === 'PR-005'
             ? resolveOooAttackAnim({ action: 'BASIC', hitCount: oooHitIdx, formMode: actor.formMode })
@@ -1276,7 +1325,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
           }
         }, Math.round(130 / spdScale));
       } else if (actionType === 'ACTIVE') {
-        updateTeamAp(teamApRef.current - activeApCost);
         if (isOffensiveSkill) {
           setUnitAnim(actor.uid, 'DASH', Math.round(320 / spdScale));
           spawnAttackPhase(actor.uid, attackVfxType, attackPalette, 'START');
@@ -1294,10 +1342,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
         });
         const tag =
           skill.target === 'ALL_ENEMIES'
-            ? `AOE · ${activeApCost} AP`
+            ? `AOE · CD ${plannedActiveCd}T`
             : skill.target === 'SINGLE_ENEMY'
-              ? `SINGLE · ${activeApCost} AP`
-              : `SUPPORT · ${activeApCost} AP`;
+              ? `SINGLE · CD ${plannedActiveCd}T`
+              : `SUPPORT · CD ${plannedActiveCd}T`;
         triggerCutIn(
           charDef,
           actor.customImageUrl,
@@ -1341,22 +1389,42 @@ export const BattleView: React.FC<BattleViewProps> = ({
       }
 
       if (actionType === 'ULTIMATE') {
-        actor.energy = 0;
-        if ((skill.apDelta ?? 0) > 0) {
-          updateTeamAp(teamApRef.current + skill.apDelta!);
-          spawnPopup(actor.uid, `+${skill.apDelta} AP`, 'buff');
+        const consumed = consumeUltimateEnergy(
+          actor.energy,
+          effSkills.ultimateSkill.energyCost ?? DEFAULT_COMBAT_CONFIG.energy.ultimateCost
+        );
+        actor.energy = consumed.nextEnergy;
+        actor.ultimateCooldown = plannedUltCd;
+        if (!isExtraTurn) {
+          if (actor.skillCooldown > 0) actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+          if (actor.globalSkillCooldown > 0) actor.globalSkillCooldown = Math.max(0, actor.globalSkillCooldown - 1);
         }
       } else {
-        const baseGain = skill.energyGain ?? (actionType === 'ACTIVE' ? 35 : 25);
-        const basicBonus = actionType === 'BASIC' ? (actor.relicBonuses?.basicEnergyGainPct || 0) : 0;
-        const regenBonus = actor.relicBonuses?.energyRegenEffPct || 0;
-        const energyGain = Math.round(baseGain * (1 + (basicBonus + regenBonus) / 100));
-        actor.energy = Math.min(100, actor.energy + energyGain);
-      }
-      if (actionType === 'ACTIVE') {
-        actor.skillCooldown = getCanonicalActiveCooldown(charDef, effSkills.activeSkill);
-      } else if (!isExtraTurn && actor.skillCooldown > 0) {
-        actor.skillCooldown -= 1;
+        const baseGain = getCanonicalActionEnergyGain(actionType === 'ACTIVE' ? 'ACTIVE' : 'BASIC');
+        const bonusPct =
+          (actionType === 'BASIC' ? (actor.relicBonuses?.basicEnergyGainPct || 0) : 0) +
+          (actor.relicBonuses?.energyRegenEffPct || 0);
+        const enRes = grantEnergySafely({
+          currentEnergy: actor.energy,
+          source: isExtraTurn ? 'EXTRA_ACTION' : actionType === 'ACTIVE' ? 'ACTIVE_SKILL' : 'BASIC_ATTACK',
+          actionId,
+          unitUid: actor.uid,
+          ledger: energyLedgerRef.current,
+          overrideAmount: baseGain,
+          bonusPct,
+        });
+        actor.energy = enRes.nextEnergy;
+        if (actionType === 'ACTIVE') {
+          actor.skillCooldown = plannedActiveCd;
+          actor.globalSkillCooldown = plannedGlobalCd;
+          if (!isExtraTurn && actor.ultimateCooldown > 0) {
+            actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
+          }
+        } else if (!isExtraTurn) {
+          if (actor.skillCooldown > 0) actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+          if (actor.globalSkillCooldown > 0) actor.globalSkillCooldown = Math.max(0, actor.globalSkillCooldown - 1);
+          if (actor.ultimateCooldown > 0) actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
+        }
       }
 
       if (!isExtraTurn) {
@@ -2070,16 +2138,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
           }
           util.popups.forEach((p) => spawnPopup(p.uid, p.text, popupKindToTone(p.kind)));
           util.logs.forEach((l) => pushLog(l));
-          if (util.bonusApDelta !== 0) {
-            const allowedDelta = consumeBonusApBudget(
-              roundApGuardRef.current,
-              util.bonusApDelta,
-              turnCursorRef.current.round
-            );
-            if (allowedDelta !== 0) {
-              updateTeamAp(teamApRef.current + allowedDelta);
-            }
-          }
           if (util.extraTurnUid) {
             if (tryEnqueueExtraTurn(extraTurnLedgerRef.current, util.extraTurnUid)) {
               pendingBonusTurnUidRef.current = util.extraTurnUid;
@@ -2120,15 +2178,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
           latest = postActionRelic.units;
           postActionRelic.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
           postActionRelic.logs.forEach((l) => pushLog(l));
-
-          // 2-Pc AP Bonus Chance (OOO / Kabuto) on AP-generating skills (respects round AP cap)
-          if ((actor.relicBonuses?.bonusApChancePct || 0) > 0 && (skill.apDelta ?? 0) > 0 && Math.random() < (actor.relicBonuses!.bonusApChancePct || 0) / 100) {
-            const allowed = consumeBonusApBudget(roundApGuardRef.current, 1, turnCursorRef.current.round);
-            if (allowed > 0) {
-              updateTeamAp(teamApRef.current + allowed);
-              spawnPopup(actor.uid, '+1 BONUS AP!', 'buff');
-            }
-          }
 
           unitsRef.current = latest;
           setUnits([...latest]);
@@ -2225,7 +2274,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         );
       }
     },
-    [finishBattle, pushLog, save.heroes, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnBattleExplosion, spawnPopup, spawnVfx, triggerArenaImpact, triggerCutIn, updateTeamAp]
+    [finishBattle, pushLog, save.heroes, setUnitAnim, spawnArenaAttack, spawnAttackPhase, spawnBattleExplosion, spawnPopup, spawnVfx, triggerArenaImpact, triggerCutIn]
   );
 
   const executeEnemyTurn = useCallback(
@@ -2328,13 +2377,27 @@ export const BattleView: React.FC<BattleViewProps> = ({
         }
       }
 
+      const wasFrozenOrStunned = actor.freezeTurns > 0 || (actor.stunTurns ?? 0) > 0;
+      if (wasFrozenOrStunned) {
+        actor = decayExtendedTrackers(actor);
+        if (actor.skillCooldown > 0) actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+        if (actor.ultimateCooldown > 0) actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
+        currentUnits[actorIdx] = actor;
+        unitsRef.current = currentUnits;
+        setUnits([...currentUnits]);
+        spawnPopup(actor.uid, actor.freezeTurns > 0 ? 'FROZEN!' : 'STUNNED!', 'damage');
+        pushLog(`⚡ ${actor.name} ติดสถานะควบคุม ข้ามเทิร์นนี้!`);
+        timerRef.current = window.setTimeout(nextTurnCallback, Math.round(460 / speedRef.current));
+        return;
+      }
+
       const wasSilenced = actor.silenceTurns > 0;
       if (wasSilenced) {
         spawnPopup(actor.uid, 'SILENCED', 'damage');
       }
 
-      // Choose action: ULTIMATE (EN>=100) > ACTIVE (CD<=0) > BASIC
-      const canUseUlt = !wasSilenced && Boolean(enemyKit.ultimate) && actor.energy >= 100;
+      // Choose action: ULTIMATE (EN>=100 AND Ult CD===0) > ACTIVE (CD<=0) > BASIC
+      const canUseUlt = !wasSilenced && Boolean(enemyKit.ultimate) && actor.energy >= 100 && actor.ultimateCooldown <= 0;
       const canUseActive = !wasSilenced && !canUseUlt && Boolean(enemyKit.active) && actor.skillCooldown <= 0;
       const chosenSkill = canUseUlt
         ? enemyKit.ultimate!
@@ -2364,13 +2427,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
       if (actionSlot === 'ULTIMATE') {
         actor.energy = 0;
+        actor.ultimateCooldown = enemyDef.isBoss ? 3 : 2;
         actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
       } else if (actionSlot === 'ACTIVE') {
-        actor.energy = Math.min(100, actor.energy + 22);
+        actor.energy = Math.min(100, actor.energy + DEFAULT_COMBAT_CONFIG.energy.activeSkillGain);
         actor.skillCooldown = chosenSkill.cooldownTurns ?? 2;
+        if (actor.ultimateCooldown > 0) actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
       } else {
-        actor.energy = Math.min(100, actor.energy + 28);
-        if (actor.skillCooldown > 0) actor.skillCooldown -= 1;
+        actor.energy = Math.min(100, actor.energy + DEFAULT_COMBAT_CONFIG.energy.basicAttackGain);
+        if (actor.skillCooldown > 0) actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+        if (actor.ultimateCooldown > 0) actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
       }
 
       // Decay enemy own buff/debuff timers (skip permanent debuffImmunity >= 50)
@@ -2515,8 +2581,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
         } else if (chosenSkill.target === 'HIGHEST_ATK_HERO') {
           pickedTargets = [[...aliveHeroes].sort((a, b) => b.atk - a.atk)[0]];
         } else if (chosenSkill.target === 'SINGLE') {
-          const pool = tauntingHeroes.length > 0 ? tauntingHeroes : aliveHeroes;
-          pickedTargets = [pool[Math.floor(Math.random() * pool.length)]];
+          const bypassToBack = actionSlot === 'ACTIVE' && (enemyDef.element === 'Shadow' || enemyDef.element === 'Psychic');
+          const pickedHero = resolveSingleHeroTarget(aliveHeroes, Math.random, {
+            preferFrontRow: !bypassToBack,
+            bypassToBackRow: bypassToBack,
+          });
+          pickedTargets = pickedHero ? [pickedHero] : [];
         }
 
         // 4. Steal buffs/shields to self Energy Barrier (Evolto Ultimate Planet Devourer)
@@ -2659,12 +2729,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
           const gaugeGuardBonusEn = heroTarget.gaugeGuard && shieldResult.absorbed > 0 ? 10 : 0;
           let nextHp = Math.max(0, heroTarget.hp - totalHpDmg);
 
+          const dmgTakenEnRes = grantEnergySafely({
+            currentEnergy: heroTarget.energy,
+            source: 'DAMAGE_TAKEN',
+            actionId: `e-hit-${actor.uid}-${roundNumRef.current}-${actionSeqRef.current}`,
+            unitUid: heroTarget.uid,
+            ledger: energyLedgerRef.current,
+            overrideAmount: DEFAULT_COMBAT_CONFIG.energy.damageTakenGain + gaugeGuardBonusEn,
+          });
           let updatedHero: BattleUnit = {
             ...heroTarget,
             hp: nextHp,
             shieldHp: shieldResult.nextShieldHp,
             gaugeGuard: shieldResult.nextShieldHp > 0 ? heroTarget.gaugeGuard : false,
-            energy: Math.min(100, heroTarget.energy + (shieldResult.absorbed > 0 ? 22 : 15) + gaugeGuardBonusEn),
+            energy: dmgTakenEnRes.nextEnergy,
             anim: 'DAMAGE',
           };
 
@@ -2908,7 +2986,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const chooseAutoAction = useCallback((hero: BattleUnit): HeroActionType => {
     const settings = combatSettingsRef.current;
-    const preset = resolveActivePresetForMode(settings, 'INFINITE');
+    const useRepeatQueue =
+      autoNextEnabledRef.current && settings.preferRepeatQueueInInfinite !== false;
+    const activeQueueMode = useRepeatQueue ? 'REPEAT' : 'NORMAL';
+    const preset = resolveActivePresetForMode(settings, 'INFINITE', activeQueueMode);
     const effSkills = hero.charDef ? getEffectiveSkills(hero.charDef, hero.formMode || 'BASE') : null;
     const allUnits = unitsRef.current;
     const toEval = (u: BattleUnit) => ({
@@ -2920,8 +3001,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
       atk: u.atk,
       energy: u.energy,
       skillCooldown: u.skillCooldown,
+      globalSkillCooldown: u.globalSkillCooldown,
+      ultimateCooldown: u.ultimateCooldown,
+      row: u.row,
       silenceTurns: u.silenceTurns,
       freezeTurns: u.freezeTurns,
+      stunTurns: u.stunTurns,
       isBoss: Boolean(u.enemyDef?.isBoss),
       tauntTurns: u.tauntTurns,
       defDebuffTurns: u.defDebuffTurns,
@@ -2930,22 +3015,24 @@ export const BattleView: React.FC<BattleViewProps> = ({
       poisonTurns: u.poisonTurns,
       bleedTurns: u.bleedTurns,
       markTurns: u.vulnTurns,
+      shockTurns: u.shockTurns,
     });
+    const activePartyIds = allUnits
+      .filter((u) => u.side === 'HERO' && u.charDef?.id)
+      .map((u) => u.charDef!.id);
     const decision = selectSkillFromQueue({
       actor: toEval(hero),
       charDef: hero.charDef,
+      activePartyIds,
       basicSkill: effSkills?.basicSkill,
       activeSkill: effSkills?.activeSkill,
       ultimateSkill: effSkills?.ultimateSkill,
       aliveEnemies: allUnits.filter((u) => u.side === 'ENEMY' && u.hp > 0).map(toEval),
       aliveHeroes: allUnits.filter((u) => u.side === 'HERO' && u.hp > 0).map(toEval),
-      teamAp: teamApRef.current,
       entries: preset?.entries,
       preferredEnemyUid: selectedEnemyUidRef.current,
       executedEntryIds: new Set<string>(),
-      lastGlobalSkillRound: lastGlobalSkillRoundRef.current,
-      currentRound: roundNumRef.current,
-      globalSkillIntervalEnabled: settings.globalSkillIntervalEnabled,
+      cursor: queueCursorRef.current,
     });
     if (
       decision.targetUid &&
@@ -2953,14 +3040,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
     ) {
       selectedEnemyUidRef.current = decision.targetUid;
     }
-    if (
-      settings.globalSkillIntervalEnabled &&
-      (decision.action === 'ACTIVE' || decision.action === 'ULTIMATE')
-    ) {
-      lastGlobalSkillRoundRef.current = roundNumRef.current;
-    }
     pushLog(
-      `[R${roundNumRef.current} · ${decision.source === 'QUEUE' ? 'QUEUE' : 'AUTO'}] ${hero.name} → ${decision.entryName || decision.action}`
+      `[R${roundNumRef.current} · ${decision.source === 'QUEUE' ? (decision.didLoop ? 'QUEUE↻' : 'QUEUE') : 'AUTO'}] ${hero.name} → ${decision.entryName || decision.action}`
     );
     return decision.action;
   }, [pushLog]);
@@ -3038,7 +3119,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (!foundUnit) return;
 
       if (nextRound > currentRound) {
-        updateTeamAp(Math.min(MAX_TEAM_AP, Math.max(START_TEAM_AP, teamApRef.current + 2)));
         let scoutTriggered = false;
         unitsRef.current = unitsRef.current.map((u) => {
           if (u.side === 'HERO' && u.hp > 0 && u.charDef?.id === 'PR-L01') {
@@ -3050,7 +3130,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         });
         if (scoutTriggered) setUnits([...unitsRef.current]);
         pushLog(
-          `◆ Wave ${nextRound}: Team AP (${teamApRef.current}/${MAX_TEAM_AP})${
+          `◆ Round ${nextRound}${
             scoutTriggered ? ' · Dream Scout +10 Energy' : ''
           }`
         );
@@ -3078,7 +3158,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         }, Math.round(320 / speedRef.current));
       }
     },
-    [chooseAutoAction, executeEnemyTurn, executeHeroAction, pushLog, spawnPopup, updateTeamAp]
+    [chooseAutoAction, executeEnemyTurn, executeHeroAction, pushLog, spawnPopup]
   );
 
   const startStageBattle = useCallback(
@@ -3089,7 +3169,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
       }
       relicTriggerRef.current = createRelicTriggerState();
       extraTurnLedgerRef.current = createExtraTurnLedger();
-      roundApGuardRef.current = createRoundApGuard(1);
+      energyLedgerRef.current = createEnergyGrantLedger();
+      // Preserve Repeat Queue cursor across floors/waves during Repeat Battle
+      if (!autoNextEnabledRef.current || combatSettingsRef.current.preferRepeatQueueInInfinite === false) {
+        queueCursorRef.current = createPersistentQueueCursor();
+      }
+      actionSeqRef.current = 0;
       actionLockRef.current = createActionExecutionLock();
       isCurrentActionExtraTurnRef.current = false;
       const startRelicRes = applyBattleStartRelicEffects(buildInitialUnits(targetStage));
@@ -3104,7 +3189,6 @@ export const BattleView: React.FC<BattleViewProps> = ({
       startRelicRes.logs.forEach((l) => pushLog(l));
       setActiveTurnIdx(0);
       setRoundNum(1);
-      updateTeamAp(START_TEAM_AP);
       turnCursorRef.current = { idx: 0, round: 1 };
       pendingBonusTurnUidRef.current = null;
       manualAdvanceRef.current = null;
@@ -3143,7 +3227,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         }, 350);
       }
     },
-    [buildInitialUnits, stepTurn, updateTeamAp]
+    [buildInitialUnits, stepTurn]
   );
 
   // Sync floor when returning from outside or after save reset while no results overlay or wave transition is active
@@ -3492,18 +3576,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 <InfinityIcon className="w-3 h-3 sm:w-4 sm:h-4 text-cyan-300 shrink-0" />
                 <span>INFINITE · FL {playingFloor} · W{roundNum}</span>
               </div>
-              <div className="flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 bg-[#090C18] border border-cyan-500/40 shrink-0">
-                <span className="text-[8.5px] sm:text-[9px] font-mono font-bold text-cyan-300">AP</span>
-                {Array.from({ length: MAX_TEAM_AP }, (_, i) => i + 1).map((pip) => (
-                  <span
-                    key={pip}
-                    className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rotate-45 border ${
-                      pip <= teamAp
-                        ? 'bg-cyan-300 border-cyan-100 shadow-[0_0_6px_#22D3EE]'
-                        : 'bg-slate-800 border-slate-600'
-                    }`}
-                  />
-                ))}
+              <div className="flex items-center gap-1 px-1.5 py-0.5 bg-[#090C18] border border-cyan-500/40 shrink-0 text-[8.5px] sm:text-[9px] font-mono font-bold text-cyan-300">
+                <span>HYBRID CD · EN</span>
               </div>
             </div>
             <div className="battle-stage-meta flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-2.5 gap-y-0 text-[8.5px] sm:text-[10px] font-mono tabular-nums text-slate-300">
@@ -3620,11 +3694,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 setShowQueueModal(true);
               }}
               aria-label="Skill Queue"
-              className="battle-ctrl-btn min-h-[22px] sm:min-h-[30px] px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10.5px] font-bold bg-[#1E293B] hover:bg-[#334155] text-cyan-200 pixel-btn inline-flex items-center gap-1 cursor-pointer"
+              className={`battle-ctrl-btn min-h-[22px] sm:min-h-[30px] px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10.5px] font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer ${
+                autoNextEnabled && combatSettings.preferRepeatQueueInInfinite !== false
+                  ? 'bg-purple-900/90 hover:bg-purple-800 text-purple-200'
+                  : 'bg-[#1E293B] hover:bg-[#334155] text-cyan-200'
+              }`}
               style={{ fontFamily: 'var(--font-display)' }}
             >
               <ListOrdered className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-              <span className="hidden sm:inline">QUEUE</span>
+              <span className="hidden sm:inline">
+                {autoNextEnabled && combatSettings.preferRepeatQueueInInfinite !== false
+                  ? 'RPT 10'
+                  : 'NRM 3'}
+              </span>
             </button>
 
             <button
@@ -3926,7 +4008,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       className="w-full min-h-[38px] sm:min-h-[46px] px-4 py-1.5 sm:py-2 bg-emerald-500 hover:bg-emerald-400 text-[#090A0F] text-xs sm:text-sm font-bold pixel-btn inline-flex items-center justify-center gap-2 cursor-pointer ring-2 ring-emerald-200 animate-pulse"
                     >
                       <Users className="w-4 h-4" />
-                      <span>ไปจัดทีมเอง (TEAM · ครบ 3 ตัว)</span>
+                      <span>ไปจัดทีมเอง (TEAM · สูงสุด 4 ตัว)</span>
                     </button>
                     <button
                       onClick={() => {
@@ -4321,9 +4403,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
           isFinal && waitingFormDef ? waitingFormDef.enhancedSkillName : waitingSkills.activeSkill.name;
         const ultimateSkillLabel =
           isFinal && waitingFormDef ? waitingFormDef.enhancedUltimateName : waitingSkills.ultimateSkill.name;
-        const activeApCost = getActiveSkillApCost(waitingSkills.activeSkill);
-        const basicApGain = getBasicSkillApGain(waitingSkills.basicSkill);
+        const activeCdTurns = getCanonicalActiveCooldown(waitingHero.charDef, waitingSkills.activeSkill);
+        const globalCdTurns = getCanonicalGlobalCooldown(waitingHero.charDef, waitingSkills.activeSkill);
+        const ultCdTurns = getCanonicalUltimateCooldown(waitingHero.charDef, waitingSkills.ultimateSkill);
         const isSilenced = waitingHero.silenceTurns > 0;
+        const activeBlockedByGcd = waitingHero.globalSkillCooldown > 0;
+        const activeBlockedByCd = waitingHero.skillCooldown > 0;
+        const ultBlockedByCd = waitingHero.ultimateCooldown > 0;
 
         return (
         <div className="battle-tactical-hand absolute top-1 inset-x-2 sm:inset-x-4 z-30 mx-auto max-w-2xl bg-[#0D1120]/95 border border-[#D9B675]/75 shadow-[0_8px_28px_rgba(0,0,0,0.9)] p-1.5 sm:p-2">
@@ -4333,6 +4419,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 TACTICAL HAND
               </span>
               <span className="font-bold text-[#FDE68A]">{waitingHero.name}</span>
+              {waitingHero.row && (
+                <span className={`px-1 py-0 text-[9px] font-mono font-bold border ${waitingHero.row === 'FRONT' ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50' : 'bg-amber-950 text-amber-300 border-amber-500/50'}`}>
+                  {waitingHero.row === 'FRONT' ? 'FRONT +DEF' : 'BACK +ATK'}
+                </span>
+              )}
               {canHenshin && (
                 <button
                   onClick={() => handleToggleBattleForm(waitingHero.uid)}
@@ -4343,25 +4434,30 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   }`}
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>{isFinal ? 'กลับร่างปกติ (0 AP)' : 'เปลี่ยนร่าง FINAL (0 AP)'}</span>
+                  <span>{isFinal ? 'กลับร่างปกติ' : 'เปลี่ยนร่าง FINAL'}</span>
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-3 text-[10px] sm:text-[11px] font-mono tabular-nums">
-              <span className="text-cyan-300">AP {teamAp}/{MAX_TEAM_AP}</span>
-              <span className="text-sky-300">Energy {waitingHero.energy}/100</span>
+            <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono tabular-nums">
+              {activeBlockedByGcd && (
+                <span className="text-rose-300">GCD {waitingHero.globalSkillCooldown}T</span>
+              )}
+              {ultBlockedByCd && (
+                <span className="text-amber-300">ULT CD {waitingHero.ultimateCooldown}T</span>
+              )}
+              <span className="text-sky-300">EN {waitingHero.energy}/100</span>
             </div>
           </div>
 
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            {/* Card 1: Basic (+1 AP) */}
+            {/* Card 1: Basic (Always available even during GCD) */}
             <button
               onClick={() => handleManualAction('BASIC')}
               className="battle-tactical-card group bg-[#161C33] hover:bg-[#1E2642] border border-slate-500/60 hover:border-cyan-400 p-2 text-left transition-all cursor-pointer flex flex-col justify-between min-h-[68px]"
             >
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                  +{basicApGain} AP
+                  +{getCanonicalActionEnergyGain('BASIC')} EN
                 </span>
                 <Swords className="w-3.5 h-3.5 text-slate-300 group-hover:text-cyan-300" />
               </div>
@@ -4370,26 +4466,26 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   {waitingSkills.basicSkill.name}
                 </div>
                 <div className="text-[9px] sm:text-[10px] font-mono text-slate-400 truncate">
-                  +{waitingSkills.basicSkill.energyGain ?? 25} Energy · Basic
+                  NO CD · Basic
                 </div>
               </div>
             </button>
 
-            {/* Card 2: Active Skill (1–2 AP) */}
+            {/* Card 2: Active Skill (Individual CD + Global Skill CD) */}
             <button
-              disabled={waitingHero.skillCooldown > 0 || teamAp < activeApCost || isSilenced}
+              disabled={activeBlockedByCd || activeBlockedByGcd || isSilenced}
               onClick={() => handleManualAction('ACTIVE')}
               className="battle-tactical-card group bg-[#142038] hover:bg-[#1A2D4F] disabled:opacity-40 border border-sky-500/60 hover:border-sky-300 p-2 text-left transition-all cursor-pointer flex flex-col justify-between min-h-[68px]"
             >
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={`text-[9px] font-mono font-bold px-1.5 py-0.5 border ${
-                    activeApCost >= 2
+                    activeCdTurns >= 4
                       ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
                       : 'bg-sky-500/20 text-sky-300 border-sky-400/50'
                   }`}
                 >
-                  {activeApCost} AP
+                  CD {activeCdTurns}T
                 </span>
                 <Shield className="w-3.5 h-3.5 text-sky-300" />
               </div>
@@ -4397,26 +4493,26 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 <div className="text-[10.5px] sm:text-xs font-bold text-white truncate">
                   {isSilenced
                     ? 'Silenced'
-                    : waitingHero.skillCooldown > 0
+                    : activeBlockedByCd
                       ? `CD ${waitingHero.skillCooldown}T`
-                      : teamAp < activeApCost
-                        ? 'Low AP'
+                      : activeBlockedByGcd
+                        ? `GCD ${waitingHero.globalSkillCooldown}T`
                         : activeSkillLabel}
                 </div>
                 <div className="text-[9px] sm:text-[10px] font-mono text-sky-200/80 truncate">
-                  +{waitingSkills.activeSkill.energyGain ?? 35} Energy · Skill
+                  +{getCanonicalActionEnergyGain('ACTIVE')} EN · GCD {globalCdTurns}T
                 </div>
               </div>
             </button>
 
-            {/* Card 3: Guard (+1 AP, Shield +14%, DEF +25%) */}
+            {/* Card 3: Guard (+EN, Shield +14%, DEF +25%) */}
             <button
               onClick={() => handleManualAction('GUARD')}
               className="battle-tactical-card group bg-[#12202A] hover:bg-[#192F3E] border border-emerald-500/70 hover:border-emerald-300 p-2 text-left transition-all cursor-pointer flex flex-col justify-between min-h-[68px]"
             >
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">
-                  +1 AP
+                  +{GUARD_ENERGY_GAIN} EN
                 </span>
                 <Shield className="w-3.5 h-3.5 text-emerald-300" />
               </div>
@@ -4428,17 +4524,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
               </div>
             </button>
 
-            {/* Card 4: Ego Ultimate (0 AP, 100 Energy) */}
+            {/* Card 4: Ultimate (Requires Energy 100 AND Ult CD === 0; NOT blocked by GCD) */}
             <button
-              disabled={waitingHero.energy < 100 || isSilenced}
+              disabled={waitingHero.energy < 100 || ultBlockedByCd || isSilenced}
               onClick={() => handleManualAction('ULTIMATE')}
               className="battle-tactical-card group bg-[#2A1C12] hover:bg-[#3B2614] disabled:opacity-40 border border-[#D9B675] p-2 text-left transition-all cursor-pointer flex flex-col justify-between min-h-[68px]"
             >
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-amber-400 text-[#0B0D18]">
-                  {(waitingSkills.ultimateSkill.apDelta ?? 0) > 0
-                    ? `+${waitingSkills.ultimateSkill.apDelta} AP · EGO`
-                    : '0 AP · EGO'}
+                  ULT CD {ultCdTurns}T
                 </span>
                 <Zap className="w-3.5 h-3.5 text-amber-300" />
               </div>
@@ -4447,7 +4541,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   {ultimateSkillLabel}
                 </div>
                 <div className="text-[9px] sm:text-[10px] font-mono text-amber-200/80 truncate">
-                  {waitingHero.energy >= 100 ? 'READY BURST!' : `Energy ${waitingHero.energy}/100`}
+                  {ultBlockedByCd
+                    ? `CD ${waitingHero.ultimateCooldown}T`
+                    : waitingHero.energy >= 100
+                      ? 'READY BURST!'
+                      : `EN ${waitingHero.energy}/100`}
                 </div>
               </div>
             </button>
@@ -4459,7 +4557,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
       {/* BOTTOM PARTY DECK + MORE MENU BUTTON */}
       <div className="battle-party-footer relative z-20 flex items-stretch gap-1.5 sm:gap-2">
-        <div className="battle-party-grid flex-1 min-w-0 grid grid-cols-3 gap-1.5 sm:gap-2 no-scrollbar">
+        <div className="battle-party-grid flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 no-scrollbar">
           {heroesList.map((hero) => {
             const hpPct = Math.max(0, Math.round((hero.hp / hero.maxHp) * 100));
             const prog = hero.charDef ? save.heroes[hero.charDef.id] : null;
@@ -4539,6 +4637,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       <span className="truncate">{hero.name}</span>
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
+                      {hero.row && (
+                        <span className={`px-1 text-[7.5px] sm:text-[8.5px] font-mono font-bold border ${hero.row === 'FRONT' ? 'bg-cyan-950/90 text-cyan-300 border-cyan-500/40' : 'bg-amber-950/90 text-amber-300 border-amber-500/40'}`}>
+                          {hero.row === 'FRONT' ? 'F' : 'B'}
+                        </span>
+                      )}
                       {hero.invincibleTurns > 0 && (
                         <span className="px-1 bg-amber-400 text-[#090A0F] text-[8px] sm:text-[9px] font-mono font-black">
                           MUTEKI
@@ -4547,16 +4650,22 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       <span className="font-mono text-[#D9B675]">LV{prog?.level || 1}</span>
                     </div>
                   </div>
-                  <div className="hidden lg:flex items-center justify-between text-[9px] font-mono text-slate-300">
-                    <span>
-                      <span className="inline-flex items-center gap-1">
-                        {hero.charDef?.element && <ElementIcon element={hero.charDef.element} size={13} />}
-                        {hero.charDef?.role} · {hero.charDef?.rarity} · {hero.charDef?.element}
+                  <div className="flex items-center justify-between gap-1 text-[8px] sm:text-[9px] font-mono text-slate-300">
+                    <span className="hidden lg:inline-flex items-center gap-1 truncate">
+                      {hero.charDef?.element && <ElementIcon element={hero.charDef.element} size={13} />}
+                      {hero.charDef?.role} · {hero.charDef?.element}
+                    </span>
+                    <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                      <span className={hero.skillCooldown > 0 ? 'text-sky-300' : 'text-emerald-300'}>
+                        CD {hero.skillCooldown}
                       </span>
-                    </span>
-                    <span className={hero.energy >= 100 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
-                      EN {hero.energy}/100
-                    </span>
+                      {hero.globalSkillCooldown > 0 && (
+                        <span className="text-rose-300">G{hero.globalSkillCooldown}</span>
+                      )}
+                      <span className={hero.ultimateCooldown > 0 ? 'text-amber-400' : hero.energy >= 100 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
+                        {hero.ultimateCooldown > 0 ? `U${hero.ultimateCooldown}` : `EN${hero.energy}`}
+                      </span>
+                    </div>
                   </div>
                   <div className="battle-party-card-hp relative h-2.5 sm:h-3.5 bg-[#080A12] border border-white/15 overflow-hidden">
                     <div
@@ -4811,6 +4920,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
         <SkillQueueModal
           isOpen={showQueueModal}
           modeScope="INFINITE"
+          defaultQueueMode={
+            autoNextEnabled && combatSettings.preferRepeatQueueInInfinite !== false
+              ? 'REPEAT'
+              : 'NORMAL'
+          }
           teamIds={save.teamIds}
           combatSettings={combatSettings}
           onSave={updateCombatSettings}

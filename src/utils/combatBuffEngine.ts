@@ -1,25 +1,6 @@
 import { ActiveBuffBadgeData } from '../components/BuffIcon';
 import { BUFF_MAP, BuffIconId, resolveRiderBuffProfile } from '../data/buffSystem';
-import { CharacterDefinition, RiderFormMode, SkillDefinition } from '../types/game';
-
-export const MAX_TEAM_AP = 5;
-export const START_TEAM_AP = 3;
-
-export function getActiveSkillApCost(skill?: SkillDefinition | null): number {
-  if (!skill) return 1;
-  if (typeof skill.apDelta === 'number' && skill.apDelta < 0) {
-    return Math.max(1, Math.round(Math.abs(skill.apDelta)));
-  }
-  return 1;
-}
-
-export function getBasicSkillApGain(skill?: SkillDefinition | null): number {
-  if (!skill) return 1;
-  if (typeof skill.apDelta === 'number' && skill.apDelta > 0) {
-    return Math.max(1, Math.round(skill.apDelta));
-  }
-  return 1;
-}
+import { CharacterDefinition, RiderFormMode } from '../types/game';
 
 export interface UnitBuffTrackers {
   shieldHp: number;
@@ -60,6 +41,9 @@ export interface UnitBuffTrackers {
   accDebuffPct: number;
   accDebuffTurns: number;
   freezeTurns: number;
+  stunTurns?: number;
+  shockTurns?: number;
+  confusionTurns?: number;
   enemyPowerStacks: number;
   lowHpTriggered: boolean;
   clockResetTriggered: boolean;
@@ -104,6 +88,9 @@ export const INITIAL_BUFF_TRACKERS: UnitBuffTrackers = {
   accDebuffPct: 0,
   accDebuffTurns: 0,
   freezeTurns: 0,
+  stunTurns: 0,
+  shockTurns: 0,
+  confusionTurns: 0,
   enemyPowerStacks: 0,
   lowHpTriggered: false,
   clockResetTriggered: false,
@@ -131,6 +118,9 @@ export function countUnitDebuffs(
     | 'healBlockTurns'
     | 'accDebuffTurns'
     | 'freezeTurns'
+    | 'stunTurns'
+    | 'shockTurns'
+    | 'confusionTurns'
   > & { defDebuffTurns: number }
 ): number {
   let count = 0;
@@ -138,6 +128,7 @@ export function countUnitDebuffs(
   if (unit.burnTurns > 0) count++;
   if (unit.poisonTurns > 0) count++;
   if (unit.bleedTurns > 0) count++;
+  if ((unit.shockTurns ?? 0) > 0) count++;
   if (unit.atkDebuffTurns > 0) count++;
   if (unit.spdDebuffTurns > 0) count++;
   if (unit.vulnTurns > 0) count++;
@@ -145,6 +136,8 @@ export function countUnitDebuffs(
   if (unit.healBlockTurns > 0) count++;
   if (unit.accDebuffTurns > 0) count++;
   if (unit.freezeTurns > 0) count++;
+  if ((unit.stunTurns ?? 0) > 0) count++;
+  if ((unit.confusionTurns ?? 0) > 0) count++;
   return count;
 }
 
@@ -206,6 +199,18 @@ export function cleanseTrackers<
   if (removed < limit && next.accDebuffTurns > 0) {
     next.accDebuffPct = 0;
     next.accDebuffTurns = 0;
+    removed++;
+  }
+  if (removed < limit && (next.stunTurns ?? 0) > 0) {
+    next.stunTurns = 0;
+    removed++;
+  }
+  if (removed < limit && (next.shockTurns ?? 0) > 0) {
+    next.shockTurns = 0;
+    removed++;
+  }
+  if (removed < limit && (next.confusionTurns ?? 0) > 0) {
+    next.confusionTurns = 0;
     removed++;
   }
 

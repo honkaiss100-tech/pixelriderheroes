@@ -18,6 +18,11 @@ import { createInitialMissionsState, getDayKey, normalizeMissionsState } from '.
 import { isCharLocked, isRelicSetLocked } from '../data/contentLocks';
 import { createDefaultCombatSettings, normalizeCombatSettings } from '../combat/skillQueue';
 import {
+  createDefaultFormationFromTeam,
+  normalizeFormationSlots,
+  normalizeTeamIdsTo4,
+} from '../combat/formation';
+import {
   BaseProgressState,
   CharacterDefinition,
   EquipmentItem,
@@ -102,7 +107,7 @@ export function getCommanderLevel(
 }
 
 export const SAVE_STORAGE_KEY = 'pixel_rider_save_v0_2';
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 6;
 
 // Authentic Genshin Impact Wish Base Rates mapped to Pixel Rider rarities
 export const DEFAULT_GACHA_RATES: GachaRates = {
@@ -222,7 +227,8 @@ export function createInitialSaveState(): PlayerSaveState {
 
   return {
     saveVersion: CURRENT_SAVE_VERSION,
-    combatSettings: createDefaultCombatSettings([null, null, null], CHARACTER_MAP),
+    combatSettings: createDefaultCombatSettings([null, null, null, null], CHARACTER_MAP),
+    formationSlots: createDefaultFormationFromTeam([null, null, null, null], CHARACTER_MAP),
     playerName: 'Commander',
     profile: {
       avatarCharId: 'PR-001',
@@ -256,7 +262,7 @@ export function createInitialSaveState(): PlayerSaveState {
       maximumMightyXGashat: 0,
       hyperMutekiGashat: 0,
     },
-    teamIds: [null, null, null],
+    teamIds: [null, null, null, null],
     heroes,
     inventory: starterInventory,
     clearedStages: [],
@@ -335,7 +341,7 @@ export function createInitialSaveState(): PlayerSaveState {
       wins: 0,
       losses: 0,
       streak: 0,
-      defenseTeamIds: [null, null, null],
+      defenseTeamIds: [null, null, null, null],
       unlockedCosmetics: ['frame-default'],
       equippedCosmeticId: 'frame-default',
       seasonNumber: 1,
@@ -427,11 +433,15 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         })
     );
     const sanitizeSlotIds = (ids: (string | null)[]) =>
-      sanitizeTeamMutualExclusion(
-        ids.map((id) => (id && CHARACTER_MAP[id] && !isCharLocked(id) ? id : null))
+      normalizeTeamIdsTo4(
+        sanitizeTeamMutualExclusion(
+          ids.map((id) => (id && CHARACTER_MAP[id] && !isCharLocked(id) ? id : null))
+        )
       );
     const cleanTeamIds = sanitizeSlotIds(
-      Array.isArray(parsed.teamIds) && parsed.teamIds.length === 3 ? parsed.teamIds : initial.teamIds
+      Array.isArray(parsed.teamIds) && (parsed.teamIds.length === 3 || parsed.teamIds.length === 4)
+        ? parsed.teamIds
+        : initial.teamIds
     );
     const normalizedSound = normalizeSoundSettings(
       parsed.soundSettings,
@@ -442,6 +452,8 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
       ...initial,
       ...parsed,
       saveVersion: CURRENT_SAVE_VERSION,
+      teamIds: cleanTeamIds,
+      formationSlots: normalizeFormationSlots(parsed.formationSlots, cleanTeamIds, CHARACTER_MAP),
       combatSettings: normalizeCombatSettings(parsed.combatSettings, cleanTeamIds, CHARACTER_MAP),
       soundEnabled: normalizedSound.masterEnabled && normalizedSound.masterVolume > 0,
       soundSettings: normalizedSound,
@@ -461,7 +473,6 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
             return norm;
           })
         : initial.inventory,
-      teamIds: cleanTeamIds,
       gachaRates: parsed.gachaRates || initial.gachaRates,
       starglitter: parsed.starglitter ?? 0,
       dimensionCoins: parsed.dimensionCoins ?? 0,
@@ -529,9 +540,11 @@ export function normalizeSaveState(parsed: Partial<PlayerSaveState> | null | und
         ...initial.arena,
         ...(parsed.arena || {}),
         defenseTeamIds: sanitizeSlotIds(
-          Array.isArray(parsed.arena?.defenseTeamIds) && parsed.arena.defenseTeamIds.length === 3
+          Array.isArray(parsed.arena?.defenseTeamIds) &&
+            (parsed.arena.defenseTeamIds.length === 3 || parsed.arena.defenseTeamIds.length === 4)
             ? parsed.arena.defenseTeamIds
-            : Array.isArray(parsed.teamIds) && parsed.teamIds.length === 3
+            : Array.isArray(parsed.teamIds) &&
+                (parsed.teamIds.length === 3 || parsed.teamIds.length === 4)
               ? [...parsed.teamIds]
               : initial.arena.defenseTeamIds
         ),

@@ -555,7 +555,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </h3>
               <span className="text-xs font-mono text-amber-300">PWR {atkPower.toLocaleString()}</span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {save.teamIds.map((id, idx) => {
                 const ch = id ? CHARACTER_MAP[id] : null;
                 const prog = id ? save.heroes[id] : null;
@@ -589,7 +589,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </h3>
               <span className="text-xs font-mono text-sky-300">PWR {defPower.toLocaleString()}</span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {save.arena.defenseTeamIds.map((id, idx) => {
                 const ch = id ? CHARACTER_MAP[id] : null;
                 const prog = id ? save.heroes[id] : null;

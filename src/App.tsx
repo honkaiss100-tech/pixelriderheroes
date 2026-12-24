@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Backpack, BookOpen, ClipboardCheck, Compass, Gift, HelpCircle, Home, Lock, LogOut, MonitorSmartphone, MoreHorizontal, Plus, RotateCcw, Settings, Shield, SlidersHorizontal, Smartphone, Sparkles, Store, Swords, Ticket, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { isFirestoreOfflineError } from './firebase';
+import { deriveTeamIdsFromFormation, normalizeFormationSlots } from './combat/formation';
 import { AuthModal } from './components/AuthModal';
 import { BattleView } from './components/BattleView';
 import { CodexView } from './components/CodexView';
@@ -1470,7 +1471,7 @@ export default function App() {
       });
       const picked: string[] = [];
       for (const char of sorted) {
-        if (picked.length >= 3) break;
+        if (picked.length >= 4) break;
         const conflict = getConflictingTeamHeroId(char.id);
         if (conflict && picked.includes(conflict)) continue;
         picked.push(char.id);
@@ -1479,10 +1480,12 @@ export default function App() {
         picked[0] || null,
         picked[1] || null,
         picked[2] || null,
+        picked[3] || null,
       ];
       return {
         ...prev,
         teamIds: bestTeam,
+        formationSlots: normalizeFormationSlots(undefined, bestTeam, CHARACTER_MAP),
         tutorialStep: 'DONE',
       };
     });
@@ -2388,25 +2391,35 @@ export default function App() {
         const spaceMeta = MENU_SPACE_META[activePanel as MenuSpaceId];
         const activeDockItem = DOCK_ITEMS.find((d) => d.id === activePanel);
         const SpaceIcon = activeDockItem?.icon || Sparkles;
+        const isHeroesNeo = activePanel === 'HEROES';
         return (
           <div
-            className="fixed inset-0 z-40 flex flex-col overflow-hidden text-[#F1EDE4]"
-            style={{
-              backgroundColor: spaceMeta.backgroundColor,
-              backgroundImage: spaceMeta.backgroundImage,
-            }}
+            className={`fixed inset-0 z-40 flex flex-col overflow-hidden ${
+              isHeroesNeo ? 'bg-[#E9EDF1] text-[#252C36]' : 'text-[#F1EDE4]'
+            }`}
+            style={
+              isHeroesNeo
+                ? { backgroundColor: '#E9EDF1' }
+                : {
+                    backgroundColor: spaceMeta.backgroundColor,
+                    backgroundImage: spaceMeta.backgroundImage,
+                  }
+            }
           >
-            {/* Subtle cosmic starfield / grid lines */}
-            <div
-              className="pointer-events-none absolute inset-0 opacity-20"
-              style={{
-                backgroundImage:
-                  'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.22) 1px, transparent 0)',
-                backgroundSize: '32px 32px',
-              }}
-            />
+            {/* Subtle cosmic starfield / grid lines (non-HEROES dark realms) */}
+            {!isHeroesNeo && (
+              <div
+                className="pointer-events-none absolute inset-0 opacity-20"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.22) 1px, transparent 0)',
+                  backgroundSize: '32px 32px',
+                }}
+              />
+            )}
 
-            {/* Full-Width Top Navigation Bar (safe-area aware, zero status-bar overlap) */}
+            {/* Full-Width Top Navigation Bar (hidden on HEROES which renders its own compact Neo Pixel bar) */}
+            {!isHeroesNeo && (
             <header className="realm-header relative z-20 px-2 sm:px-3.5 pl-safe pr-safe pt-safe bg-[#060C1A]/94 backdrop-blur-md border-b border-sky-400/25 shrink-0 shadow-[0_2px_12px_rgba(0,0,0,0.45)]">
               <div className="realm-header-inner flex items-center justify-between gap-1.5 sm:gap-2 min-h-[36px] sm:min-h-[44px] w-full">
                 {/* Left: Area Icon & Realm Title */}
@@ -2548,15 +2561,16 @@ export default function App() {
                 </div>
               </div>
             </header>
+            )}
 
             {/* Full-Width Realm Workspace */}
             <main
-              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full mx-auto pl-safe pr-safe pb-safe ${
-                activePanel === 'INVENTORY' || activePanel === 'SHOP'
-                  ? 'realm-main-locked max-w-[1680px] 2xl:max-w-[2048px] px-1.5 sm:px-2.5 py-1.5 sm:py-2 overflow-hidden'
-                  : activePanel === 'HEROES'
-                    ? 'max-w-[1440px] 2xl:max-w-[1640px] px-2.5 sm:px-4 py-2 sm:py-2.5 overflow-y-auto lg:overflow-hidden'
-                    : 'max-w-[1440px] 2xl:max-w-[1640px] px-2.5 sm:px-4 py-2 sm:py-2.5 overflow-y-auto'
+              className={`realm-main relative z-10 flex-1 min-h-0 flex flex-col w-full mx-auto ${
+                isHeroesNeo
+                  ? 'overflow-hidden p-0'
+                  : activePanel === 'INVENTORY' || activePanel === 'SHOP'
+                    ? 'realm-main-locked pl-safe pr-safe pb-safe max-w-[1680px] 2xl:max-w-[2048px] px-1.5 sm:px-2.5 py-1.5 sm:py-2 overflow-hidden'
+                    : 'pl-safe pr-safe pb-safe max-w-[1440px] 2xl:max-w-[1640px] px-2.5 sm:px-4 py-2 sm:py-2.5 overflow-y-auto'
               }`}
             >
               {activePanel === 'MODES' && (
@@ -2607,6 +2621,9 @@ export default function App() {
                   focusHeroId={focusHeroId}
                   onConsumeFocusHero={() => setFocusHeroId(null)}
                   onUploadCustomSprite={handleUploadCustomSprite}
+                  onBackHome={() => handleOpenPanel('HOME')}
+                  onNavigatePanel={(panel) => handleOpenPanel(panel)}
+                  navigationLocked={isModeGuideLocked || isRookieTutorialLocked || isModeAlertOpen}
                 />
               )}
 
@@ -2621,6 +2638,19 @@ export default function App() {
                       return {
                         ...prev,
                         teamIds: cleanTeam,
+                        formationSlots: normalizeFormationSlots(prev.formationSlots, cleanTeam, CHARACTER_MAP),
+                      };
+                    })
+                  }
+                  onUpdateFormation={(nextSlots) =>
+                    setSave((prev) => {
+                      const cleanTeam = sanitizeTeamMutualExclusion(
+                        deriveTeamIdsFromFormation(nextSlots)
+                      );
+                      return {
+                        ...prev,
+                        teamIds: cleanTeam,
+                        formationSlots: normalizeFormationSlots(nextSlots, cleanTeam, CHARACTER_MAP),
                       };
                     })
                   }

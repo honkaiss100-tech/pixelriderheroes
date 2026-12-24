@@ -1,8 +1,7 @@
 import { EnemyDebuffApply, EnemyKitDefinition, EnemySkillSpec } from '../data/enemySkillSystem';
-import { BaseCombatUnit, CombatStatAdapter } from '../utils/skillEffectResolver';
-import { decayExtendedTrackers } from '../utils/skillEffectResolver';
+import { BaseCombatUnit, CombatStatAdapter, decayExtendedTrackers } from '../utils/skillEffectResolver';
+import { DEFAULT_COMBAT_CONFIG } from './config';
 import { RngFn, defaultRng } from './rng';
-import { GLOBAL_BONUS_AP_PER_ROUND_CAP } from './skillRules';
 
 /**
  * Prevents duplicate action execution from rapid clicks / overlapping callbacks.
@@ -29,37 +28,8 @@ export function releaseActionLock(lock: ActionExecutionLock, token?: number): vo
 }
 
 /**
- * Round-scoped bonus AP budget guard to prevent runaway AP loops from multi-hit,
- * follow-up, counter, or extra-turn triggers.
- */
-export interface RoundApGuard {
-  round: number;
-  bonusApGranted: number;
-}
-
-export function createRoundApGuard(round = 1): RoundApGuard {
-  return { round, bonusApGranted: 0 };
-}
-
-export function consumeBonusApBudget(
-  guard: RoundApGuard,
-  requestedDelta: number,
-  currentRound: number
-): number {
-  if (guard.round !== currentRound) {
-    guard.round = currentRound;
-    guard.bonusApGranted = 0;
-  }
-  if (requestedDelta <= 0) return requestedDelta;
-  const remaining = Math.max(0, GLOBAL_BONUS_AP_PER_ROUND_CAP - guard.bonusApGranted);
-  const allowed = Math.min(requestedDelta, remaining);
-  guard.bonusApGranted += allowed;
-  return allowed;
-}
-
-/**
  * Tracks committed action receipts so skipping or failing an animation NEVER
- * re-applies damage, Energy, AP, or status effects.
+ * re-applies damage, Energy, cooldowns, or status effects.
  */
 export interface CommittedActionReceipt {
   actionId: string;
@@ -78,25 +48,34 @@ export function markReceiptApplied(
 
 /**
  * Unified resistance check for Effect Resistance (`effectResPct`) and
- * Boss Control Resistance (55% resistance against Freeze / Silence).
+ * Boss Control Resistance (configurable % resistance against Freeze / Silence / Stun / Confusion).
  */
 export function isDebuffResisted(params: {
-  kind: EnemyDebuffApply['kind'];
+  kind: EnemyDebuffApply['kind'] | 'STUN' | 'SHOCK' | 'CONFUSION';
   targetEffectResPct?: number;
   targetIsBoss?: boolean;
   rng?: RngFn;
 }): boolean {
   const rng = params.rng ?? defaultRng;
-  const isControl = params.kind === 'FREEZE' || params.kind === 'SILENCE_BUFF';
+  const isControl =
+    params.kind === 'FREEZE' ||
+    params.kind === 'SILENCE_BUFF' ||
+    params.kind === 'STUN' ||
+    params.kind === 'CONFUSION';
   const baseRes = Math.max(0, Math.min(80, params.targetEffectResPct ?? 0));
-  const bossControlRes = params.targetIsBoss && isControl ? 55 : 0;
-  const totalResPct = Math.min(85, baseRes + bossControlRes);
+  const bossControlRes =
+    params.targetIsBoss && isControl ? DEFAULT_COMBAT_CONFIG.control.bossControlResistancePct : 0;
+  const totalResPct = Math.min(
+    DEFAULT_COMBAT_CONFIG.control.maxEffectResistancePct,
+    baseRes + bossControlRes
+  );
   if (totalResPct <= 0) return false;
   return rng() * 100 < totalResPct;
 }
 
 /**
  * Unified start-of-turn DoT calculator for BOTH heroes and enemies across all modes.
+ * Supports Burn, Poison, Bleed, and Shock.
  */
 export function computeStartOfTurnDots(params: {
   maxHp: number;
@@ -105,6 +84,7 @@ export function computeStartOfTurnDots(params: {
   burnTurns: number;
   poisonTurns: number;
   bleedTurns: number;
+  shockTurns?: number;
 }): { totalDmg: number; tags: string[] } {
   let totalDmg = 0;
   const tags: string[] = [];
@@ -126,14 +106,30 @@ export function computeStartOfTurnDots(params: {
     totalDmg += dmg;
     tags.push(`BLEED -${dmg}`);
   }
+  if ((params.shockTurns ?? 0) > 0) {
+    const pct = params.isEnemy ? (params.isBoss ? 0.02 : 0.04) : 0.03;
+    const dmg = Math.max(params.isEnemy ? 14 : 10, Math.round(params.maxHp * pct));
+    totalDmg += dmg;
+    tags.push(`SHOCK -${dmg}`);
+  }
   return { totalDmg, tags };
 }
 
 /**
  * Unified turn-based status & cooldown decay.
  * When `isExtraTurn` is true, buffs/debuffs and cooldowns do NOT prematurely expire.
+ * Also guards against negative cooldown values.
  */
-export function decayUnitTurnState<T extends BaseCombatUnit & { skillCooldown: number }>(
+export function decayUnitTurnState<
+  T extends BaseCombatUnit & {
+    skillCooldown: number;
+    globalSkillCooldown?: number;
+    ultimateCooldown?: number;
+    stunTurns?: number;
+    shockTurns?: number;
+    confusionTurns?: number;
+  }
+>(
   unit: T,
   adapter: CombatStatAdapter<T>,
   options: { isExtraTurn?: boolean; skipCooldownDecay?: boolean } = {}
@@ -171,8 +167,19 @@ export function decayUnitTurnState<T extends BaseCombatUnit & { skillCooldown: n
   }
   if (next.invincibleTurns > 0) next.invincibleTurns -= 1;
   if (next.immunityTurns > 0 && next.immunityTurns < 50) next.immunityTurns -= 1;
-  if (!options.skipCooldownDecay && next.skillCooldown > 0) {
-    next.skillCooldown -= 1;
+  if ((next.stunTurns ?? 0) > 0) next.stunTurns = Math.max(0, (next.stunTurns ?? 0) - 1);
+  if ((next.shockTurns ?? 0) > 0) next.shockTurns = Math.max(0, (next.shockTurns ?? 0) - 1);
+  if ((next.confusionTurns ?? 0) > 0) {
+    next.confusionTurns = Math.max(0, (next.confusionTurns ?? 0) - 1);
+  }
+  if (!options.skipCooldownDecay) {
+    next.skillCooldown = Math.max(0, next.skillCooldown - 1);
+    if (typeof next.globalSkillCooldown === 'number') {
+      next.globalSkillCooldown = Math.max(0, next.globalSkillCooldown - 1);
+    }
+    if (typeof next.ultimateCooldown === 'number') {
+      next.ultimateCooldown = Math.max(0, next.ultimateCooldown - 1);
+    }
   }
   return decayExtendedTrackers(next);
 }
@@ -225,12 +232,13 @@ export function evaluateBossPhase(
 }
 
 /**
- * Unified role-aware Enemy AI selector respecting Silence, cooldowns, Energy,
- * healing opportunities, and enemy archetype behavior.
+ * Unified role-aware Enemy AI selector respecting Silence, Stun, cooldowns, Energy,
+ * Ultimate cooldown, healing opportunities, and enemy archetype behavior.
  */
 export function chooseUnifiedEnemySkill(params: {
   actorEnergy: number;
   actorSkillCooldown: number;
+  actorUltimateCooldown?: number;
   actorSilenceTurns: number;
   actorHpRatio: number;
   allyLowHpRatio: number;
@@ -244,7 +252,7 @@ export function chooseUnifiedEnemySkill(params: {
     return { slot: 'BASIC', skill: kit.basic };
   }
 
-  if (kit.ultimate && params.actorEnergy >= 100) {
+  if (kit.ultimate && params.actorEnergy >= 100 && (params.actorUltimateCooldown ?? 0) <= 0) {
     return { slot: 'ULTIMATE', skill: kit.ultimate };
   }
 

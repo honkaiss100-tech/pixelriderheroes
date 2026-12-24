@@ -11,8 +11,8 @@ export interface CharacterFilterSidebarProps {
 }
 
 /**
- * CZN-inspired Vertical Elemental Filter Sidebar:
- * Stacked ALL button + 8 iconic elemental icon buttons on the left rail.
+ * CZN-inspired Neo Pixel Vertical Element Filter Rail:
+ * Clean light cool-gray rail with stacked ALL button + 8 element color tiles.
  */
 export const CharacterFilterSidebar: React.FC<CharacterFilterSidebarProps> = ({
   selectedElement,
@@ -22,7 +22,7 @@ export const CharacterFilterSidebar: React.FC<CharacterFilterSidebarProps> = ({
   return (
     <aside
       aria-label="Filter by Element"
-      className="w-[46px] sm:w-[54px] shrink-0 bg-[#080C18]/95 border-2 border-[#1E2942] p-1 flex flex-col items-center gap-1 overflow-y-auto no-scrollbar"
+      className="w-[48px] sm:w-[56px] shrink-0 bg-[#E9EDF1] border-r border-[#CBD5E1] py-2 px-1 sm:px-1.5 flex flex-col items-center gap-1.5 overflow-y-auto no-scrollbar"
     >
       <button
         type="button"
@@ -31,10 +31,11 @@ export const CharacterFilterSidebar: React.FC<CharacterFilterSidebarProps> = ({
           onSelectElement('ALL');
         }}
         title="All Elements"
-        className={`w-full min-h-[34px] sm:min-h-[38px] text-[9.5px] font-mono font-black border transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+        aria-pressed={selectedElement === 'ALL'}
+        className={`w-full min-h-[38px] sm:min-h-[42px] text-[10px] font-display font-bold border transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18A6C4] ${
           selectedElement === 'ALL'
-            ? 'bg-[#FDE68A] text-[#090B14] border-white shadow-[0_0_10px_rgba(253,230,138,0.35)]'
-            : 'bg-[#12192E] text-slate-300 border-[#263352] hover:border-cyan-400/60 hover:text-white'
+            ? 'bg-[#252C36] text-white border-[#252C36]'
+            : 'bg-[#FAFBFC] text-[#252C36] border-[#CBD5E1] hover:border-[#252C36]'
         }`}
       >
         ALL
@@ -55,18 +56,25 @@ export const CharacterFilterSidebar: React.FC<CharacterFilterSidebarProps> = ({
             title={`${meta.labelEn}${typeof count === 'number' ? ` (${count})` : ''}`}
             aria-label={`Filter ${meta.labelEn}`}
             aria-pressed={active}
-            className={`relative w-full min-h-[34px] sm:min-h-[38px] border transition-all cursor-pointer flex flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            style={
               active
-                ? `${meta.bgClass} ${meta.borderClass} ${meta.textClass} shadow-[0_0_10px_rgba(34,211,238,0.28)] scale-[1.03]`
-                : 'bg-[#0F1528] text-slate-400 border-[#22304D] hover:border-cyan-400/50 hover:bg-[#17203A]'
+                ? { backgroundColor: meta.colorHex, borderColor: '#252C36' }
+                : undefined
+            }
+            className={`relative w-full min-h-[38px] sm:min-h-[42px] border transition-transform duration-150 cursor-pointer flex flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18A6C4] ${
+              active
+                ? 'scale-[1.03] shadow-[0_2px_6px_rgba(37,44,54,0.2)]'
+                : 'bg-[#FAFBFC] border-[#CBD5E1] hover:border-[#748697] hover:bg-white'
             }`}
           >
-            <ElementIcon element={el} size={18} glow={active} />
-            {typeof count === 'number' && (
-              <span className="text-[7px] font-mono leading-none mt-0.5 text-slate-400">
-                {count}
-              </span>
-            )}
+            <span
+              className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-[2px]"
+              style={{
+                backgroundColor: active ? 'rgba(15,23,42,0.22)' : `${meta.colorHex}26`,
+              }}
+            >
+              <ElementIcon element={el} size={18} glow={false} />
+            </span>
           </button>
         );
       })}

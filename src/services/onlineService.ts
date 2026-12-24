@@ -201,7 +201,7 @@ function buildDefenseSnapshot(save: PlayerSaveState): {
       power: clampInt(st.power, 0, 50_000_000),
     });
     defensePower += st.power;
-    if (defenseTeamIds.length >= 3) break;
+    if (defenseTeamIds.length >= 4) break;
   }
 
   return {
@@ -348,13 +348,13 @@ function parseSnapshotDoc(raw: Record<string, unknown>, id: string): OnlinePlaye
     updatedAtRaw && typeof updatedAtRaw.toMillis === 'function' ? updatedAtRaw.toMillis() : undefined;
 
   const defenseTeamIds = Array.isArray(raw.defenseTeamIds)
-    ? raw.defenseTeamIds.filter((x): x is string => typeof x === 'string').slice(0, 3)
+    ? raw.defenseTeamIds.filter((x): x is string => typeof x === 'string').slice(0, 4)
     : [];
 
   const defenseUnits: DefenseUnitSnapshot[] = Array.isArray(raw.defenseUnits)
     ? raw.defenseUnits
         .filter((u): u is Record<string, unknown> => Boolean(u && typeof u === 'object'))
-        .slice(0, 3)
+        .slice(0, 4)
         .map((u) => ({
           charId: typeof u.charId === 'string' ? u.charId : 'PR-001',
           formMode: u.formMode === 'FINAL' ? 'FINAL' : 'BASE',

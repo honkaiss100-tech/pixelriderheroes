@@ -10,6 +10,8 @@ import {
   DimensionBlessing,
   ElementType,
   EnemyDefinition,
+  FormationRow,
+  FormationSlotId,
   PlayerSaveState,
   RelicSetId,
   RiderFormMode,
@@ -43,12 +45,8 @@ import {
   applyShieldDamageAbsorption,
   buildUnitActiveBuffBadges,
   computeTeamAuraSummary,
-  getActiveSkillApCost,
-  getBasicSkillApGain,
   getEffectiveUnitSpd,
   INITIAL_BUFF_TRACKERS,
-  MAX_TEAM_AP,
-  START_TEAM_AP,
   UnitBuffTrackers,
 } from '../utils/combatBuffEngine';
 import {
@@ -72,24 +70,33 @@ import {
 import { resolveEnemyKit } from '../data/enemySkillSystem';
 import {
   advanceSideInTurnOrder,
+  applyFormationStatBonuses,
+  assignEnemyFormationPosition,
   buildRoundTurnOrder,
   chooseUnifiedEnemySkill,
   computeCanonicalSkillScale,
   computeStartOfTurnDots,
-  consumeBonusApBudget,
+  consumeUltimateEnergy,
   createActionExecutionLock,
+  createEnergyGrantLedger,
   createExtraTurnLedger,
-  createRoundApGuard,
+  createPersistentQueueCursor,
+  DEFAULT_COMBAT_CONFIG,
   evaluateBossPhase,
+  findRiderFormationPosition,
+  getCanonicalActionEnergyGain,
   getCanonicalActiveCooldown,
+  getCanonicalGlobalCooldown,
+  getCanonicalUltimateCooldown,
   getTurnOrderPreview,
-  GUARD_AP_GAIN,
+  grantEnergySafely,
   GUARD_DEF_BUFF_PCT,
   GUARD_DEF_BUFF_TURNS,
   GUARD_ENERGY_GAIN,
   GUARD_SHIELD_PCT,
   isDebuffResisted,
   normalizeCombatSettings,
+  normalizeFormationSlots,
   popNextLivingExtraTurn,
   releaseActionLock,
   resetExtraTurnLedgerForNewRound,
@@ -126,6 +133,7 @@ export interface ModeBattleConfig {
   heroDefModPct?: number;
   maxWaves?: number; // max rounds for Raid (e.g. 12)
   isRaid?: boolean;
+  isRepeatBattle?: boolean;
   onFinish: (result: {
     outcome: 'VICTORY' | 'DEFEAT';
     damageDealt: number;
@@ -139,6 +147,8 @@ interface CombatUnit extends UnitBuffTrackers {
   uid: string;
   side: 'HERO' | 'ENEMY';
   slotIndex?: number;
+  row?: FormationRow;
+  formationSlotId?: FormationSlotId;
   name: string;
   charDef?: CharacterDefinition;
   enemyDef?: EnemyDefinition;
@@ -154,6 +164,8 @@ interface CombatUnit extends UnitBuffTrackers {
   critDmgPct?: number;
   energy: number;
   skillCooldown: number;
+  globalSkillCooldown: number;
+  ultimateCooldown: number;
   defBuffPct: number;
   defBuffTurns: number;
   defDebuffPct: number;
@@ -260,7 +272,6 @@ export const ModeBattleModal: React.FC<{
   }, [combatSettings, controlMode, updateCombatSettings]);
   const [isPaused, setIsPaused] = useState(false);
   const [speedMult, setSpeedMult] = useState<1 | 2>(1);
-  const [teamAp, setTeamAp] = useState(START_TEAM_AP);
   const [roundNum, setRoundNum] = useState(1);
   const [damageDealt, setDamageDealt] = useState(0);
   const [outcome, setOutcome] = useState<'FIGHTING' | 'VICTORY' | 'DEFEAT'>('FIGHTING');
@@ -336,7 +347,6 @@ export const ModeBattleModal: React.FC<{
   const orderRef = useRef<string[]>([]);
   const cursorRef = useRef(0);
   const roundRef = useRef(1);
-  const apRef = useRef(START_TEAM_AP);
   const damageRef = useRef(0);
   const outcomeRef = useRef<'FIGHTING' | 'VICTORY' | 'DEFEAT'>('FIGHTING');
   const autoRef = useRef(autoBattle);
@@ -345,12 +355,13 @@ export const ModeBattleModal: React.FC<{
   const timerRef = useRef<number | null>(null);
   const pendingBonusTurnUidRef = useRef<string | null>(null);
   const extraTurnLedgerRef = useRef(createExtraTurnLedger());
-  const roundApGuardRef = useRef(createRoundApGuard(1));
+  const energyLedgerRef = useRef(createEnergyGrantLedger());
+  const queueCursorRef = useRef(createPersistentQueueCursor());
+  const actionSeqRef = useRef(0);
   const actionLockRef = useRef(createActionExecutionLock());
   const isCurrentActionExtraTurnRef = useRef(false);
   const selectedEnemyUidRef = useRef<string | null>(null);
   const combatSettingsRef = useRef(combatSettings);
-  const lastGlobalSkillRoundRef = useRef<number | null>(null);
   const manualAdvanceRef = useRef<(() => void) | null>(null);
   const heroDmgRef = useRef<Record<string, number>>({});
   const ultAudioUsedInStageRef = useRef(false);
@@ -461,13 +472,21 @@ export const ModeBattleModal: React.FC<{
   );
 
   const buildInitialUnits = useCallback((): CombatUnit[] => {
+    const normalizedFormation = normalizeFormationSlots(
+      save.formationSlots,
+      save.teamIds,
+      CHARACTER_MAP
+    );
     const heroes: CombatUnit[] = [];
     const hpRatio = Math.max(0.2, Math.min(1, config.initialHpRatio ?? 1));
     const atkMult = 1 + ((blessingTotals.atkPct + (config.heroAtkModPct || 0)) / 100);
     const hpMult = 1 + blessingTotals.hpPct / 100;
     const defMult = 1 + ((blessingTotals.defPct + (config.heroDefModPct || 0)) / 100);
     const spdMult = 1 + blessingTotals.spdPct / 100;
-    const initEnergy = Math.min(100, 40 + blessingTotals.startEnergy + (config.startEnergyBonus || 0));
+    const initEnergy = Math.min(
+      DEFAULT_COMBAT_CONFIG.energy.maxEnergy,
+      DEFAULT_COMBAT_CONFIG.energy.startEnergyDefault + blessingTotals.startEnergy + (config.startEnergyBonus || 0)
+    );
 
     save.teamIds.forEach((charId, idx) => {
       if (!charId) return;
@@ -481,26 +500,39 @@ export const ModeBattleModal: React.FC<{
       const ironDefMult = profile.passive === 'IRON_BODY' ? 1.1 : 1;
       const masteryCritAdd = profile.passive === 'TACTICAL_MASTERY' ? 10 : 0;
       const maxHp = Math.max(100, Math.round(st.hp * hpMult));
+      const pos = findRiderFormationPosition(charId, normalizedFormation, idx);
+      const formed = applyFormationStatBonuses(
+        {
+          atk: Math.max(30, Math.round(st.atk * atkMult)),
+          def: Math.max(10, Math.round(st.def * defMult * ironDefMult)),
+        },
+        pos.row
+      );
       heroes.push({
         uid: `m-hero-${char.id}-${idx}`,
         side: 'HERO',
-        slotIndex: idx,
+        slotIndex: pos.slotIndex,
+        row: pos.row,
+        formationSlotId: pos.slotId,
         name: getDisplayRiderName(char, formMode),
         charDef: char,
         formMode,
         customImageUrl: prog.customBattleImage,
         maxHp,
         hp: Math.max(1, Math.round(maxHp * hpRatio)),
-        atk: Math.max(30, Math.round(st.atk * atkMult)),
-        def: Math.max(10, Math.round(st.def * defMult * ironDefMult)),
+        atk: formed.atk,
+        def: formed.def,
         spd: Math.max(40, Math.round(st.spd * spdMult)),
         critRatePct: (st.critRatePct ?? 16) + masteryCritAdd,
         critDmgPct: st.critDmgPct,
         energy: Math.min(
-          100,
-          (isMuteki ? Math.max(initEnergy, 50) : initEnergy) + (st.startEnergyBonus || 0)
+          DEFAULT_COMBAT_CONFIG.energy.maxEnergy,
+          (isMuteki ? Math.max(initEnergy, DEFAULT_COMBAT_CONFIG.energy.startEnergySpecial) : initEnergy) +
+            (st.startEnergyBonus || 0)
         ),
         skillCooldown: 0,
+        globalSkillCooldown: 0,
+        ultimateCooldown: 0,
         defBuffPct: 0,
         defBuffTurns: 0,
         defDebuffPct: 0,
@@ -517,10 +549,13 @@ export const ModeBattleModal: React.FC<{
 
     const enemies: CombatUnit[] = [];
     if (config.rivalRiders && config.rivalRiders.length > 0) {
-      config.rivalRiders.forEach((rv) => {
+      config.rivalRiders.forEach((rv, idx) => {
+        const pos = assignEnemyFormationPosition(idx, config.rivalRiders!.length, false);
         enemies.push({
           uid: rv.uid,
           side: 'ENEMY',
+          row: pos.row,
+          formationSlotId: pos.slotId,
           name: rv.formMode === 'FINAL' ? getDisplayRiderName(rv.charDef, 'FINAL') : rv.charDef.name,
           charDef: rv.charDef,
           formMode: rv.formMode || 'BASE',
@@ -532,6 +567,8 @@ export const ModeBattleModal: React.FC<{
           spd: rv.spd,
           energy: 35,
           skillCooldown: 0,
+          globalSkillCooldown: 0,
+          ultimateCooldown: 0,
           defBuffPct: 0,
           defBuffTurns: 0,
           defDebuffPct: 0,
@@ -545,9 +582,12 @@ export const ModeBattleModal: React.FC<{
       });
     } else if (config.enemies) {
       config.enemies.forEach((en, idx) => {
+        const pos = assignEnemyFormationPosition(idx, config.enemies!.length, Boolean(en.isBoss));
         enemies.push({
           uid: `m-enemy-${en.id}-${idx}`,
           side: 'ENEMY',
+          row: pos.row,
+          formationSlotId: pos.slotId,
           name: en.name,
           enemyDef: en,
           maxHp: en.hp,
@@ -557,6 +597,8 @@ export const ModeBattleModal: React.FC<{
           spd: en.spd,
           energy: 0,
           skillCooldown: 0,
+          globalSkillCooldown: 0,
+          ultimateCooldown: 0,
           defBuffPct: 0,
           defBuffTurns: 0,
           defDebuffPct: 0,
@@ -624,8 +666,8 @@ export const ModeBattleModal: React.FC<{
       const char = actor.charDef!;
       const prog = save.heroes[char.id];
       const effSkills = getEffectiveSkills(char, actor.formMode || 'BASE');
-      const activeApCost = getActiveSkillApCost(effSkills.activeSkill);
       const isExtraTurn = isCurrentActionExtraTurnRef.current;
+      const actionId = `m-act-h-${++actionSeqRef.current}`;
       const aliveEnemiesCheck = all.filter((u) => u.side === 'ENEMY' && u.hp > 0);
 
       let resolvedAction: ActionKind = action;
@@ -634,23 +676,26 @@ export const ModeBattleModal: React.FC<{
         actorAlive: actor.hp > 0,
         actorEnergy: actor.energy,
         actorSkillCooldown: actor.skillCooldown,
+        actorGlobalCooldown: actor.globalSkillCooldown,
+        actorUltimateCooldown: actor.ultimateCooldown,
         actorSilenceTurns: actor.silenceTurns,
         actorFreezeTurns: actor.freezeTurns,
-        teamAp: apRef.current,
+        actorStunTurns: actor.stunTurns ?? 0,
         activeSkill: effSkills.activeSkill,
         basicSkill: effSkills.basicSkill,
         ultimateSkill: effSkills.ultimateSkill,
         hasLivingEnemy: aliveEnemiesCheck.length > 0,
       });
-      if (!validation.allowed && validation.reason !== 'FROZEN') {
+      if (!validation.allowed && validation.reason !== 'FROZEN' && validation.reason !== 'STUNNED') {
         if (validation.reason === 'SILENCED') {
           spawnPopup(actor.uid, 'SILENCED', 'damage');
         }
         resolvedAction = 'BASIC';
       }
 
-      // Start-of-turn Freeze / Stop check
-      if (actor.freezeTurns > 0) {
+      // Start-of-turn Freeze / Stop / Stun check
+      if (actor.freezeTurns > 0 || (actor.stunTurns ?? 0) > 0) {
+        const wasFrozen = actor.freezeTurns > 0;
         let frozen = { ...actor };
         if (!isExtraTurn) {
           frozen = decayExtendedTrackers(frozen);
@@ -668,12 +713,15 @@ export const ModeBattleModal: React.FC<{
           }
           if (frozen.invincibleTurns > 0) frozen.invincibleTurns -= 1;
           if (frozen.immunityTurns > 0) frozen.immunityTurns -= 1;
+          frozen.skillCooldown = Math.max(0, frozen.skillCooldown - 1);
+          frozen.globalSkillCooldown = Math.max(0, frozen.globalSkillCooldown - 1);
+          frozen.ultimateCooldown = Math.max(0, frozen.ultimateCooldown - 1);
         }
         const frozenUnits = all.map((u, i) => (i === idx ? frozen : { ...u }));
         unitsRef.current = frozenUnits;
         setUnits(frozenUnits);
-        spawnPopup(actor.uid, 'PAUSED / FROZEN!', 'damage');
-        pushLog(`❄ ${actor.name} ถูกแช่แข็ง / หยุดเวลา ข้ามเทิร์นนี้!`);
+        spawnPopup(actor.uid, wasFrozen ? 'PAUSED / FROZEN!' : 'STUNNED!', 'damage');
+        pushLog(wasFrozen ? `❄ ${actor.name} ถูกแช่แข็ง / หยุดเวลา ข้ามเทิร์นนี้!` : `⚡ ${actor.name} มึนงง ข้ามเทิร์นนี้!`);
         timerRef.current = window.setTimeout(next, Math.round(420 / speedRef.current));
         return;
       }
@@ -762,21 +810,29 @@ export const ModeBattleModal: React.FC<{
         spawnPopup(actor.uid, `+${startTurnHeal} HoT`, 'heal');
       }
 
+      const plannedActiveCd = getCanonicalActiveCooldown(char, effSkills.activeSkill);
+      const plannedGlobalCd = getCanonicalGlobalCooldown(char, effSkills.activeSkill);
+      const plannedUltCd = getCanonicalUltimateCooldown(char, effSkills.ultimateSkill);
+
       // GUARD immediate path
       if (resolvedAction === 'GUARD') {
         soundFx.buff('sfx');
-        apRef.current = Math.min(MAX_TEAM_AP, apRef.current + GUARD_AP_GAIN);
-        setTeamAp(apRef.current);
         const guardShield = Math.round(actor.maxHp * GUARD_SHIELD_PCT);
-        const enRegenMultG = 1 + (actor.relicBonuses?.energyRegenEffPct || 0) / 100;
+        const enRegenBonusPct = actor.relicBonuses?.energyRegenEffPct || 0;
         const nextUnits = turnStartAll.map((u, i) => (i === idx ? { ...actor } : { ...u }));
+        const guardEnRes = grantEnergySafely({
+          currentEnergy: nextUnits[idx].energy,
+          source: isExtraTurn ? 'EXTRA_ACTION' : 'GUARD',
+          actionId,
+          unitUid: actor.uid,
+          ledger: energyLedgerRef.current,
+          overrideAmount: GUARD_ENERGY_GAIN + (nextUnits[idx].energyRegenTurns > 0 ? nextUnits[idx].energyRegenAmt : 0),
+          bonusPct: enRegenBonusPct,
+        });
         let updatedGuard = {
           ...nextUnits[idx],
           hp: Math.min(nextUnits[idx].maxHp, nextUnits[idx].hp + startTurnHeal),
-          energy: Math.min(
-            100,
-            nextUnits[idx].energy + Math.round((GUARD_ENERGY_GAIN + (nextUnits[idx].energyRegenTurns > 0 ? nextUnits[idx].energyRegenAmt : 0)) * enRegenMultG)
-          ),
+          energy: guardEnRes.nextEnergy,
           defBuffPct: Math.max(nextUnits[idx].defBuffPct, GUARD_DEF_BUFF_PCT),
           defBuffTurns: GUARD_DEF_BUFF_TURNS,
           shieldHp: Math.max(nextUnits[idx].shieldHp, guardShield),
@@ -793,6 +849,8 @@ export const ModeBattleModal: React.FC<{
                 invincibleTurns: Math.max(0, nextUnits[idx].invincibleTurns - 1),
                 defDebuffTurns: Math.max(0, nextUnits[idx].defDebuffTurns - 1),
                 skillCooldown: Math.max(0, nextUnits[idx].skillCooldown - 1),
+                globalSkillCooldown: Math.max(0, nextUnits[idx].globalSkillCooldown - 1),
+                ultimateCooldown: Math.max(0, nextUnits[idx].ultimateCooldown - 1),
               }),
         };
         if (!isExtraTurn) {
@@ -807,9 +865,9 @@ export const ModeBattleModal: React.FC<{
         nextUnits[idx] = updatedGuard;
         unitsRef.current = nextUnits;
         setUnitAnim(actor.uid, 'SKILL', Math.round(520 / spdScale));
-        spawnPopup(actor.uid, `SHLD+${guardShield} · +1 AP`, 'buff');
+        spawnPopup(actor.uid, `SHLD+${guardShield}${guardEnRes.gained > 0 ? ` · +${guardEnRes.gained} EN` : ''}`, 'buff');
         spawnVfx(actor.uid, 'SHIELD');
-        pushLog(`🛡 ${actor.name} Guard (Shield +${guardShield}, DEF +25%, +1 AP)`);
+        pushLog(`🛡 ${actor.name} Guard (Shield +${guardShield}, DEF +25%, +${guardEnRes.gained} EN)`);
 
         timerRef.current = window.setTimeout(() => {
           if (outcomeRef.current !== 'FIGHTING') return;
@@ -818,7 +876,7 @@ export const ModeBattleModal: React.FC<{
         return;
       }
 
-      // Prepare actor AP / Energy / Cooldowns
+      // Prepare actor Energy / Hybrid Cooldowns (ZERO Shared AP)
       const preUnits = turnStartAll.map((u, i) => (i === idx ? { ...actor } : { ...u }));
       if (startTurnHeal > 0) {
         preUnits[idx].hp = Math.min(preUnits[idx].maxHp, preUnits[idx].hp + startTurnHeal);
@@ -828,21 +886,37 @@ export const ModeBattleModal: React.FC<{
         preUnits[idx].energy = Math.min(100, preUnits[idx].energy + Math.round(preUnits[idx].energyRegenAmt * enRegenMult));
       }
       if (resolvedAction === 'BASIC') {
-        apRef.current = Math.min(MAX_TEAM_AP, apRef.current + getBasicSkillApGain(skill));
-        const basicEnMult = 1 + ((actor.relicBonuses?.basicEnergyGainPct || 0) + (actor.relicBonuses?.energyRegenEffPct || 0)) / 100;
-        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + Math.round((skill.energyGain ?? 25) * basicEnMult));
+        const basicEnRes = grantEnergySafely({
+          currentEnergy: preUnits[idx].energy,
+          source: isExtraTurn ? 'EXTRA_ACTION' : 'BASIC_ATTACK',
+          actionId,
+          unitUid: actor.uid,
+          ledger: energyLedgerRef.current,
+          overrideAmount: getCanonicalActionEnergyGain('BASIC'),
+          bonusPct: (actor.relicBonuses?.basicEnergyGainPct || 0) + (actor.relicBonuses?.energyRegenEffPct || 0),
+        });
+        preUnits[idx].energy = basicEnRes.nextEnergy;
       } else if (resolvedAction === 'ACTIVE') {
-        apRef.current = Math.max(0, apRef.current - activeApCost);
-        preUnits[idx].energy = Math.min(100, preUnits[idx].energy + Math.round((skill.energyGain ?? 35) * enRegenMult));
-        preUnits[idx].skillCooldown = getCanonicalActiveCooldown(char, effSkills.activeSkill);
+        const actEnRes = grantEnergySafely({
+          currentEnergy: preUnits[idx].energy,
+          source: isExtraTurn ? 'EXTRA_ACTION' : 'ACTIVE_SKILL',
+          actionId,
+          unitUid: actor.uid,
+          ledger: energyLedgerRef.current,
+          overrideAmount: getCanonicalActionEnergyGain('ACTIVE'),
+          bonusPct: actor.relicBonuses?.energyRegenEffPct || 0,
+        });
+        preUnits[idx].energy = actEnRes.nextEnergy;
+        preUnits[idx].skillCooldown = plannedActiveCd;
+        preUnits[idx].globalSkillCooldown = plannedGlobalCd;
       } else {
-        preUnits[idx].energy = 0;
-        if ((skill.apDelta ?? 0) > 0) {
-          apRef.current = Math.min(MAX_TEAM_AP, apRef.current + skill.apDelta!);
-          spawnPopup(actor.uid, `+${skill.apDelta} AP`, 'buff');
-        }
+        const consumed = consumeUltimateEnergy(
+          preUnits[idx].energy,
+          effSkills.ultimateSkill.energyCost ?? DEFAULT_COMBAT_CONFIG.energy.ultimateCost
+        );
+        preUnits[idx].energy = consumed.nextEnergy;
+        preUnits[idx].ultimateCooldown = plannedUltCd;
       }
-      setTeamAp(apRef.current);
 
       let decayed = isExtraTurn
         ? { ...preUnits[idx] }
@@ -868,6 +942,10 @@ export const ModeBattleModal: React.FC<{
         if (decayed.defDebuffTurns === 0) decayed.defDebuffPct = 0;
         if (resolvedAction !== 'ACTIVE') {
           decayed.skillCooldown = Math.max(0, decayed.skillCooldown - 1);
+          decayed.globalSkillCooldown = Math.max(0, decayed.globalSkillCooldown - 1);
+        }
+        if (resolvedAction !== 'ULTIMATE') {
+          decayed.ultimateCooldown = Math.max(0, decayed.ultimateCooldown - 1);
         }
         decayed = decayExtendedTrackers(decayed);
       }
@@ -1252,13 +1330,6 @@ export const ModeBattleModal: React.FC<{
         nextUnits = util.units;
         util.popups.forEach((p) => spawnPopup(p.uid, p.text, popupKindToTone(p.kind)));
         util.logs.forEach((l) => pushLog(l));
-        if (util.bonusApDelta !== 0) {
-          const allowed = consumeBonusApBudget(roundApGuardRef.current, util.bonusApDelta, roundRef.current);
-          if (allowed !== 0) {
-            apRef.current = Math.max(0, Math.min(MAX_TEAM_AP, apRef.current + allowed));
-            setTeamAp(apRef.current);
-          }
-        }
         if (util.extraTurnUid) {
           if (tryEnqueueExtraTurn(extraTurnLedgerRef.current, util.extraTurnUid)) {
             pendingBonusTurnUidRef.current = util.extraTurnUid;
@@ -1288,16 +1359,6 @@ export const ModeBattleModal: React.FC<{
         nextUnits = postAction.units;
         postAction.popups.forEach((p) => spawnPopup(p.uid, p.text, p.kind));
         postAction.logs.forEach((l) => pushLog(l));
-
-        const bonusApChance = actor.relicBonuses?.bonusApChancePct || 0;
-        if (resolvedAction === 'BASIC' && bonusApChance > 0 && Math.random() * 100 < bonusApChance) {
-          const allowed = consumeBonusApBudget(roundApGuardRef.current, 1, roundRef.current);
-          if (allowed > 0) {
-            apRef.current = Math.min(MAX_TEAM_AP, apRef.current + allowed);
-            setTeamAp(apRef.current);
-            spawnPopup(actor.uid, '+1 AP (RELIC)', 'buff');
-          }
-        }
 
         if (dmgSum > 0) {
           damageRef.current += dmgSum;
@@ -1446,6 +1507,19 @@ export const ModeBattleModal: React.FC<{
         }
       }
 
+      if (actor.freezeTurns > 0 || (actor.stunTurns ?? 0) > 0) {
+        let frozen = decayExtendedTrackers(actor);
+        frozen.skillCooldown = Math.max(0, frozen.skillCooldown - 1);
+        frozen.ultimateCooldown = Math.max(0, frozen.ultimateCooldown - 1);
+        const frozenUnits = all.map((u, i) => (i === idx ? frozen : { ...u }));
+        unitsRef.current = frozenUnits;
+        setUnits(frozenUnits);
+        spawnPopup(actor.uid, actor.freezeTurns > 0 ? 'FROZEN!' : 'STUNNED!', 'damage');
+        pushLog(`⚡ ${actor.name} ติดสถานะควบคุม ข้ามเทิร์นนี้!`);
+        timerRef.current = window.setTimeout(next, Math.round(400 / speedRef.current));
+        return;
+      }
+
       const wasSilenced = actor.silenceTurns > 0;
       const effEnemyAtk = actor.atk * Math.max(0.45, 1 - (actor.atkDebuffTurns > 0 ? actor.atkDebuffPct : 0) / 100);
       if (wasSilenced) {
@@ -1463,6 +1537,7 @@ export const ModeBattleModal: React.FC<{
         ? chooseUnifiedEnemySkill({
             actorEnergy: actor.energy,
             actorSkillCooldown: actor.skillCooldown,
+            actorUltimateCooldown: actor.ultimateCooldown,
             actorSilenceTurns: actor.silenceTurns,
             actorHpRatio: actor.hp / Math.max(1, actor.maxHp),
             allyLowHpRatio,
@@ -1474,13 +1549,16 @@ export const ModeBattleModal: React.FC<{
       const useSpecial = actionSlot !== 'BASIC';
       if (actionSlot === 'ULTIMATE') {
         actor.energy = 0;
+        actor.ultimateCooldown = actor.enemyDef?.isBoss ? 3 : 2;
         actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
       } else if (actionSlot === 'ACTIVE') {
-        actor.energy = Math.min(100, actor.energy + 20);
+        actor.energy = Math.min(100, actor.energy + DEFAULT_COMBAT_CONFIG.energy.activeSkillGain);
         actor.skillCooldown = chosenSkill?.cooldownTurns ?? 2;
+        actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
       } else {
-        actor.energy = Math.min(100, actor.energy + 25);
+        actor.energy = Math.min(100, actor.energy + DEFAULT_COMBAT_CONFIG.energy.basicAttackGain);
         actor.skillCooldown = Math.max(0, actor.skillCooldown - 1);
+        actor.ultimateCooldown = Math.max(0, actor.ultimateCooldown - 1);
       }
 
       if (chosenSkill?.healSelfPct && chosenSkill.healSelfPct > 0 && actor.hp < actor.maxHp) {
@@ -1498,12 +1576,16 @@ export const ModeBattleModal: React.FC<{
       const isNonAttackTarget =
         chosenSkill?.target === 'SELF' || chosenSkill?.target === 'ALL_ALLIES';
       const isAoe = chosenSkill ? chosenSkill.target === 'ALL' : Boolean(actor.enemyDef?.isBoss && useSpecial);
+      const bypassToBack = actionSlot === 'ACTIVE' && (actor.enemyDef?.element === 'Shadow' || actor.enemyDef?.element === 'Psychic');
       const pickedHero =
         chosenSkill?.target === 'LOWEST_HP_HERO'
           ? [...aliveHeroes].sort((a, b) => a.hp / Math.max(1, a.maxHp) - b.hp / Math.max(1, b.maxHp))[0] ?? null
           : chosenSkill?.target === 'HIGHEST_ATK_HERO'
             ? [...aliveHeroes].sort((a, b) => b.atk - a.atk)[0] ?? null
-            : resolveSingleHeroTarget(aliveHeroes);
+            : resolveSingleHeroTarget(aliveHeroes, Math.random, {
+                preferFrontRow: !bypassToBack,
+                bypassToBackRow: bypassToBack,
+              });
       const targets = isNonAttackTarget
         ? []
         : isAoe
@@ -1637,6 +1719,14 @@ export const ModeBattleModal: React.FC<{
           if (dTags.length > 0) spawnPopup(t.uid, dTags.join(' '), 'damage');
         }
 
+        const dmgTakenEnRes = grantEnergySafely({
+          currentEnergy: heroTarget.energy,
+          source: 'DAMAGE_TAKEN',
+          actionId: `m-ehit-${actor.uid}-${roundRef.current}-${actionSeqRef.current}`,
+          unitUid: t.uid,
+          ledger: energyLedgerRef.current,
+          overrideAmount: DEFAULT_COMBAT_CONFIG.energy.damageTakenGain + gaugeGuardBonusEn,
+        });
         nextUnits[tIdx] = {
           ...nextHeroDebuffed,
           hp: nextHp,
@@ -1644,7 +1734,7 @@ export const ModeBattleModal: React.FC<{
           gaugeGuard: shieldRes.nextShieldHp > 0 ? heroTarget.gaugeGuard : false,
           extraLife: extraLifeLeft,
           reviveUsed: revived,
-          energy: Math.min(100, heroTarget.energy + (shieldRes.absorbed > 0 ? 18 : 10) + gaugeGuardBonusEn),
+          energy: dmgTakenEnRes.nextEnergy,
           anim: 'DAMAGE',
         };
         if (shieldRes.absorbed > 0 && shieldRes.remainingDmg === 0) {
@@ -1771,7 +1861,8 @@ export const ModeBattleModal: React.FC<{
 
   const chooseAutoAction = useCallback((hero: CombatUnit): ActionKind => {
     const settings = combatSettingsRef.current;
-    const preset = resolveActivePresetForMode(settings, modeScope);
+    const activeQueueMode = config.isRepeatBattle ? 'REPEAT' : 'NORMAL';
+    const preset = resolveActivePresetForMode(settings, modeScope, activeQueueMode);
     const effSkills = hero.charDef ? getEffectiveSkills(hero.charDef, hero.formMode || 'BASE') : null;
     const allUnits = unitsRef.current;
     const toEval = (u: CombatUnit) => ({
@@ -1783,8 +1874,12 @@ export const ModeBattleModal: React.FC<{
       atk: u.atk,
       energy: u.energy,
       skillCooldown: u.skillCooldown,
+      globalSkillCooldown: u.globalSkillCooldown,
+      ultimateCooldown: u.ultimateCooldown,
+      row: u.row,
       silenceTurns: u.silenceTurns,
       freezeTurns: u.freezeTurns,
+      stunTurns: u.stunTurns,
       isBoss: Boolean(u.enemyDef?.isBoss),
       tauntTurns: u.tauntTurns,
       defDebuffTurns: u.defDebuffTurns,
@@ -1793,22 +1888,24 @@ export const ModeBattleModal: React.FC<{
       poisonTurns: u.poisonTurns,
       bleedTurns: u.bleedTurns,
       markTurns: u.vulnTurns,
+      shockTurns: u.shockTurns,
     });
+    const activePartyIds = allUnits
+      .filter((u) => u.side === 'HERO' && u.charDef?.id)
+      .map((u) => u.charDef!.id);
     const decision = selectSkillFromQueue({
       actor: toEval(hero),
       charDef: hero.charDef,
+      activePartyIds,
       basicSkill: effSkills?.basicSkill,
       activeSkill: effSkills?.activeSkill,
       ultimateSkill: effSkills?.ultimateSkill,
       aliveEnemies: allUnits.filter((u) => u.side === 'ENEMY' && u.hp > 0).map(toEval),
       aliveHeroes: allUnits.filter((u) => u.side === 'HERO' && u.hp > 0).map(toEval),
-      teamAp: apRef.current,
       entries: preset?.entries,
       preferredEnemyUid: selectedEnemyUidRef.current,
       executedEntryIds: new Set<string>(),
-      lastGlobalSkillRound: lastGlobalSkillRoundRef.current,
-      currentRound: roundRef.current,
-      globalSkillIntervalEnabled: settings.globalSkillIntervalEnabled,
+      cursor: queueCursorRef.current,
     });
     if (
       decision.targetUid &&
@@ -1816,17 +1913,11 @@ export const ModeBattleModal: React.FC<{
     ) {
       selectedEnemyUidRef.current = decision.targetUid;
     }
-    if (
-      settings.globalSkillIntervalEnabled &&
-      (decision.action === 'ACTIVE' || decision.action === 'ULTIMATE')
-    ) {
-      lastGlobalSkillRoundRef.current = roundRef.current;
-    }
     pushLog(
-      `[R${roundRef.current} · ${decision.source === 'QUEUE' ? 'QUEUE' : 'AUTO'}] ${hero.name} → ${decision.entryName || decision.action}`
+      `[R${roundRef.current} · ${decision.source === 'QUEUE' ? (decision.didLoop ? 'QUEUE↻' : 'QUEUE') : 'AUTO'}] ${hero.name} → ${decision.entryName || decision.action}`
     );
     return decision.action;
-  }, [modeScope, pushLog]);
+  }, [config.isRepeatBattle, modeScope, pushLog]);
 
   const stepTurn = useCallback(
     (idx: number, rnd: number) => {
@@ -1878,8 +1969,6 @@ export const ModeBattleModal: React.FC<{
         roundRef.current = nextRound;
         setRoundNum(nextRound);
         resetExtraTurnLedgerForNewRound(extraTurnLedgerRef.current);
-        apRef.current = Math.min(MAX_TEAM_AP, Math.max(START_TEAM_AP, apRef.current + 2));
-        setTeamAp(apRef.current);
         const refreshed = buildRoundTurnOrder(unitsRef.current, getEffectiveUnitSpd);
         orderRef.current = refreshed;
         stepTurnRef.current(0, nextRound);
@@ -1926,7 +2015,9 @@ export const ModeBattleModal: React.FC<{
   useEffect(() => {
     relicTriggerRef.current = createRelicTriggerState();
     extraTurnLedgerRef.current = createExtraTurnLedger();
-    roundApGuardRef.current = createRoundApGuard(1);
+    energyLedgerRef.current = createEnergyGrantLedger();
+    queueCursorRef.current = createPersistentQueueCursor();
+    actionSeqRef.current = 0;
     actionLockRef.current = createActionExecutionLock();
     isCurrentActionExtraTurnRef.current = false;
     const rawInitial = buildInitialUnitsRef.current();
@@ -1945,8 +2036,6 @@ export const ModeBattleModal: React.FC<{
     damageRef.current = 0;
     heroDmgRef.current = {};
     setDamageDealt(0);
-    apRef.current = START_TEAM_AP;
-    setTeamAp(START_TEAM_AP);
     roundRef.current = 1;
     setRoundNum(1);
 
@@ -2047,9 +2136,35 @@ export const ModeBattleModal: React.FC<{
                 DMG {damageDealt.toLocaleString()}
               </div>
             )}
-            <div className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-[#141A30] border border-cyan-500/40 text-[10px] sm:text-xs font-mono font-bold text-cyan-300 tabular-nums whitespace-nowrap">
-              AP {teamAp}/{MAX_TEAM_AP}
-            </div>
+            {outcome === 'FIGHTING' && units.length > 0 && (() => {
+              const preview = getTurnOrderPreview(
+                orderRef.current,
+                cursorRef.current,
+                units,
+                getEffectiveUnitSpd,
+                4
+              );
+              if (preview.length === 0) return null;
+              return (
+                <div className="hidden md:flex items-center gap-0.5 px-1.5 py-0.5 bg-[#090C18] border border-cyan-500/40 shrink-0">
+                  <span className="text-[8.5px] font-mono text-slate-400 mr-0.5">SPD</span>
+                  {preview.map((slot, sIdx) => (
+                    <span
+                      key={`${slot.uid}-${sIdx}`}
+                      className={`px-1 text-[8.5px] font-mono font-bold border truncate max-w-[54px] ${
+                        slot.isCurrent
+                          ? 'bg-amber-400 text-[#090B14] border-amber-200'
+                          : slot.side === 'HERO'
+                            ? 'bg-cyan-950/90 text-cyan-200 border-cyan-500/50'
+                            : 'bg-rose-950/90 text-rose-200 border-rose-500/50'
+                      }`}
+                    >
+                      {slot.label.split(' ')[0]}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
             <button
               onClick={() => {
                 soundFx.tap();
@@ -2111,10 +2226,14 @@ export const ModeBattleModal: React.FC<{
                 soundFx.tap();
                 setShowQueueModal(true);
               }}
-              className="battle-ctrl-btn min-h-[28px] sm:min-h-[34px] px-2 bg-[#1E293B] hover:bg-[#334155] text-cyan-200 text-[10px] sm:text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer"
+              className={`battle-ctrl-btn min-h-[28px] sm:min-h-[34px] px-2 text-[10px] sm:text-xs font-bold pixel-btn inline-flex items-center gap-1 cursor-pointer ${
+                config.isRepeatBattle
+                  ? 'bg-purple-900/90 hover:bg-purple-800 text-purple-200'
+                  : 'bg-[#1E293B] hover:bg-[#334155] text-cyan-200'
+              }`}
             >
               <ListOrdered className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-              <span className="hidden sm:inline">QUEUE</span>
+              <span className="hidden sm:inline">{config.isRepeatBattle ? 'RPT 10' : 'NRM 3'}</span>
             </button>
             <button
               onClick={() => {
@@ -2474,14 +2593,29 @@ export const ModeBattleModal: React.FC<{
               isFinal && waitingFormDef ? waitingFormDef.enhancedSkillName : waitingSkills.activeSkill.name;
             const ultName =
               isFinal && waitingFormDef ? waitingFormDef.enhancedUltimateName : waitingSkills.ultimateSkill.name;
-            const activeApCost = getActiveSkillApCost(waitingSkills.activeSkill);
-            const basicApGain = getBasicSkillApGain(waitingSkills.basicSkill);
+            const activeCdTurns = getCanonicalActiveCooldown(waitingHero.charDef, waitingSkills.activeSkill);
+            const globalCdTurns = getCanonicalGlobalCooldown(waitingHero.charDef, waitingSkills.activeSkill);
+            const ultCdTurns = getCanonicalUltimateCooldown(waitingHero.charDef, waitingSkills.ultimateSkill);
             const isSilenced = waitingHero.silenceTurns > 0;
+            const activeBlockedByCd = waitingHero.skillCooldown > 0;
+            const activeBlockedByGcd = waitingHero.globalSkillCooldown > 0;
+            const ultBlockedByCd = waitingHero.ultimateCooldown > 0;
             return (
             <div className="battle-tactical-hand absolute top-1 inset-x-2 sm:inset-x-4 z-30 mx-auto max-w-2xl bg-[#0D1120]/95 border border-[#D9B675]/80 p-1.5 sm:p-2 shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
               <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] sm:text-xs mb-1 pb-0.5 sm:pb-1 border-b border-white/10">
-                <span className="font-bold text-amber-300">เทิร์นของ {waitingHero.name}</span>
-                <span className="font-mono text-cyan-300">AP {teamAp}/{MAX_TEAM_AP} · Energy {waitingHero.energy}/100</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-amber-300">เทิร์นของ {waitingHero.name}</span>
+                  {waitingHero.row && (
+                    <span className={`px-1 text-[9px] font-mono font-bold border ${waitingHero.row === 'FRONT' ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50' : 'bg-amber-950 text-amber-300 border-amber-500/50'}`}>
+                      {waitingHero.row === 'FRONT' ? 'FRONT +DEF' : 'BACK +ATK'}
+                    </span>
+                  )}
+                </div>
+                <span className="font-mono text-sky-300">
+                  {activeBlockedByGcd ? `GCD ${waitingHero.globalSkillCooldown}T · ` : ''}
+                  {ultBlockedByCd ? `ULT CD ${waitingHero.ultimateCooldown}T · ` : ''}
+                  EN {waitingHero.energy}/100
+                </span>
               </div>
               <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                 <button
@@ -2489,45 +2623,50 @@ export const ModeBattleModal: React.FC<{
                   className="battle-tactical-card p-2 bg-[#161C33] hover:bg-[#1E2642] border border-cyan-500/40 text-left cursor-pointer"
                 >
                   <div className="text-[10.5px] sm:text-xs font-bold text-cyan-200 inline-flex items-center gap-1">
-                    <Swords className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Basic (+{basicApGain} AP)
+                    <Swords className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Basic (+{getCanonicalActionEnergyGain('BASIC')} EN)
                   </div>
-                  <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">{waitingSkills.basicSkill.name}</div>
+                  <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">NO CD · {waitingSkills.basicSkill.name}</div>
                 </button>
                 <button
-                  disabled={teamAp < activeApCost || waitingHero.skillCooldown > 0 || isSilenced}
+                  disabled={activeBlockedByCd || activeBlockedByGcd || isSilenced}
                   onClick={() => handleManualAction('ACTIVE')}
                   className="battle-tactical-card p-2 bg-[#161C33] hover:bg-[#1E2642] border border-amber-500/40 text-left cursor-pointer disabled:opacity-40"
                 >
                   <div
                     className={`text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 ${
-                      activeApCost >= 2 ? 'text-amber-300' : 'text-amber-200'
+                      activeCdTurns >= 4 ? 'text-amber-300' : 'text-amber-200'
                     }`}
                   >
-                    <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Active (-{activeApCost} AP)
+                    <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Active (CD {activeCdTurns}T)
                   </div>
                   <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">
-                    {isSilenced ? 'Silenced' : waitingHero.skillCooldown > 0 ? `CD ${waitingHero.skillCooldown}T` : activeName}
+                    {isSilenced
+                      ? 'Silenced'
+                      : activeBlockedByCd
+                        ? `CD ${waitingHero.skillCooldown}T`
+                        : activeBlockedByGcd
+                          ? `GCD ${waitingHero.globalSkillCooldown}T`
+                          : `${activeName} · GCD ${globalCdTurns}T`}
                   </div>
                 </button>
                 <button
-                  disabled={waitingHero.energy < 100 || isSilenced}
+                  disabled={waitingHero.energy < 100 || ultBlockedByCd || isSilenced}
                   onClick={() => handleManualAction('ULTIMATE')}
                   className="battle-tactical-card p-2 bg-[#2B1221] hover:bg-[#3B172C] border border-rose-500/60 text-left cursor-pointer disabled:opacity-40"
                 >
                   <div className="text-[10.5px] sm:text-xs font-bold text-rose-200 inline-flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />{' '}
-                    {(waitingSkills.ultimateSkill.apDelta ?? 0) > 0
-                      ? `Ult (+${waitingSkills.ultimateSkill.apDelta} AP)`
-                      : 'Ultimate'}
+                    <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Ult (CD {ultCdTurns}T)
                   </div>
-                  <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">{ultName}</div>
+                  <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">
+                    {ultBlockedByCd ? `CD ${waitingHero.ultimateCooldown}T` : ultName}
+                  </div>
                 </button>
                 <button
                   onClick={() => handleManualAction('GUARD')}
                   className="battle-tactical-card p-2 bg-[#161C33] hover:bg-[#1E2642] border border-emerald-500/40 text-left cursor-pointer"
                 >
                   <div className="text-[10.5px] sm:text-xs font-bold text-emerald-200 inline-flex items-center gap-1">
-                    <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Guard (+1 AP)
+                    <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Guard (+{GUARD_ENERGY_GAIN} EN)
                   </div>
                   <div className="text-[9px] sm:text-[10px] text-slate-300 truncate">Shield +14% · DEF +25%</div>
                 </button>
@@ -2539,7 +2678,7 @@ export const ModeBattleModal: React.FC<{
 
         {/* HSR-Style Bottom Party Cards & Buff Strip */}
         {outcome === 'FIGHTING' && heroesList.length > 0 && (
-          <div className="battle-party-grid relative z-20 px-2 sm:px-4 pb-1 pt-1 grid grid-cols-3 gap-1.5 sm:gap-2 no-scrollbar shrink-0">
+          <div className="battle-party-grid relative z-20 px-2 sm:px-4 pb-1 pt-1 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 no-scrollbar shrink-0">
             {heroesList.map((hero) => {
               const hpPct = Math.max(0, Math.round((hero.hp / Math.max(1, hero.maxHp)) * 100));
               const isAct = hero.uid === activeUid;
@@ -2603,9 +2742,22 @@ export const ModeBattleModal: React.FC<{
                       {hero.charDef && <RoleIcon role={hero.charDef.role} size={13} glow={false} />}
                       <span className="truncate">{hero.name}</span>
                     </span>
-                    <span className="font-mono text-[8.5px] sm:text-[9px] text-amber-300 tabular-nums shrink-0">
-                      EN {hero.energy}
-                    </span>
+                    <div className="flex items-center gap-1 font-mono text-[8px] sm:text-[9px] tabular-nums shrink-0">
+                      {hero.row && (
+                        <span className={`px-0.5 border ${hero.row === 'FRONT' ? 'text-cyan-300 border-cyan-500/40' : 'text-amber-300 border-amber-500/40'}`}>
+                          {hero.row === 'FRONT' ? 'F' : 'B'}
+                        </span>
+                      )}
+                      <span className={hero.skillCooldown > 0 ? 'text-sky-300' : 'text-emerald-300'}>
+                        C{hero.skillCooldown}
+                      </span>
+                      {hero.globalSkillCooldown > 0 && (
+                        <span className="text-rose-300">G{hero.globalSkillCooldown}</span>
+                      )}
+                      <span className={hero.ultimateCooldown > 0 ? 'text-amber-400' : 'text-amber-300'}>
+                        {hero.ultimateCooldown > 0 ? `U${hero.ultimateCooldown}` : `EN${hero.energy}`}
+                      </span>
+                    </div>
                   </div>
                   <div className="battle-party-card-hp relative h-2.5 sm:h-3.5 bg-[#080A12] border border-white/15 overflow-hidden mb-0.5 sm:mb-1">
                     <div
@@ -2728,7 +2880,7 @@ export const ModeBattleModal: React.FC<{
                     </div>
                   </div>
 
-                  <div className="results-squad-grid grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="results-squad-grid grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {heroesList.map((hero) => {
                       const dmg = heroDmgRef.current[hero.uid] || 0;
                       const isMvp = outcome === 'VICTORY' && topDmg > 0 && dmg === topDmg && !mvpTaken;
@@ -2896,6 +3048,7 @@ export const ModeBattleModal: React.FC<{
         <SkillQueueModal
           isOpen={showQueueModal}
           modeScope={modeScope}
+          defaultQueueMode={config.isRepeatBattle ? 'REPEAT' : 'NORMAL'}
           teamIds={save.teamIds}
           combatSettings={combatSettings}
           onSave={updateCombatSettings}

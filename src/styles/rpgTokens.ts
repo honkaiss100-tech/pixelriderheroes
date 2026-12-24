@@ -8,6 +8,7 @@ export interface TeamFormationPreset {
   id: string;
   name: string;
   teamIds: (string | null)[];
+  formationSlots?: (string | null)[];
   createdAt: number;
 }
 
@@ -150,10 +151,24 @@ export function loadTeamPresets(): TeamFormationPreset[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (p): p is TeamFormationPreset =>
-        Boolean(p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.teamIds) && p.teamIds.length === 3)
-    );
+    return parsed
+      .filter(
+        (p): p is TeamFormationPreset =>
+          Boolean(
+            p &&
+              typeof p.id === 'string' &&
+              typeof p.name === 'string' &&
+              Array.isArray(p.teamIds) &&
+              (p.teamIds.length === 3 || p.teamIds.length === 4)
+          )
+      )
+      .map((p) => ({
+        ...p,
+        teamIds:
+          p.teamIds.length === 3
+            ? [p.teamIds[0] ?? null, p.teamIds[1] ?? null, p.teamIds[2] ?? null, null]
+            : [p.teamIds[0] ?? null, p.teamIds[1] ?? null, p.teamIds[2] ?? null, p.teamIds[3] ?? null],
+      }));
   } catch {
     return [];
   }

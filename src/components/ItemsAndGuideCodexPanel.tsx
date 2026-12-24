@@ -404,7 +404,7 @@ export const GameGuideCodexPanel: React.FC<GameGuideCodexPanelProps> = ({ comman
             style={{ fontFamily: 'var(--font-display)' }}
           >
             <HelpCircle className="w-4 h-4 text-cyan-300" />
-            <span>สายอาชีพ, ระบบ AP/Energy &amp; โหมดการเล่นทั้ง 8 โหมด</span>
+            <span>สายอาชีพ, ระบบ Hybrid Cooldown/Energy &amp; โหมดการเล่นทั้ง 8 โหมด</span>
           </h3>
         </div>
 
@@ -435,26 +435,26 @@ export const GameGuideCodexPanel: React.FC<GameGuideCodexPanelProps> = ({ comman
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
           <div className="bg-[#111629] border border-white/10 p-2.5 space-y-1">
             <div className="text-amber-300 font-mono font-bold flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5" /> ระบบ AP (Action Points)
+              <Zap className="w-3.5 h-3.5" /> ระบบ Hybrid Cooldown
             </div>
             <p className="text-slate-300 leading-relaxed">
-              แชร์ร่วมกันทั้งทีม: ท่า <strong>Basic (+1 AP)</strong> ช่วยเติมแต้ม · ท่า <strong>Active (−1 ถึง −2 AP)</strong> ใช้แต้มเพื่อทำคอมโบแรงหรือบัฟทีม
+              สกิล <strong>Active</strong> มีคูลดาวน์เฉพาะตัว (2–4 เทิร์น) + Global CD (1 เทิร์น) · ท่า <strong>Basic</strong> และ <strong>Ultimate</strong> ยังกดได้เสมอเมื่อพร้อม
             </p>
           </div>
           <div className="bg-[#111629] border border-white/10 p-2.5 space-y-1">
             <div className="text-sky-300 font-mono font-bold flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> เกจ Energy &amp; Ultimate
+              <Sparkles className="w-3.5 h-3.5" /> เกจ Energy &amp; Ultimate CD
             </div>
             <p className="text-slate-300 leading-relaxed">
-              ตีปกติ/โดนตี/ใช้สกิลจะเติมเกจ Energy เมื่อครบ <strong>100/100</strong> สามารถปล่อยท่าไม้ตาย Ultimate Cutscene แทรกเทิร์นได้!
+              Basic +20 / Active +25 / Guard +15 / โดนตี +5 EN — ใช้ไม้ตายได้เมื่อ <strong>Energy 100</strong> และ <strong>Ultimate CD = 0</strong>
             </p>
           </div>
           <div className="bg-[#111629] border border-white/10 p-2.5 space-y-1">
             <div className="text-emerald-300 font-mono font-bold flex items-center gap-1">
-              <Swords className="w-3.5 h-3.5" /> ตำแหน่งจัดทีม 3 ช่อง
+              <Swords className="w-3.5 h-3.5" /> Formation 6 ช่อง (ลงทีม 3 ตัว)
             </div>
             <p className="text-slate-300 leading-relaxed">
-              สูตรทีมสมดุล: <strong>Vanguard</strong> (Tank/เปิดเกราะ) + <strong>Center</strong> (DPS ปิดเกม) + <strong>Rear</strong> (Support เติม AP/ฮีล)
+              <strong>Front Row (DEF +10%)</strong> เหมาะกับ Tank/สายรับ · <strong>Back Row (ATK +10%)</strong> เหมาะกับ DPS และ Support
             </p>
           </div>
           <div className="bg-[#111629] border border-white/10 p-2.5 space-y-1">

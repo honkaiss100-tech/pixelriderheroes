@@ -1,3 +1,4 @@
+import { DEFAULT_COMBAT_CONFIG } from '../combat/config';
 import { SkillDefinition } from '../types/game';
 import {
   cleanseTrackers,
@@ -6,6 +7,8 @@ import {
   getEffectiveUnitSpd,
   UnitBuffTrackers,
 } from './combatBuffEngine';
+
+const CAPS = DEFAULT_COMBAT_CONFIG.caps;
 
 export interface BaseCombatUnit extends UnitBuffTrackers {
   uid: string;
@@ -17,6 +20,8 @@ export interface BaseCombatUnit extends UnitBuffTrackers {
   def: number;
   spd: number;
   energy: number;
+  skillCooldown?: number;
+  ultimateCooldown?: number;
   atkBuffTurns: number;
   defBuffTurns: number;
   defDebuffTurns: number;
@@ -56,11 +61,12 @@ export interface SkillUtilityResult<T extends BaseCombatUnit> {
 
 function addShield<T extends BaseCombatUnit>(u: T, amount: number, isGaugeGuard = false): T {
   if (amount <= 0) return u;
-  const nextShield = Math.min(Math.round(u.maxHp * 0.85), Math.max(u.shieldHp, amount));
+  const maxAllowed = Math.round(u.maxHp * (CAPS.maxShieldPctOfMaxHp / 100));
+  const nextShield = Math.min(maxAllowed, Math.max(u.shieldHp, amount));
   return {
     ...u,
     shieldHp: nextShield,
-    maxShieldHp: Math.max(u.maxShieldHp, nextShield),
+    maxShieldHp: Math.min(maxAllowed, Math.max(u.maxShieldHp, nextShield)),
     gaugeGuard: u.gaugeGuard || isGaugeGuard,
   };
 }
@@ -171,18 +177,20 @@ export function applyHitDebuffsToTarget<T extends BaseCombatUnit>(
   const turns = skill.enemyDebuffTurns ?? 2;
 
   if (skill.enemyDefDownPct && skill.enemyDefDownPct > 0) {
+    const clampedPct = Math.min(CAPS.maxDefDebuffPct, skill.enemyDefDownPct);
     const dTurns = skill.enemyDefDownTurns ?? turns;
     next = adapter.setDefDebuff(
       next,
-      Math.max(adapter.getDefDebuffPct(next), skill.enemyDefDownPct),
+      Math.min(CAPS.maxDefDebuffPct, Math.max(adapter.getDefDebuffPct(next), clampedPct)),
       Math.max(next.defDebuffTurns, dTurns)
     );
-    tags.push(`DEF-${skill.enemyDefDownPct}%`);
+    tags.push(`DEF-${clampedPct}%`);
   }
   if (skill.enemySpdDownPct && skill.enemySpdDownPct > 0) {
-    next.spdDebuffPct = Math.max(next.spdDebuffPct, skill.enemySpdDownPct);
+    const clampedSpd = Math.min(CAPS.maxSpdModPct, skill.enemySpdDownPct);
+    next.spdDebuffPct = Math.min(CAPS.maxSpdModPct, Math.max(next.spdDebuffPct, clampedSpd));
     next.spdDebuffTurns = Math.max(next.spdDebuffTurns, turns);
-    tags.push(`SPD-${skill.enemySpdDownPct}%`);
+    tags.push(`SPD-${clampedSpd}%`);
   }
   if (skill.enemyAtkDownPct && skill.enemyAtkDownPct > 0) {
     next.atkDebuffPct = Math.max(next.atkDebuffPct, skill.enemyAtkDownPct);
@@ -249,7 +257,8 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
   }
 
   if (skill.lifestealPct && skill.lifestealPct > 0 && totalDamageDealt > 0 && units[actorIdx].hp > 0) {
-    const healAmt = Math.max(1, Math.round((totalDamageDealt * skill.lifestealPct) / 100));
+    const clampedLs = Math.min(CAPS.maxLifestealPct, skill.lifestealPct);
+    const healAmt = Math.max(1, Math.round((totalDamageDealt * clampedLs) / 100));
     const res = healUnit(units[actorIdx], healAmt);
     units[actorIdx] = res.next;
     if (res.healed > 0) {
@@ -261,28 +270,31 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
   const selfTurns = skill.selfBuffTurns ?? skill.buffTurns ?? 2;
   if (units[actorIdx].hp > 0) {
     if (skill.selfAtkBuffPct && skill.selfAtkBuffPct > 0) {
+      const pct = Math.min(CAPS.maxAtkBuffPct, skill.selfAtkBuffPct);
       units[actorIdx] = adapter.setAtkBuff(
         units[actorIdx],
-        Math.max(adapter.getAtkBuffPct(units[actorIdx]), skill.selfAtkBuffPct),
+        Math.min(CAPS.maxAtkBuffPct, Math.max(adapter.getAtkBuffPct(units[actorIdx]), pct)),
         Math.max(units[actorIdx].atkBuffTurns, selfTurns)
       );
-      popups.push({ uid: actorUid, text: `ATK +${skill.selfAtkBuffPct}%`, kind: 'BUFF' });
+      popups.push({ uid: actorUid, text: `ATK +${pct}%`, kind: 'BUFF' });
     }
     if (skill.selfDefBuffPct && skill.selfDefBuffPct > 0) {
+      const pct = Math.min(CAPS.maxDefBuffPct, skill.selfDefBuffPct);
       units[actorIdx] = adapter.setDefBuff(
         units[actorIdx],
-        Math.max(adapter.getDefBuffPct(units[actorIdx]), skill.selfDefBuffPct),
+        Math.min(CAPS.maxDefBuffPct, Math.max(adapter.getDefBuffPct(units[actorIdx]), pct)),
         Math.max(units[actorIdx].defBuffTurns, selfTurns)
       );
-      popups.push({ uid: actorUid, text: `DEF +${skill.selfDefBuffPct}%`, kind: 'BUFF' });
+      popups.push({ uid: actorUid, text: `DEF +${pct}%`, kind: 'BUFF' });
     }
     if (skill.selfSpdBuffPct && skill.selfSpdBuffPct > 0) {
+      const pct = Math.min(CAPS.maxSpdModPct, skill.selfSpdBuffPct);
       units[actorIdx] = {
         ...units[actorIdx],
-        spdBuffPct: Math.max(units[actorIdx].spdBuffPct, skill.selfSpdBuffPct),
+        spdBuffPct: Math.min(CAPS.maxSpdModPct, Math.max(units[actorIdx].spdBuffPct, pct)),
         spdBuffTurns: Math.max(units[actorIdx].spdBuffTurns, selfTurns),
       };
-      popups.push({ uid: actorUid, text: `SPD +${skill.selfSpdBuffPct}%`, kind: 'BUFF' });
+      popups.push({ uid: actorUid, text: `SPD +${pct}%`, kind: 'BUFF' });
     }
     if (skill.selfCritBuffPct && skill.selfCritBuffPct > 0) {
       units[actorIdx] = {
@@ -323,12 +335,13 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
       popups.push({ uid: actorUid, text: `EN REGEN +${skill.selfEnergyRegen}`, kind: 'ENERGY' });
     }
     if (skill.selfTauntTurns && skill.selfTauntTurns > 0) {
+      const clampedTaunt = Math.min(CAPS.maxTauntTurns, skill.selfTauntTurns);
       units[actorIdx] = {
         ...units[actorIdx],
-        tauntTurns: Math.max(units[actorIdx].tauntTurns, skill.selfTauntTurns),
+        tauntTurns: Math.min(CAPS.maxTauntTurns, Math.max(units[actorIdx].tauntTurns, clampedTaunt)),
       };
-      popups.push({ uid: actorUid, text: `TAUNT ${skill.selfTauntTurns}T`, kind: 'BUFF' });
-      logs.push(`🛡 ${units[actorIdx].name} ดึงเป้าศัตรู (Taunt ${skill.selfTauntTurns} เทิร์น)`);
+      popups.push({ uid: actorUid, text: `TAUNT ${clampedTaunt}T`, kind: 'BUFF' });
+      logs.push(`🛡 ${units[actorIdx].name} ดึงเป้าศัตรู (Taunt ${clampedTaunt} เทิร์น)`);
     }
     if (skill.selfCounterTurns && skill.selfCounterTurns > 0) {
       units[actorIdx] = {
@@ -459,57 +472,62 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
   }
 
   if (skill.explicitEffectsOnly && skill.target === 'TEAM_ATK_BUFF' && skill.buffPercent && !skill.randomTeamStatBuff) {
+    const pct = Math.min(CAPS.maxAtkBuffPct, skill.buffPercent);
     targetAllies.forEach((i) => {
       units[i] = adapter.setAtkBuff(
         units[i],
-        Math.max(adapter.getAtkBuffPct(units[i]), skill.buffPercent!),
+        Math.min(CAPS.maxAtkBuffPct, Math.max(adapter.getAtkBuffPct(units[i]), pct)),
         Math.max(units[i].atkBuffTurns, teamTurns)
       );
-      popups.push({ uid: units[i].uid, text: `ATK +${skill.buffPercent}%`, kind: 'BUFF' });
+      popups.push({ uid: units[i].uid, text: `ATK +${pct}%`, kind: 'BUFF' });
     });
   }
   if (skill.explicitEffectsOnly && skill.target === 'TEAM_DEF_BUFF' && skill.buffPercent) {
+    const pct = Math.min(CAPS.maxDefBuffPct, skill.buffPercent);
     targetAllies.forEach((i) => {
       units[i] = adapter.setDefBuff(
         units[i],
-        Math.max(adapter.getDefBuffPct(units[i]), skill.buffPercent!),
+        Math.min(CAPS.maxDefBuffPct, Math.max(adapter.getDefBuffPct(units[i]), pct)),
         Math.max(units[i].defBuffTurns, teamTurns)
       );
-      popups.push({ uid: units[i].uid, text: `DEF +${skill.buffPercent}%`, kind: 'BUFF' });
+      popups.push({ uid: units[i].uid, text: `DEF +${pct}%`, kind: 'BUFF' });
     });
   }
 
   if (skill.teamAtkBuffPercent && skill.teamAtkBuffPercent > 0) {
+    const pct = Math.min(CAPS.maxAtkBuffPct, skill.teamAtkBuffPercent);
     const aTurns = skill.teamAtkBuffTurns ?? teamTurns;
     aliveAllies.forEach((i) => {
       units[i] = adapter.setAtkBuff(
         units[i],
-        Math.max(adapter.getAtkBuffPct(units[i]), skill.teamAtkBuffPercent!),
+        Math.min(CAPS.maxAtkBuffPct, Math.max(adapter.getAtkBuffPct(units[i]), pct)),
         Math.max(units[i].atkBuffTurns, aTurns)
       );
-      popups.push({ uid: units[i].uid, text: `ATK +${skill.teamAtkBuffPercent}%`, kind: 'BUFF' });
+      popups.push({ uid: units[i].uid, text: `ATK +${pct}%`, kind: 'BUFF' });
     });
   }
 
   if (skill.teamDefBuffPct && skill.teamDefBuffPct > 0) {
+    const pct = Math.min(CAPS.maxDefBuffPct, skill.teamDefBuffPct);
     targetAllies.forEach((i) => {
       units[i] = adapter.setDefBuff(
         units[i],
-        Math.max(adapter.getDefBuffPct(units[i]), skill.teamDefBuffPct!),
+        Math.min(CAPS.maxDefBuffPct, Math.max(adapter.getDefBuffPct(units[i]), pct)),
         Math.max(units[i].defBuffTurns, teamTurns)
       );
-      popups.push({ uid: units[i].uid, text: `DEF +${skill.teamDefBuffPct}%`, kind: 'BUFF' });
+      popups.push({ uid: units[i].uid, text: `DEF +${pct}%`, kind: 'BUFF' });
     });
   }
 
   if (skill.teamSpdBuffPct && skill.teamSpdBuffPct > 0) {
+    const pct = Math.min(CAPS.maxSpdModPct, skill.teamSpdBuffPct);
     aliveAllies.forEach((i) => {
       units[i] = {
         ...units[i],
-        spdBuffPct: Math.max(units[i].spdBuffPct, skill.teamSpdBuffPct!),
+        spdBuffPct: Math.min(CAPS.maxSpdModPct, Math.max(units[i].spdBuffPct, pct)),
         spdBuffTurns: Math.max(units[i].spdBuffTurns, teamTurns),
       };
-      popups.push({ uid: units[i].uid, text: `SPD +${skill.teamSpdBuffPct}%`, kind: 'BUFF' });
+      popups.push({ uid: units[i].uid, text: `SPD +${pct}%`, kind: 'BUFF' });
     });
   }
 
@@ -529,21 +547,23 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
 
   if (skill.teamShieldPct && skill.teamShieldPct > 0) {
     const casterMaxHp = units[actorIdx].maxHp;
+    const clampedPct = Math.min(CAPS.maxShieldPctOfMaxHp, skill.teamShieldPct);
     targetAllies.forEach((i) => {
-      const amt = Math.round((casterMaxHp * skill.teamShieldPct!) / 100);
+      const amt = Math.round((casterMaxHp * clampedPct) / 100);
       units[i] = addShield(units[i], amt);
       popups.push({ uid: units[i].uid, text: `SHLD +${amt.toLocaleString()}`, kind: 'SHIELD' });
     });
   }
 
   if (skill.teamDmgCutPct && skill.teamDmgCutPct > 0) {
+    const pct = Math.min(CAPS.maxDmgCutPct, skill.teamDmgCutPct);
     aliveAllies.forEach((i) => {
       units[i] = {
         ...units[i],
-        dmgCutPct: Math.max(units[i].dmgCutPct, skill.teamDmgCutPct!),
+        dmgCutPct: Math.min(CAPS.maxDmgCutPct, Math.max(units[i].dmgCutPct, pct)),
         dmgCutTurns: Math.max(units[i].dmgCutTurns, teamTurns),
       };
-      popups.push({ uid: units[i].uid, text: `DMG -${skill.teamDmgCutPct}%`, kind: 'SHIELD' });
+      popups.push({ uid: units[i].uid, text: `DMG -${pct}%`, kind: 'SHIELD' });
     });
   }
 
@@ -751,6 +771,31 @@ export function applySkillUtilityEffects<T extends BaseCombatUnit>(params: {
     logs.push(`⏱ ${units[actorIdx].name} CLOCK UP! เร่งลำดับเทิร์นทั้งทีม +${skill.actionAdvanceTeamPct}%`);
   }
 
+  if (skill.reduceTeamCooldownTurns && skill.reduceTeamCooldownTurns > 0) {
+    const cut = Math.min(CAPS.maxCdReductionTurns, Math.round(skill.reduceTeamCooldownTurns));
+    let reducedCount = 0;
+    aliveAllies.forEach((i) => {
+      if (i === actorIdx) return; // Never immediately refund caster's own newly triggered skill
+      const u = units[i];
+      const nextSkillCd =
+        typeof u.skillCooldown === 'number' && u.skillCooldown > 0
+          ? Math.max(0, u.skillCooldown - cut)
+          : u.skillCooldown;
+      const nextUltCd =
+        typeof u.ultimateCooldown === 'number' && u.ultimateCooldown > 0
+          ? Math.max(0, u.ultimateCooldown - cut)
+          : u.ultimateCooldown;
+      if (nextSkillCd !== u.skillCooldown || nextUltCd !== u.ultimateCooldown) {
+        units[i] = { ...u, skillCooldown: nextSkillCd, ultimateCooldown: nextUltCd };
+        popups.push({ uid: u.uid, text: `CD -${cut}T`, kind: 'BUFF' });
+        reducedCount += 1;
+      }
+    });
+    if (reducedCount > 0) {
+      logs.push(`⏱ ${units[actorIdx].name} ลดคูลดาวน์เพื่อนร่วมทีม ${cut} เทิร์น (${reducedCount} ตัว)`);
+    }
+  }
+
   if (skill.idleDropBoost) {
     triggeredDropBoost = true;
     logs.push(`★ ${units[actorIdx].name} เปิดใช้งานโบนัสเพิ่มอัตราดรอปรางวัล!`);
@@ -783,6 +828,9 @@ export function decayExtendedTrackers<T extends UnitBuffTrackers>(unit: T): T {
     accDebuffTurns: nextAccDebuffTurns,
     accDebuffPct: nextAccDebuffTurns > 0 ? unit.accDebuffPct : 0,
     freezeTurns: Math.max(0, unit.freezeTurns - 1),
+    stunTurns: Math.max(0, (unit.stunTurns ?? 0) - 1),
+    shockTurns: Math.max(0, (unit.shockTurns ?? 0) - 1),
+    confusionTurns: Math.max(0, (unit.confusionTurns ?? 0) - 1),
     silenceTurns: Math.max(0, unit.silenceTurns - 1),
     tauntTurns: Math.max(0, unit.tauntTurns - 1),
     counterTurns: Math.max(0, unit.counterTurns - 1),

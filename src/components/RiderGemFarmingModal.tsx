@@ -235,7 +235,7 @@ export const RiderGemFarmingModal: React.FC<RiderGemFarmingModalProps> = ({
               <div className="bg-[#09182A]/95 border border-amber-400/55 p-2 flex flex-col items-center text-center relative">
                 <div className="w-full h-14 sm:h-16 flex items-center justify-center -space-x-2 overflow-hidden">
                   {activeTeamChars.length > 0 ? (
-                    activeTeamChars.slice(0, 3).map((char) => (
+                    activeTeamChars.slice(0, 4).map((char) => (
                       <div key={char.id} className="shrink-0">
                         <PixelSprite
                           character={char}

@@ -64,7 +64,11 @@ import { BuffIcon } from './BuffIcon';
 import { RIDER_ROLES, ROLE_META, RoleBadge, RoleIcon } from './RoleBadge';
 import { RarityCharacterFrame, RARITY_FRAME_META } from './RarityCharacterFrame';
 import { BUFF_CATEGORY_MAP, BUFF_MAP, resolveRiderBuffProfile } from '../data/buffSystem';
-import { getActiveSkillApCost, getBasicSkillApGain } from '../utils/combatBuffEngine';
+import {
+  DEFAULT_COMBAT_CONFIG,
+  getCanonicalActiveCooldown,
+  getCanonicalUltimateCooldown,
+} from '../combat';
 
 interface CodexViewProps {
   save: PlayerSaveState;
@@ -866,19 +870,17 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                           </button>
                         )}
                         {(() => {
-                          const apLabel =
+                          const cdLabel =
                             s.tag === 'BASIC'
-                              ? `+${getBasicSkillApGain(s.skill)} AP`
+                              ? `+${DEFAULT_COMBAT_CONFIG.energy.basicAttackGain} EN`
                               : s.tag === 'ACTIVE'
-                                ? `${getActiveSkillApCost(s.skill)} AP`
-                                : (s.skill.apDelta ?? 0) > 0
-                                  ? `0 AP (+${s.skill.apDelta} AP)`
-                                  : '0 AP';
-                          const isTwoAp = s.tag === 'ACTIVE' && getActiveSkillApCost(s.skill) >= 2;
+                                ? `CD ${getCanonicalActiveCooldown(activeRider, s.skill)}T · +${DEFAULT_COMBAT_CONFIG.energy.activeSkillGain} EN`
+                                : `EN 100 · CD ${getCanonicalUltimateCooldown(activeRider, s.skill)}T`;
+                          const isHeavyCd = s.tag === 'ACTIVE' && getCanonicalActiveCooldown(activeRider, s.skill) >= 4;
                           return (
                             <span
                               className={`px-1.5 py-0.5 ${
-                                isTwoAp
+                                isHeavyCd
                                   ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
                                   : s.tag === 'BASIC'
                                     ? 'bg-sky-500/15 text-sky-300'
@@ -887,7 +889,7 @@ export const CodexView: React.FC<CodexViewProps> = ({ save }) => {
                                       : 'bg-amber-500/15 text-amber-200'
                               }`}
                             >
-                              {apLabel}
+                              {cdLabel}
                             </span>
                           );
                         })()}

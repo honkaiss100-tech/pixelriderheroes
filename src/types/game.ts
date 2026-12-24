@@ -137,6 +137,10 @@ export interface SkillDefinition {
   healPercent?: number;
   energyCost?: number;
   cooldown?: number;
+  ultimateCooldown?: number;
+  globalCooldownTurns?: number;
+  damageType?: 'PHYSICAL' | 'MAGIC';
+  /** @deprecated Legacy field kept only for save/data backward compatibility */
   apDelta?: number;
   energyGain?: number;
   enemyDefDownPct?: number;
@@ -207,6 +211,7 @@ export interface SkillDefinition {
   convertShieldToEnergy?: boolean;
   actionAdvanceAllyPct?: number;
   actionAdvanceTeamPct?: number;
+  reduceTeamCooldownTurns?: number;
   bonusApChance?: number;
   bonusApAmount?: number;
   bonusApRefund?: number;
@@ -594,6 +599,18 @@ export type SkillQueueTargetPolicy =
   | 'LOWEST_HP_ALLY'
   | 'SELF';
 
+export type FormationRow = 'FRONT' | 'BACK';
+
+export type FormationSlotId =
+  | 'FRONT_1'
+  | 'FRONT_2'
+  | 'FRONT_3'
+  | 'BACK_1'
+  | 'BACK_2'
+  | 'BACK_3';
+
+export type SkillQueueMode = 'NORMAL' | 'REPEAT';
+
 export type SkillQueueCondition =
   | 'ALWAYS'
   | 'ENEMY_COUNT_GE_2'
@@ -601,9 +618,11 @@ export type SkillQueueCondition =
   | 'BOSS_PRESENT'
   | 'SELF_HP_BELOW_60'
   | 'ALLY_HP_BELOW_60'
-  | 'AP_GE_3'
   | 'ENERGY_FULL'
-  | 'ENEMY_DEBUFFED';
+  | 'ENEMY_DEBUFFED'
+  | 'FRONT_ROW_PRESENT'
+  | 'BACK_ROW_PRESENT'
+  | 'AP_GE_3'; // Kept only for legacy save migration; mapped to ALWAYS
 
 export type SkillQueueSlot = 'BASIC' | 'ACTIVE' | 'ULTIMATE' | 'GUARD';
 
@@ -611,10 +630,12 @@ export interface SkillQueueEntry {
   id: string;
   riderId: string;
   skillSlot: SkillQueueSlot;
+  skillId?: string;
   skillName: string;
   priority: number;
   targetingPolicy: SkillQueueTargetPolicy;
-  requiredAp: number;
+  /** @deprecated Legacy field ignored in Combat 5.0 (Shared AP removed) */
+  requiredAp?: number;
   requiredEnergy: number;
   cooldownRequired: number;
   condition: SkillQueueCondition;
@@ -625,6 +646,7 @@ export interface SkillQueuePreset {
   id: string;
   name: string;
   modeScope: SkillQueueScope;
+  queueMode?: SkillQueueMode; // 'NORMAL' (max 3) | 'REPEAT' (max 10)
   teamIds: (string | null)[];
   entries: SkillQueueEntry[];
   controlMode: BattleControlMode;
@@ -633,9 +655,15 @@ export interface SkillQueuePreset {
 
 export interface CombatSettingsState {
   controlMode: BattleControlMode;
+  // Normal Battle Skill Queue (max 3 entries)
   activePresetId: string;
   modePresetMap: Partial<Record<SkillQueueScope, string>>;
   presets: SkillQueuePreset[];
+  // Repeat Battle Skill Queue (max 10 entries, independent from Normal Queue)
+  activeRepeatPresetId?: string;
+  repeatModePresetMap?: Partial<Record<SkillQueueScope, string>>;
+  repeatPresets?: SkillQueuePreset[];
+  preferRepeatQueueInInfinite?: boolean;
   globalSkillIntervalEnabled: boolean;
 }
 
@@ -656,7 +684,8 @@ export interface PlayerSaveState {
   researchData: number;
   baseEnergy: number;
   materials: UpgradeMaterials;
-  teamIds: (string | null)[]; // length 3
+  teamIds: (string | null)[]; // length 4 (derived/synced active Riders)
+  formationSlots?: (string | null)[]; // length 6: [F1, F2, F3, B1, B2, B3] (max 4 active)
   heroes: Record<string, HeroProgress>;
   inventory: EquipmentItem[];
   clearedStages: string[];

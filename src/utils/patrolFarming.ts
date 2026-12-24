@@ -72,7 +72,8 @@ export function getTeamEraSyncInfo(teamIds: (string | null)[]): TeamEraSyncInfo 
   });
 
   let bonusPct = 0;
-  if (maxCount >= 3) bonusPct = 40;
+  if (maxCount >= 4) bonusPct = 50;
+  else if (maxCount === 3) bonusPct = 40;
   else if (maxCount === 2) bonusPct = 20;
 
   return {

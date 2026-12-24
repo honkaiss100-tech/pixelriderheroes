@@ -1,7 +1,8 @@
 import { RiderRole } from '../types/game';
+import { DEFAULT_COMBAT_CONFIG } from './config';
 
-export const MAX_EXTRA_TURNS_PER_UNIT_PER_ROUND = 1;
-export const MAX_EXTRA_TURNS_PER_ROUND = 3;
+export const MAX_EXTRA_TURNS_PER_UNIT_PER_ROUND = DEFAULT_COMBAT_CONFIG.control.maxExtraTurnsPerUnitPerRound;
+export const MAX_EXTRA_TURNS_PER_ROUND = DEFAULT_COMBAT_CONFIG.control.maxExtraTurnsPerRound;
 
 export interface TurnSortableUnit {
   uid: string;
@@ -29,11 +30,12 @@ function getStableEntityId(unit: TurnSortableUnit): string {
 
 /**
  * Deterministic round-based speed initiative sort:
- * 1. Highest effective live SPD
+ * 1. Highest effective live SPD (Base SPD + SPD Buff - SPD Debuff)
  * 2. Player Heroes before Enemies on exact SPD tie
- * 3. Stable Role / Boss priority
- * 4. Stable Character ID / Enemy ID ascending
- * 5. UID fallback (never random)
+ * 3. Lower Formation / Slot Index
+ * 4. Stable Role / Boss priority
+ * 5. Stable Character ID / Enemy ID ascending
+ * 6. UID fallback (never random)
  */
 export function compareTurnInitiative<T extends TurnSortableUnit>(
   a: T,
@@ -80,6 +82,85 @@ export function buildRoundTurnOrder<T extends TurnSortableUnit>(
     })
     .sort((a, b) => compareTurnInitiative(a, b, getLiveSpd))
     .map((u) => u.uid);
+}
+
+/**
+ * Recalculates ONLY the remaining turns in the current round after a valid
+ * SPD buff/debuff/advance/delay event. Never modifies already-acted slots.
+ */
+export function recalculateRemainingInitiative<T extends TurnSortableUnit>(
+  order: string[],
+  activeIdx: number,
+  units: T[],
+  getLiveSpd: (unit: T) => number
+): string[] {
+  const safeIdx = Math.max(0, Math.min(order.length, activeIdx));
+  const head = order.slice(0, safeIdx + 1);
+  const tail = order.slice(safeIdx + 1);
+  const byUid = new Map(units.map((u) => [u.uid, u]));
+  const seen = new Set(head);
+
+  const livingTail = tail
+    .filter((uid) => {
+      if (seen.has(uid)) return false;
+      const u = byUid.get(uid);
+      if (!u || u.hp <= 0) return false;
+      seen.add(uid);
+      return true;
+    })
+    .map((uid) => byUid.get(uid)!)
+    .sort((a, b) => compareTurnInitiative(a, b, getLiveSpd))
+    .map((u) => u.uid);
+
+  return [...head, ...livingTail];
+}
+
+/**
+ * Action Advance for a single unit inside the remaining turn order.
+ * Moves the target forward by `steps` positions (or straight to next slot when steps >= tail length).
+ */
+export function advanceUnitInTurnOrder(
+  order: string[],
+  afterIdx: number,
+  targetUid: string,
+  steps = 99
+): string[] {
+  const headEnd = afterIdx + 1;
+  if (headEnd >= order.length) return order;
+  const head = order.slice(0, headEnd);
+  const tail = order.slice(headEnd);
+  const curIdx = tail.indexOf(targetUid);
+  if (curIdx <= 0) return order;
+
+  const nextPos = Math.max(0, curIdx - Math.max(1, steps));
+  const nextTail = [...tail];
+  const [moved] = nextTail.splice(curIdx, 1);
+  nextTail.splice(nextPos, 0, moved);
+  return [...head, ...nextTail];
+}
+
+/**
+ * Turn Delay for a single unit inside the remaining turn order.
+ * Pushes the target backward by `steps` positions (default to end of current round).
+ */
+export function delayUnitInTurnOrder(
+  order: string[],
+  afterIdx: number,
+  targetUid: string,
+  steps = 99
+): string[] {
+  const headEnd = afterIdx + 1;
+  if (headEnd >= order.length) return order;
+  const head = order.slice(0, headEnd);
+  const tail = order.slice(headEnd);
+  const curIdx = tail.indexOf(targetUid);
+  if (curIdx === -1 || curIdx >= tail.length - 1) return order;
+
+  const nextPos = Math.min(tail.length - 1, curIdx + Math.max(1, steps));
+  const nextTail = [...tail];
+  const [moved] = nextTail.splice(curIdx, 1);
+  nextTail.splice(nextPos, 0, moved);
+  return [...head, ...nextTail];
 }
 
 export interface ExtraTurnLedger {
